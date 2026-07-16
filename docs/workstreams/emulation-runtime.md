@@ -14,7 +14,7 @@ Prove and implement the reusable on-device libretro frontend/host shared across 
 
 ## Does not own
 
-- Fetching, pinning, patching, compiling, symbol-isolating, licensing, or qualifying SameBoy or any later libretro core.
+- Fetching, pinning, patching, compiling, symbol-isolating, licensing, or qualifying Gambatte or any later libretro core.
 - Per-core firmware/content policy beyond consuming a core descriptor through the shared frontend contract.
 
 ## Dependencies
@@ -38,6 +38,6 @@ Prove and implement the reusable on-device libretro frontend/host shared across 
 - Sustained full-speed GB/GBC play with stable audio on the oldest supported Apple TV.
 - Twenty launch/exit cycles release video, audio, controller handlers, and playable-file leases.
 - Backgrounding, interruption, controller disconnect, and audio-route changes fail safely.
-- The same frontend contract hosts the qualified SameBoy libretro artifact on iOS and tvOS without platform-specific frontend forks.
-- A stub core and SameBoy both pass the frontend lifecycle suite, demonstrating that application code is not core-specific.
+- The same frontend contract hosts the qualified Gambatte libretro artifact on iOS and tvOS without platform-specific frontend forks.
+- A stub core and Gambatte both pass the frontend lifecycle suite, demonstrating that application code is not core-specific.
 - The frontend loads only compile-time-allowlisted cores from the signed, read-only app bundle. It exposes no executable-core download/update, writable plugin directory, server-selected implementation, dynamic marketplace, or JIT path.

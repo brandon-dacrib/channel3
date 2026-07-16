@@ -13,7 +13,12 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
         let environment = ProcessInfo.processInfo.environment
         #if DEBUG
         if environment["ROMM5_UI_TEST_DISCOVERY_SUCCESS"] == "1" {
-            return ServerConnectionCoordinator(discoverer: UITestRomMDiscovery())
+            return ServerConnectionCoordinator(
+                discoverer: UITestRomMDiscovery(),
+                deviceAuthorizer: environment["ROMM5_UI_TEST_PAIRING_PENDING"] == "1"
+                    ? UITestDeviceAuthorizer()
+                    : RomMServerClient()
+            )
         }
         #endif
         return ServerConnectionCoordinator(
@@ -30,7 +35,6 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
             serverConnection.resetForUITesting()
         }
         #endif
-        TestCoreSession.shared.reset()
         let routing = ControllerRoutingCoordinator()
         let root = GameControllerRootViewController(
             rootView: AnyView(
@@ -56,6 +60,34 @@ private struct UITestRomMDiscovery: RomMServerDiscovering {
     func discover() async -> RomMHeartbeat? {
         guard let origin = try? ServerOrigin("http://romm.local:8080") else { return nil }
         return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
+    }
+}
+
+private struct UITestDeviceAuthorizer: RomMDeviceAuthorizing {
+    func beginDeviceAuthorization(
+        origin: ServerOrigin,
+        clientDeviceIdentifier: String,
+        name: String,
+        client: String,
+        platform: String,
+        clientVersion: String,
+        requestedScopes: [String]
+    ) async throws -> RomMDeviceAuthorization {
+        RomMDeviceAuthorization(
+            deviceCode: "ui-test-device-code",
+            userCode: "ABCD1234",
+            verificationURL: origin.webURL(path: "/pair/device"),
+            verificationURLComplete: origin.webURL(path: "/pair/device?user_code=ABCD1234"),
+            expiresIn: 600,
+            interval: 60
+        )
+    }
+
+    func pollDeviceAuthorization(
+        origin: ServerOrigin,
+        deviceCode: String
+    ) async throws -> RomMDeviceAuthorizationPoll {
+        .pending
     }
 }
 #endif

@@ -22,6 +22,212 @@ public protocol RomMServerDiscovering: Sendable {
     func discover() async -> RomMHeartbeat?
 }
 
+public struct RomMDeviceAuthorization: Equatable, Sendable {
+    public let deviceCode: String
+    public let userCode: String
+    public let verificationURL: URL
+    public let verificationURLComplete: URL
+    public let expiresIn: Int
+    public let interval: Int
+
+    public init(
+        deviceCode: String,
+        userCode: String,
+        verificationURL: URL,
+        verificationURLComplete: URL,
+        expiresIn: Int,
+        interval: Int
+    ) {
+        self.deviceCode = deviceCode
+        self.userCode = userCode
+        self.verificationURL = verificationURL
+        self.verificationURLComplete = verificationURLComplete
+        self.expiresIn = expiresIn
+        self.interval = interval
+    }
+}
+
+public struct RomMAuthenticatedSession: Equatable, Sendable, Codable {
+    public let accessToken: String
+    public let deviceID: String
+    public let scopes: [String]
+    public let expiresAt: String?
+
+    public init(accessToken: String, deviceID: String, scopes: [String], expiresAt: String?) {
+        self.accessToken = accessToken
+        self.deviceID = deviceID
+        self.scopes = scopes
+        self.expiresAt = expiresAt
+    }
+}
+
+public enum RomMDeviceAuthorizationPoll: Equatable, Sendable {
+    case pending
+    case slowDown
+    case approved(RomMAuthenticatedSession)
+    case denied
+    case expired
+}
+
+public protocol RomMDeviceAuthorizing: Sendable {
+    func beginDeviceAuthorization(
+        origin: ServerOrigin,
+        clientDeviceIdentifier: String,
+        name: String,
+        client: String,
+        platform: String,
+        clientVersion: String,
+        requestedScopes: [String]
+    ) async throws -> RomMDeviceAuthorization
+
+    func pollDeviceAuthorization(
+        origin: ServerOrigin,
+        deviceCode: String
+    ) async throws -> RomMDeviceAuthorizationPoll
+}
+
+public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
+    public let id: Int
+    public let slug: String
+    public let name: String
+    public let displayNameOverride: String?
+    public let customName: String?
+    public let romCount: Int
+    public let logoPath: String?
+
+    public var displayName: String {
+        displayNameOverride?.nilIfBlank ?? customName?.nilIfBlank ?? name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, slug, name
+        case displayNameOverride = "display_name"
+        case customName = "custom_name"
+        case romCount = "rom_count"
+        case logoPath = "url_logo"
+    }
+}
+
+public struct RomMCollection: Identifiable, Equatable, Sendable, Decodable {
+    public let id: Int
+    public let name: String
+    public let description: String
+    public let romCount: Int
+    public let coverPath: String?
+    public let coverPaths: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, description
+        case romCount = "rom_count"
+        case coverPath = "path_cover_large"
+        case coverPaths = "path_covers_large"
+    }
+}
+
+public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
+    public let id: Int
+    public let name: String?
+    public let fileName: String
+    public let platformName: String
+    public let platformSlug: String
+    public let summary: String?
+    public let coverPath: String?
+    public let createdAt: String
+    public let favorite: Bool
+    public let lastPlayed: String?
+
+    public var displayName: String { name?.nilIfBlank ?? fileName }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, summary
+        case fileName = "fs_name_no_tags"
+        case fallbackFileName = "fs_name_no_ext"
+        case platformName = "platform_display_name"
+        case platformSlug = "platform_slug"
+        case coverPath = "path_cover_large"
+        case smallCoverPath = "path_cover_small"
+        case createdAt = "created_at"
+        case romUser = "rom_user"
+    }
+
+    private struct UserProperties: Decodable {
+        let favorite: Bool?
+        let lastPlayed: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case favorite
+            case lastPlayed = "last_played"
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        fileName = try container.decodeIfPresent(String.self, forKey: .fileName)
+            ?? container.decodeIfPresent(String.self, forKey: .fallbackFileName)
+            ?? "Untitled Game"
+        platformName = try container.decodeIfPresent(String.self, forKey: .platformName) ?? "Unknown Platform"
+        platformSlug = try container.decodeIfPresent(String.self, forKey: .platformSlug) ?? "unknown"
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        coverPath = try container.decodeIfPresent(String.self, forKey: .coverPath)
+            ?? container.decodeIfPresent(String.self, forKey: .smallCoverPath)
+        createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        let properties = try container.decodeIfPresent(UserProperties.self, forKey: .romUser)
+        favorite = properties?.favorite ?? false
+        lastPlayed = properties?.lastPlayed
+    }
+}
+
+public struct RomMGamePage: Equatable, Sendable, Decodable {
+    public let items: [RomMGame]
+    public let total: Int
+    public let limit: Int
+    public let offset: Int
+}
+
+public struct RomMGameQuery: Equatable, Sendable {
+    public var searchTerm: String?
+    public var platformIDs: [Int]
+    public var collectionID: Int?
+    public var favorite: Bool?
+    public var lastPlayed: Bool?
+    public var orderBy: String
+    public var orderDirection: String
+    public var limit: Int
+    public var offset: Int
+
+    public init(
+        searchTerm: String? = nil,
+        platformIDs: [Int] = [],
+        collectionID: Int? = nil,
+        favorite: Bool? = nil,
+        lastPlayed: Bool? = nil,
+        orderBy: String = "name",
+        orderDirection: String = "asc",
+        limit: Int = 40,
+        offset: Int = 0
+    ) {
+        self.searchTerm = searchTerm
+        self.platformIDs = platformIDs
+        self.collectionID = collectionID
+        self.favorite = favorite
+        self.lastPlayed = lastPlayed
+        self.orderBy = orderBy
+        self.orderDirection = orderDirection
+        self.limit = limit
+        self.offset = offset
+    }
+}
+
+public protocol RomMLibraryServing: Sendable {
+    func platforms(origin: ServerOrigin, accessToken: String) async throws -> [RomMPlatform]
+    func collections(origin: ServerOrigin, accessToken: String) async throws -> [RomMCollection]
+    func games(origin: ServerOrigin, accessToken: String, query: RomMGameQuery) async throws -> RomMGamePage
+    func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data
+    func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
+}
+
 public protocol DNSSearchDomainProviding: Sendable {
     func searchDomains() -> [String]
 }
@@ -215,6 +421,22 @@ public enum RomMServerError: Error, Equatable, LocalizedError {
     }
 }
 
+public enum RomMAPIError: Error, Equatable, LocalizedError {
+    case invalidResponse
+    case network(String)
+    case httpStatus(Int, String?)
+    case invalidPayload
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidResponse: "RomM returned an invalid response."
+        case let .network(message): "Could not reach RomM: \(message)"
+        case let .httpStatus(code, detail): detail ?? "RomM returned HTTP \(code)."
+        case .invalidPayload: "RomM returned data this app could not read."
+        }
+    }
+}
+
 private struct HeartbeatPayload: Decodable {
     let system: System
 
@@ -241,5 +463,263 @@ private struct RomMVersion {
             throw RomMServerError.invalidVersion(value)
         }
         self.major = major
+    }
+}
+
+extension RomMServerClient: RomMDeviceAuthorizing {
+    public func beginDeviceAuthorization(
+        origin: ServerOrigin,
+        clientDeviceIdentifier: String,
+        name: String,
+        client: String,
+        platform: String,
+        clientVersion: String,
+        requestedScopes: [String]
+    ) async throws -> RomMDeviceAuthorization {
+        let body = DeviceAuthorizationInitPayload(
+            clientDeviceIdentifier: clientDeviceIdentifier,
+            name: name,
+            client: client,
+            platform: platform,
+            clientVersion: clientVersion,
+            requestedScopes: requestedScopes
+        )
+        let (data, response) = try await send(
+            origin.apiURL(path: "auth/device/init"),
+            method: "POST",
+            body: try JSONEncoder().encode(body)
+        )
+        guard response.statusCode == 201 else { throw apiError(response: response, data: data) }
+        guard let payload = try? JSONDecoder().decode(DeviceAuthorizationInitResponse.self, from: data) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return RomMDeviceAuthorization(
+            deviceCode: payload.deviceCode,
+            userCode: payload.userCode,
+            verificationURL: origin.webURL(path: payload.verificationPath),
+            verificationURLComplete: origin.webURL(path: payload.verificationPathComplete),
+            expiresIn: payload.expiresIn,
+            interval: payload.interval
+        )
+    }
+
+    public func pollDeviceAuthorization(
+        origin: ServerOrigin,
+        deviceCode: String
+    ) async throws -> RomMDeviceAuthorizationPoll {
+        let body = try JSONEncoder().encode(DeviceAuthorizationTokenPayload(deviceCode: deviceCode))
+        let (data, response) = try await send(
+            origin.apiURL(path: "auth/device/token"),
+            method: "POST",
+            body: body
+        )
+        if response.statusCode == 200 {
+            guard let payload = try? JSONDecoder().decode(DeviceAuthorizationTokenResponse.self, from: data) else {
+                throw RomMAPIError.invalidPayload
+            }
+            return .approved(
+                RomMAuthenticatedSession(
+                    accessToken: payload.accessToken,
+                    deviceID: payload.deviceID,
+                    scopes: payload.scopes,
+                    expiresAt: payload.expiresAt
+                )
+            )
+        }
+
+        let detail = (try? JSONDecoder().decode(APIErrorPayload.self, from: data))?.detail
+        switch detail {
+        case "authorization_pending": return .pending
+        case "slow_down": return .slowDown
+        case "access_denied": return .denied
+        case "expired_token": return .expired
+        default: throw RomMAPIError.httpStatus(response.statusCode, detail)
+        }
+    }
+}
+
+extension RomMServerClient: RomMLibraryServing {
+    public func platforms(origin: ServerOrigin, accessToken: String) async throws -> [RomMPlatform] {
+        try await authorizedJSON(
+            [RomMPlatform].self,
+            url: origin.apiURL(path: "platforms"),
+            accessToken: accessToken
+        )
+    }
+
+    public func collections(origin: ServerOrigin, accessToken: String) async throws -> [RomMCollection] {
+        try await authorizedJSON(
+            [RomMCollection].self,
+            url: origin.apiURL(path: "collections"),
+            accessToken: accessToken
+        )
+    }
+
+    public func games(
+        origin: ServerOrigin,
+        accessToken: String,
+        query: RomMGameQuery
+    ) async throws -> RomMGamePage {
+        var queryItems = [
+            URLQueryItem(name: "limit", value: String(query.limit)),
+            URLQueryItem(name: "offset", value: String(query.offset)),
+            URLQueryItem(name: "order_by", value: query.orderBy),
+            URLQueryItem(name: "order_dir", value: query.orderDirection),
+            URLQueryItem(name: "with_char_index", value: "false"),
+            URLQueryItem(name: "with_filter_values", value: "false"),
+        ]
+        if let value = query.searchTerm?.nilIfBlank {
+            queryItems.append(URLQueryItem(name: "search_term", value: value))
+        }
+        if !query.platformIDs.isEmpty {
+            queryItems.append(contentsOf: query.platformIDs.map {
+                URLQueryItem(name: "platform_ids", value: String($0))
+            })
+        }
+        if let value = query.collectionID {
+            queryItems.append(URLQueryItem(name: "collection_id", value: String(value)))
+        }
+        if let value = query.favorite {
+            queryItems.append(URLQueryItem(name: "favorite", value: String(value)))
+        }
+        if let value = query.lastPlayed {
+            queryItems.append(URLQueryItem(name: "last_played", value: String(value)))
+        }
+        return try await authorizedJSON(
+            RomMGamePage.self,
+            url: origin.apiURL(path: "roms", queryItems: queryItems),
+            accessToken: accessToken
+        )
+    }
+
+    public func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data {
+        let url = URL(string: path).flatMap { $0.scheme == nil ? nil : $0 }
+            ?? origin.webURL(path: path)
+        let (data, response) = try await send(url, method: "GET", accessToken: accessToken)
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        return data
+    }
+
+    public func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data {
+        // A ROM filename is a single path component; allowing a slash here
+        // would let a server-provided name alter the API route.
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        let fileName = game.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? game.fileName
+        let (data, response) = try await send(
+            origin.apiURL(path: "roms/\(game.id)/files/content/\(fileName)"),
+            method: "GET",
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        return data
+    }
+}
+
+private extension RomMServerClient {
+    func authorizedJSON<Value: Decodable>(
+        _ type: Value.Type,
+        url: URL,
+        accessToken: String
+    ) async throws -> Value {
+        let (data, response) = try await send(
+            url,
+            method: "GET",
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        guard let value = try? JSONDecoder().decode(type, from: data) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return value
+    }
+
+    func send(
+        _ url: URL,
+        method: String,
+        body: Data? = nil,
+        accessToken: String? = nil
+    ) async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.timeoutInterval = requestTimeout
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let accessToken { request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization") }
+        do {
+            return try await transport.data(for: request)
+        } catch let error as RomMAPIError {
+            throw error
+        } catch {
+            throw RomMAPIError.network(error.localizedDescription)
+        }
+    }
+
+    func apiError(response: HTTPURLResponse, data: Data) -> RomMAPIError {
+        let detail = (try? JSONDecoder().decode(APIErrorPayload.self, from: data))?.detail
+        return .httpStatus(response.statusCode, detail)
+    }
+}
+
+private struct DeviceAuthorizationInitPayload: Encodable {
+    let clientDeviceIdentifier: String
+    let name: String
+    let client: String
+    let platform: String
+    let clientVersion: String
+    let requestedScopes: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case clientDeviceIdentifier = "client_device_identifier"
+        case name, client, platform
+        case clientVersion = "client_version"
+        case requestedScopes = "requested_scopes"
+    }
+}
+
+private struct DeviceAuthorizationInitResponse: Decodable {
+    let deviceCode: String
+    let userCode: String
+    let verificationPath: String
+    let verificationPathComplete: String
+    let expiresIn: Int
+    let interval: Int
+
+    enum CodingKeys: String, CodingKey {
+        case deviceCode = "device_code"
+        case userCode = "user_code"
+        case verificationPath = "verification_path"
+        case verificationPathComplete = "verification_path_complete"
+        case expiresIn = "expires_in"
+        case interval
+    }
+}
+
+private struct DeviceAuthorizationTokenPayload: Encodable {
+    let deviceCode: String
+    enum CodingKeys: String, CodingKey { case deviceCode = "device_code" }
+}
+
+private struct DeviceAuthorizationTokenResponse: Decodable {
+    let accessToken: String
+    let deviceID: String
+    let scopes: [String]
+    let expiresAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case accessToken = "access_token"
+        case deviceID = "device_id"
+        case scopes
+        case expiresAt = "expires_at"
+    }
+}
+
+private struct APIErrorPayload: Decodable { let detail: String }
+
+private extension String {
+    var nilIfBlank: String? {
+        let value = trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
 }

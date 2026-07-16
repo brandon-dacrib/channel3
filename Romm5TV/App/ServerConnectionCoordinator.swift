@@ -1,7 +1,10 @@
 import Combine
 import Foundation
+import ImageIO
 import Romm5API
 import Romm5Domain
+import Security
+import UIKit
 
 @MainActor
 final class ServerConnectionCoordinator: ObservableObject {
@@ -13,34 +16,116 @@ final class ServerConnectionCoordinator: ObservableObject {
         case failed(String)
     }
 
+    enum PairingState {
+        case unavailable
+        case ready
+        case starting
+        case waiting(RomMDeviceAuthorization, expiresAt: Date)
+        case paired(SessionSnapshot)
+        case failed(String)
+    }
+
+    enum LibraryState {
+        case locked
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    enum SearchState {
+        case idle
+        case searching
+        case results
+        case failed(String)
+    }
+
+    struct SessionSnapshot: Equatable {
+        let deviceID: String
+        let scopes: Set<String>
+        let expiresAt: String?
+
+        var canReadGames: Bool { scopes.contains("roms.read") }
+        var canReadPlatforms: Bool { scopes.contains("platforms.read") }
+        var canReadCollections: Bool { scopes.contains("collections.read") }
+    }
+
     @Published var serverAddress: String
     @Published private(set) var state: State = .idle
+    @Published private(set) var pairingState: PairingState = .unavailable
+    @Published private(set) var libraryState: LibraryState = .locked
+    @Published private(set) var searchState: SearchState = .idle
     @Published private(set) var hasAttemptedDiscovery = false
+    @Published private(set) var platforms: [RomMPlatform] = []
+    @Published private(set) var collections: [RomMCollection] = []
+    @Published private(set) var recentlyAdded: [RomMGame] = []
+    @Published private(set) var continuePlaying: [RomMGame] = []
+    @Published private(set) var favorites: [RomMGame] = []
+    @Published private(set) var searchResults: [RomMGame] = []
+    @Published private(set) var browseResults: [RomMGame] = []
+    @Published private(set) var browseTitle = ""
 
     private let validator: any RomMServerValidating
     private let discoverer: any RomMServerDiscovering
+    private let deviceAuthorizer: any RomMDeviceAuthorizing
+    private let libraryService: any RomMLibraryServing
     private let defaults: UserDefaults
+    private let credentialStore: KeychainCredentialStore
     private let automaticDiscoveryEnabled: Bool
     private let addressKey = "romm.server.origin"
+    private let installIdentifierKey = "romm.install.identifier"
+    private let credentialsKey = "romm.device.credentials"
+    private var session: RomMAuthenticatedSession?
+    private var sessionOrigin: ServerOrigin?
+    private var pollingTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
+    private var browseTask: Task<Void, Never>?
+    private let artworkCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        // Covers are displayed small on tvOS. Keep their decoded footprint
+        // bounded so loading shelves cannot trigger a memory termination.
+        cache.totalCostLimit = 48 * 1024 * 1024
+        cache.countLimit = 36
+        return cache
+    }()
 
     init(
         validator: any RomMServerValidating = RomMServerClient(),
         discoverer: any RomMServerDiscovering = RomMServerDiscovery(),
+        deviceAuthorizer: any RomMDeviceAuthorizing = RomMServerClient(),
+        libraryService: any RomMLibraryServing = RomMServerClient(),
         defaults: UserDefaults = .standard,
+        credentialStore: KeychainCredentialStore = KeychainCredentialStore(),
         automaticDiscoveryEnabled: Bool = true
     ) {
         self.validator = validator
         self.discoverer = discoverer
+        self.deviceAuthorizer = deviceAuthorizer
+        self.libraryService = libraryService
         self.defaults = defaults
+        self.credentialStore = credentialStore
         self.automaticDiscoveryEnabled = automaticDiscoveryEnabled
         serverAddress = defaults.string(forKey: addressKey) ?? ""
+        restoreCredentials()
     }
 
+    var connectedHeartbeat: RomMHeartbeat? {
+        guard case let .connected(heartbeat) = state else { return nil }
+        return heartbeat
+    }
+
+    var sessionSnapshot: SessionSnapshot? {
+        session.map(Self.snapshot)
+    }
+
+    var isPaired: Bool { session != nil }
+
     func discoverIfNeeded() async {
-        guard automaticDiscoveryEnabled,
-              !hasAttemptedDiscovery,
-              serverAddress.isEmpty else { return }
-        await discover()
+        guard !hasAttemptedDiscovery else { return }
+        if !serverAddress.isEmpty {
+            await connect()
+        } else if automaticDiscoveryEnabled {
+            await discover()
+        }
     }
 
     func discover() async {
@@ -54,12 +139,8 @@ final class ServerConnectionCoordinator: ObservableObject {
             save(heartbeat)
         } else {
             state = .idle
+            pairingState = .unavailable
         }
-    }
-
-    var connectedHeartbeat: RomMHeartbeat? {
-        guard case let .connected(heartbeat) = state else { return nil }
-        return heartbeat
     }
 
     func connect() async {
@@ -68,6 +149,7 @@ final class ServerConnectionCoordinator: ObservableObject {
             origin = try ServerOrigin(serverAddress)
         } catch {
             state = .failed(error.localizedDescription)
+            pairingState = .unavailable
             return
         }
 
@@ -77,22 +159,173 @@ final class ServerConnectionCoordinator: ObservableObject {
             save(heartbeat)
         } catch {
             state = .failed(error.localizedDescription)
+            pairingState = .unavailable
         }
     }
 
+    func beginPairing() {
+        guard let heartbeat = connectedHeartbeat, !heartbeat.setupRequired else { return }
+        pollingTask?.cancel()
+        pairingState = .starting
+
+        pollingTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let authorization = try await deviceAuthorizer.beginDeviceAuthorization(
+                    origin: heartbeat.origin,
+                    clientDeviceIdentifier: try installationIdentifier(),
+                    name: "romm5 on Apple TV",
+                    client: "romm5",
+                    platform: "tvOS",
+                    clientVersion: appVersion,
+                    requestedScopes: [
+                        "roms.read",
+                        "roms.user.read",
+                        "platforms.read",
+                        "collections.read",
+                        "assets.read",
+                    ]
+                )
+                let expiresAt = Date().addingTimeInterval(TimeInterval(authorization.expiresIn))
+                pairingState = .waiting(authorization, expiresAt: expiresAt)
+                await poll(authorization, origin: heartbeat.origin, expiresAt: expiresAt)
+            } catch is CancellationError {
+                return
+            } catch {
+                pairingState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancelPairing() {
+        pollingTask?.cancel()
+        pollingTask = nil
+        pairingState = connectedHeartbeat == nil ? .unavailable : .ready
+    }
+
+    func disconnectDevice() {
+        pollingTask?.cancel()
+        searchTask?.cancel()
+        credentialStore.delete(account: credentialsKey)
+        session = nil
+        sessionOrigin = nil
+        pairingState = connectedHeartbeat == nil ? .unavailable : .ready
+        libraryState = .locked
+        platforms = []
+        collections = []
+        recentlyAdded = []
+        continuePlaying = []
+        favorites = []
+        searchResults = []
+        browseResults = []
+        artworkCache.removeAllObjects()
+    }
+
     func forgetServer() {
+        disconnectDevice()
         defaults.removeObject(forKey: addressKey)
         serverAddress = ""
         state = .idle
+        pairingState = .unavailable
         hasAttemptedDiscovery = true
+    }
+
+    func refreshLibrary() {
+        Task { await loadLibrary() }
+    }
+
+    func search(_ term: String) {
+        searchTask?.cancel()
+        let normalized = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else {
+            searchResults = []
+            searchState = .idle
+            return
+        }
+        guard let session, let origin = sessionOrigin else {
+            searchState = .failed("Pair this Apple TV to search your library.")
+            return
+        }
+
+        searchState = .searching
+        searchTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                let page = try await libraryService.games(
+                    origin: origin,
+                    accessToken: session.accessToken,
+                    query: RomMGameQuery(searchTerm: normalized, limit: 60)
+                )
+                guard !Task.isCancelled else { return }
+                searchResults = page.items
+                searchState = .results
+            } catch is CancellationError {
+                return
+            } catch {
+                searchState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func browse(platform: RomMPlatform) {
+        browse(title: platform.displayName, query: RomMGameQuery(platformIDs: [platform.id], limit: 80))
+    }
+
+    func browse(collection: RomMCollection) {
+        browse(title: collection.name, query: RomMGameQuery(collectionID: collection.id, limit: 80))
+    }
+
+    func clearBrowse() {
+        browseTask?.cancel()
+        browseTitle = ""
+        browseResults = []
+    }
+
+    func artwork(path: String?) async -> UIImage? {
+        guard let path, let session, let origin = sessionOrigin else { return nil }
+        if let cached = artworkCache.object(forKey: path as NSString) { return cached }
+        guard let data = try? await libraryService.artwork(
+            origin: origin,
+            accessToken: session.accessToken,
+            path: path
+        ), let image = Self.coverImage(from: data) else { return nil }
+        artworkCache.setObject(image, forKey: path as NSString, cost: Self.imageCost(image))
+        return image
+    }
+
+    func romURL(for game: RomMGame) async throws -> URL {
+        guard let session, let origin = sessionOrigin else {
+            throw RomMAPIError.network("Pair this Apple TV to launch games.")
+        }
+
+        let cacheDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: "ROMs", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
+        let safeName = game.fileName.replacingOccurrences(of: "/", with: "-")
+        let localURL = cacheDirectory.appending(path: "\(game.id)-\(safeName)", directoryHint: .notDirectory)
+        if FileManager.default.fileExists(atPath: localURL.path) { return localURL }
+
+        let data = try await libraryService.romFile(
+            origin: origin,
+            accessToken: session.accessToken,
+            game: game
+        )
+        try data.write(to: localURL, options: .atomic)
+        return localURL
     }
 
     #if DEBUG
     func resetForUITesting() {
         defaults.removeObject(forKey: addressKey)
+        credentialStore.delete(account: credentialsKey)
         serverAddress = ""
         state = .idle
+        pairingState = .unavailable
+        libraryState = .locked
         hasAttemptedDiscovery = false
+        session = nil
+        sessionOrigin = nil
     }
     #endif
 
@@ -103,9 +336,263 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
     }
 
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+
     private func save(_ heartbeat: RomMHeartbeat) {
         serverAddress = heartbeat.origin.description
         defaults.set(heartbeat.origin.description, forKey: addressKey)
         state = .connected(heartbeat)
+
+        if let session, sessionOrigin == heartbeat.origin {
+            pairingState = .paired(Self.snapshot(session))
+            Task { await loadLibrary() }
+        } else {
+            if session != nil { disconnectDevice() }
+            pairingState = heartbeat.setupRequired ? .unavailable : .ready
+        }
     }
+
+    private func poll(
+        _ authorization: RomMDeviceAuthorization,
+        origin: ServerOrigin,
+        expiresAt: Date
+    ) async {
+        var interval = max(1, authorization.interval)
+        while Date() < expiresAt, !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(interval))
+                switch try await deviceAuthorizer.pollDeviceAuthorization(
+                    origin: origin,
+                    deviceCode: authorization.deviceCode
+                ) {
+                case .pending:
+                    continue
+                case .slowDown:
+                    interval += 5
+                case let .approved(approvedSession):
+                    try store(approvedSession, origin: origin)
+                    session = approvedSession
+                    sessionOrigin = origin
+                    pairingState = .paired(Self.snapshot(approvedSession))
+                    await loadLibrary()
+                    return
+                case .denied:
+                    pairingState = .failed("Pairing was denied in RomM.")
+                    return
+                case .expired:
+                    pairingState = .failed("That pairing code expired. Start again for a new code.")
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                pairingState = .failed(error.localizedDescription)
+                return
+            }
+        }
+        if !Task.isCancelled {
+            pairingState = .failed("That pairing code expired. Start again for a new code.")
+        }
+    }
+
+    private func loadLibrary() async {
+        guard let session, let origin = sessionOrigin else {
+            libraryState = .locked
+            return
+        }
+
+        let snapshot = Self.snapshot(session)
+        libraryState = .loading
+        var successfulParts = 0
+        var failures: [String] = []
+
+        await withTaskGroup(of: LibraryPart.self) { group in
+            if snapshot.canReadPlatforms {
+                group.addTask { [libraryService] in
+                    do { return .platforms(try await libraryService.platforms(origin: origin, accessToken: session.accessToken)) }
+                    catch { return .failed(error.localizedDescription) }
+                }
+            }
+            if snapshot.canReadCollections {
+                group.addTask { [libraryService] in
+                    do { return .collections(try await libraryService.collections(origin: origin, accessToken: session.accessToken)) }
+                    catch { return .failed(error.localizedDescription) }
+                }
+            }
+            if snapshot.canReadGames {
+                group.addTask { [libraryService] in
+                    do {
+                        let query = RomMGameQuery(orderBy: "id", orderDirection: "desc", limit: 18)
+                        return .recent(try await libraryService.games(origin: origin, accessToken: session.accessToken, query: query).items)
+                    } catch { return .failed(error.localizedDescription) }
+                }
+                group.addTask { [libraryService] in
+                    do {
+                        let query = RomMGameQuery(lastPlayed: true, orderBy: "last_played", orderDirection: "desc", limit: 18)
+                        return .continued(try await libraryService.games(origin: origin, accessToken: session.accessToken, query: query).items)
+                    } catch { return .failed(error.localizedDescription) }
+                }
+                group.addTask { [libraryService] in
+                    do {
+                        let query = RomMGameQuery(favorite: true, orderBy: "name", limit: 18)
+                        return .favorites(try await libraryService.games(origin: origin, accessToken: session.accessToken, query: query).items)
+                    } catch { return .failed(error.localizedDescription) }
+                }
+            }
+
+            for await part in group {
+                switch part {
+                case let .platforms(value): platforms = value; successfulParts += 1
+                case let .collections(value): collections = value; successfulParts += 1
+                case let .recent(value): recentlyAdded = value; successfulParts += 1
+                case let .continued(value): continuePlaying = value; successfulParts += 1
+                case let .favorites(value): favorites = value; successfulParts += 1
+                case let .failed(message): failures.append(message)
+                }
+            }
+        }
+
+        if successfulParts > 0 {
+            libraryState = .loaded
+        } else if let message = failures.first {
+            libraryState = .failed(message)
+        } else {
+            libraryState = .failed("The approved token cannot read this library.")
+        }
+    }
+
+    private func browse(title: String, query: RomMGameQuery) {
+        browseTask?.cancel()
+        browseTitle = title
+        browseResults = []
+        guard let session, let origin = sessionOrigin else { return }
+        browseTask = Task { [weak self] in
+            guard let self else { return }
+            let page = try? await libraryService.games(
+                origin: origin,
+                accessToken: session.accessToken,
+                query: query
+            )
+            guard !Task.isCancelled else { return }
+            browseResults = page?.items ?? []
+        }
+    }
+
+    private func installationIdentifier() throws -> String {
+        if let data = credentialStore.data(account: installIdentifierKey),
+           let value = String(data: data, encoding: .utf8), !value.isEmpty {
+            return value
+        }
+        let value = UUID().uuidString.lowercased()
+        try credentialStore.set(Data(value.utf8), account: installIdentifierKey)
+        return value
+    }
+
+    private func store(_ session: RomMAuthenticatedSession, origin: ServerOrigin) throws {
+        let value = StoredCredentials(origin: origin, session: session)
+        try credentialStore.set(try JSONEncoder().encode(value), account: credentialsKey)
+    }
+
+    private func restoreCredentials() {
+        guard let data = credentialStore.data(account: credentialsKey),
+              let stored = try? JSONDecoder().decode(StoredCredentials.self, from: data) else { return }
+        session = stored.session
+        sessionOrigin = stored.origin
+        if serverAddress.isEmpty {
+            serverAddress = stored.origin.description
+            defaults.set(stored.origin.description, forKey: addressKey)
+        }
+        pairingState = .paired(Self.snapshot(stored.session))
+    }
+
+    private static func snapshot(_ session: RomMAuthenticatedSession) -> SessionSnapshot {
+        SessionSnapshot(
+            deviceID: session.deviceID,
+            scopes: Set(session.scopes),
+            expiresAt: session.expiresAt
+        )
+    }
+
+    private static func coverImage(from data: Data) -> UIImage? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }
+        let thumbnailOptions: CFDictionary = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 720,
+        ] as CFDictionary
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
+    private static func imageCost(_ image: UIImage) -> Int {
+        guard let cgImage = image.cgImage else { return 0 }
+        return cgImage.bytesPerRow * cgImage.height
+    }
+}
+
+private enum LibraryPart: Sendable {
+    case platforms([RomMPlatform])
+    case collections([RomMCollection])
+    case recent([RomMGame])
+    case continued([RomMGame])
+    case favorites([RomMGame])
+    case failed(String)
+}
+
+private struct StoredCredentials: Codable {
+    let origin: ServerOrigin
+    let session: RomMAuthenticatedSession
+}
+
+final class KeychainCredentialStore: @unchecked Sendable {
+    private let service = "net.dacrib.romm5"
+
+    func data(account: String) -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+    }
+
+    func set(_ data: Data, account: String) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        let attributes = [kSecValueData as String: data]
+        let status: OSStatus
+        if SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess {
+            status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        } else {
+            var item = query
+            item[kSecValueData as String] = data
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
+    func delete(account: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}
+
+private struct KeychainError: LocalizedError {
+    let status: OSStatus
+    var errorDescription: String? { "Could not store the RomM session in Keychain (\(status))." }
 }

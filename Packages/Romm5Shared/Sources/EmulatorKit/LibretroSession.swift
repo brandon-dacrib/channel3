@@ -2,15 +2,149 @@ import CoreGraphics
 import Foundation
 import LibretroHostC
 
+public struct GameInput: Sendable {
+    public var up = false
+    public var down = false
+    public var left = false
+    public var right = false
+    public var primary = false
+    public var secondary = false
+    public var tertiary = false
+    public var quaternary = false
+    public var leftShoulder = false
+    public var rightShoulder = false
+    public var start = false
+    public var select = false
+
+    public init() {}
+}
+
 public enum BundledLibretroCore: String, CaseIterable, Sendable {
-    case sameBoy
     case snes9x
+    case bsnes
+    case fceumm
+    case nestopia
+    case gambatte
+    case mgba
+    case opera
+    case puae
+    case mame2003Plus
+    case mame2003
+    case fbneo
+    case stella2014
+    case atari800
+    case prosystem
+    case virtualJaguar
+    case handy
+    case viceX64sc
+    case gearColeco
+    case prboom
+    case dosboxPure
+    case mednafenNgp
+    case melonds
+    case desmume
+    case mupen64plusNext
+    case parallelN64
+    case mednafenPcfx
+    case mednafenPsxHw
+    case pcsxRearmed
+    case ppsspp
+    case picodrive
+    case genesisPlusGX
+    case mednafenPceFast
+    case mednafenSaturn
+    case yabause
+    case mednafenVb
+    case mednafenWswan
 
     var frameworkName: String {
         switch self {
-        case .sameBoy: "SameBoyCore"
         case .snes9x: "Snes9xCore"
+        case .bsnes: "BsnesCore"
+        case .fceumm: "FCEummCore"
+        case .nestopia: "NestopiaCore"
+        case .gambatte: "GambatteCore"
+        case .mgba: "MGbaCore"
+        case .opera: "OperaCore"
+        case .puae: "PUAECore"
+        case .mame2003Plus: "MAME2003PlusCore"
+        case .mame2003: "MAME2003Core"
+        case .fbneo: "FBNeoCore"
+        case .stella2014: "Stella2014Core"
+        case .atari800: "Atari800Core"
+        case .prosystem: "ProSystemCore"
+        case .virtualJaguar: "VirtualJaguarCore"
+        case .handy: "HandyCore"
+        case .viceX64sc: "ViceX64scCore"
+        case .gearColeco: "GearColecoCore"
+        case .prboom: "PrBoomCore"
+        case .dosboxPure: "DOSBoxPureCore"
+        case .mednafenNgp: "MednafenNGPCore"
+        case .melonds: "MelonDSCore"
+        case .desmume: "DeSmuMECore"
+        case .mupen64plusNext: "Mupen64PlusNextCore"
+        case .parallelN64: "ParallelN64Core"
+        case .mednafenPcfx: "MednafenPCFXCore"
+        case .mednafenPsxHw: "MednafenPSXHWCore"
+        case .pcsxRearmed: "PCSXReARMedCore"
+        case .ppsspp: "PPSSPPCore"
+        case .picodrive: "PicoDriveCore"
+        case .genesisPlusGX: "GenesisPlusGXCore"
+        case .mednafenPceFast: "MednafenPCEFastCore"
+        case .mednafenSaturn: "MednafenSaturnCore"
+        case .yabause: "YabauseCore"
+        case .mednafenVb: "MednafenVBCore"
+        case .mednafenWswan: "MednafenWSwanCore"
         }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .snes9x: "Snes9x"
+        case .bsnes: "bsnes"
+        case .fceumm: "FCEUmm"
+        case .nestopia: "Nestopia"
+        case .gambatte: "Gambatte"
+        case .mgba: "mGBA"
+        case .opera: "Opera"
+        case .puae: "PUAE"
+        case .mame2003Plus: "MAME 2003-Plus"
+        case .mame2003: "MAME 2003"
+        case .fbneo: "FinalBurn Neo"
+        case .stella2014: "Stella 2014"
+        case .atari800: "Atari800"
+        case .prosystem: "ProSystem"
+        case .virtualJaguar: "Virtual Jaguar"
+        case .handy: "Handy"
+        case .viceX64sc: "VICE x64sc"
+        case .gearColeco: "Gearcoleco"
+        case .prboom: "PrBoom"
+        case .dosboxPure: "DOSBox Pure"
+        case .mednafenNgp: "Mednafen NGP"
+        case .melonds: "melonDS"
+        case .desmume: "DeSmuME"
+        case .mupen64plusNext: "Mupen64Plus-Next"
+        case .parallelN64: "Parallel N64"
+        case .mednafenPcfx: "Mednafen PC-FX"
+        case .mednafenPsxHw: "Mednafen PSX HW"
+        case .pcsxRearmed: "PCSX-ReARMed"
+        case .ppsspp: "PPSSPP"
+        case .picodrive: "PicoDrive"
+        case .genesisPlusGX: "Genesis Plus GX"
+        case .mednafenPceFast: "Mednafen PCE"
+        case .mednafenSaturn: "Mednafen Saturn"
+        case .yabause: "Yabause"
+        case .mednafenVb: "Mednafen VB"
+        case .mednafenWswan: "Mednafen WonderSwan"
+        }
+    }
+
+    public func isAvailable(in bundle: Bundle = .main) -> Bool {
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: frameworkName, directoryHint: .notDirectory)
+        return FileManager.default.fileExists(atPath: executableURL.path)
     }
 }
 
@@ -22,7 +156,7 @@ public enum LibretroSessionError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case let .missingBundledCore(core):
-            "The app-bundled \(core.rawValue) core is unavailable."
+            "The app-bundled \(core.displayName) core is unavailable."
         case let .startup(message), let .loadROM(message):
             message
         }
@@ -46,14 +180,13 @@ public final class LibretroSession: ObservableObject {
     /// The core path is derived from the signed application bundle; callers
     /// cannot select a module from a ROM, Documents, or network location.
     public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
-        let frameworkURL = bundle.bundleURL
-            .appending(path: "Frameworks", directoryHint: .isDirectory)
-            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
-        let executableURL = frameworkURL
-            .appending(path: core.frameworkName, directoryHint: .notDirectory)
-        guard FileManager.default.fileExists(atPath: executableURL.path) else {
+        guard core.isAvailable(in: bundle) else {
             throw LibretroSessionError.missingBundledCore(core)
         }
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: core.frameworkName, directoryHint: .notDirectory)
         try self.init(bundledCoreURL: executableURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
     }
 

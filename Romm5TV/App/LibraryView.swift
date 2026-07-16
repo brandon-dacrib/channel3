@@ -1,155 +1,69 @@
+import EmulatorKit
+import Romm5API
 import Romm5Domain
 import SwiftUI
 
 struct LibraryView: View {
+    private struct GameLaunch: Identifiable {
+        let id = UUID()
+        let game: RomMGame
+        let core: BundledLibretroCore
+        let romURL: URL
+    }
+
+    private struct LaunchError: Identifiable {
+        let id = UUID()
+        let message: String
+    }
+
+    private enum Destination: String, CaseIterable, Identifiable {
+        case home = "Home"
+        case platforms = "Platforms"
+        case collections = "Collections"
+        case search = "Search"
+        case settings = "Settings"
+
+        var id: String { rawValue }
+        var icon: String {
+            switch self {
+            case .home: "house.fill"
+            case .platforms: "square.grid.2x2.fill"
+            case .collections: "rectangle.stack.fill"
+            case .search: "magnifyingglass"
+            case .settings: "gearshape.fill"
+            }
+        }
+    }
+
     @EnvironmentObject private var connection: ServerConnectionCoordinator
-    @State private var showingGame = false
-    @State private var showingSameBoy = false
-    @State private var showingSnes9x = false
+    @State private var destination: Destination = .home
     @State private var showingControllerSettings = false
-    @State private var showingServerConnection = false
-    private let game = GameLibrary.fixture
+    @State private var showingServerConnection: Bool
+    @State private var searchTerm = ""
+    @State private var selectedPlatform: RomMPlatform?
+    @State private var selectedCollection: RomMCollection?
+    @State private var activeGame: GameLaunch?
+    @State private var launchError: LaunchError?
+
+    init() {
+        _showingServerConnection = State(
+            initialValue: ProcessInfo.processInfo.environment["ROMM5_UI_TEST_SHOW_CONNECTION"] == "1"
+        )
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 40) {
-                HStack(spacing: 20) {
-                    Image("RommIsotipo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        .accessibilityLabel("RomM isotipo")
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("romm5")
-                            .font(.largeTitle.bold())
-                        Text("Apple TV emulator prototype")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                    }
+            ZStack {
+                libraryBackground
+                HStack(spacing: 0) {
+                    sidebar
+                    Divider().opacity(0.28)
+                    content
                 }
-
-                Button {
-                    showingServerConnection = true
-                } label: {
-                    HStack(spacing: 24) {
-                        Image(systemName: connection.connectedHeartbeat == nil ? "network" : "checkmark.icloud.fill")
-                            .font(.system(size: 52))
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let heartbeat = connection.connectedHeartbeat {
-                                Text("RomM \(heartbeat.version) connected")
-                                    .font(.title2.bold())
-                                Text(heartbeat.origin.description)
-                                    .font(.body)
-                            } else {
-                                Text("Connect to RomM")
-                                    .font(.title2.bold())
-                                Text("Verify your RomM 5 server")
-                                    .font(.body)
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                    }
-                    .padding(28)
-                    .frame(maxWidth: 820, alignment: .leading)
-                    .background(.purple.opacity(0.22), in: RoundedRectangle(cornerRadius: 24))
-                }
-                .accessibilityIdentifier("connect-romm-server")
-
-                Button {
-                    showingGame = true
-                } label: {
-                    HStack(spacing: 24) {
-                        Image(systemName: "gamecontroller.fill")
-                            .font(.system(size: 56))
-                        VStack(alignment: .leading) {
-                            Text(game.title)
-                                .font(.title2.bold())
-                            Text(game.subtitle)
-                                .font(.body)
-                        }
-                        Spacer()
-                        Image(systemName: "play.fill")
-                    }
-                    .padding(28)
-                    .frame(maxWidth: 820, alignment: .leading)
-                    .background(.blue.opacity(0.18), in: RoundedRectangle(cornerRadius: 24))
-                }
-                .accessibilityIdentifier("test-cartridge")
-
-                Button {
-                    showingSameBoy = true
-                } label: {
-                    HStack(spacing: 24) {
-                        Image(systemName: "opticaldisc.fill")
-                            .font(.system(size: 56))
-                        VStack(alignment: .leading) {
-                            Text("Local Game Boy ROM")
-                                .font(.title2.bold())
-                            Text("SameBoy • your own local .gb/.gbc file")
-                                .font(.body)
-                        }
-                        Spacer()
-                        Image(systemName: "play.fill")
-                    }
-                    .padding(28)
-                    .frame(maxWidth: 820, alignment: .leading)
-                    .background(.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 24))
-                }
-                .accessibilityIdentifier("sameboy-game")
-
-                Button {
-                    showingSnes9x = true
-                } label: {
-                    HStack(spacing: 24) {
-                        Image(systemName: "tv.inset.filled")
-                            .font(.system(size: 56))
-                        VStack(alignment: .leading) {
-                            Text("Local Super Nintendo ROM")
-                                .font(.title2.bold())
-                            Text("Snes9x • local-test only")
-                                .font(.body)
-                        }
-                        Spacer()
-                        Image(systemName: "play.fill")
-                    }
-                    .padding(28)
-                    .frame(maxWidth: 820, alignment: .leading)
-                    .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 24))
-                }
-                .accessibilityIdentifier("snes9x-game")
-
-                Button {
-                    showingControllerSettings = true
-                } label: {
-                    Label("Controller Mapping", systemImage: "gamecontroller.fill")
-                        .font(.title3.bold())
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 18)
-                }
-                .buttonStyle(.bordered)
-
-                Text("Use a connected controller to exercise the core. Gameplay opens full screen; the public-domain fixture proves the app-to-core rendering path without shipping copyrighted ROM content.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: 780, alignment: .leading)
-
-                Text("RomM isotipo • AGPL-3.0 • Third-party notices included with this app")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-                .padding(80)
             }
-            .fullScreenCover(isPresented: $showingGame) {
-                GameView()
-            }
-            .fullScreenCover(isPresented: $showingSameBoy) {
-                SameBoyGameView()
-            }
-            .fullScreenCover(isPresented: $showingSnes9x) {
-                Snes9xGameView()
+            .ignoresSafeArea(edges: .bottom)
+            .fullScreenCover(item: $activeGame) { launch in
+                LibraryGameView(game: launch.game, core: launch.core, romURL: launch.romURL)
             }
             .navigationDestination(isPresented: $showingControllerSettings) {
                 ControllerSettingsView()
@@ -157,6 +71,764 @@ struct LibraryView: View {
             .navigationDestination(isPresented: $showingServerConnection) {
                 ServerConnectionView()
             }
+            .alert("Could not start game", isPresented: Binding(
+                get: { launchError != nil },
+                set: { if !$0 { launchError = nil } }
+            )) {
+                Button("OK", role: .cancel) { launchError = nil }
+            } message: {
+                Text(launchError?.message ?? "Unknown error")
+            }
         }
+        .task { await connection.discoverIfNeeded() }
+    }
+
+    private var libraryBackground: some View {
+        ZStack {
+            Color(red: 0.025, green: 0.022, blue: 0.045)
+            RadialGradient(
+                colors: [.purple.opacity(0.25), .clear],
+                center: .topLeading,
+                startRadius: 40,
+                endRadius: 900
+            )
+        }
+        .ignoresSafeArea()
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                Image("RommIsotipo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                Text("romm5")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+            }
+            .padding(.bottom, 22)
+
+            ForEach(Destination.allCases) { item in
+                Button {
+                    destination = item
+                    selectedPlatform = nil
+                    selectedCollection = nil
+                    connection.clearBrowse()
+                } label: {
+                    HStack(spacing: 18) {
+                        Image(systemName: item.icon)
+                            .frame(width: 32)
+                        Text(item.rawValue)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer()
+                    }
+                    .font(.system(size: 30, weight: destination == item ? .bold : .medium))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .foregroundStyle(destination == item ? .white : .secondary)
+                    .background(
+                        destination == item ? .purple.opacity(0.42) : .clear,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("nav-\(item.rawValue.lowercased())")
+            }
+
+            Spacer()
+
+            Button {
+                showingServerConnection = true
+            } label: {
+                HStack(spacing: 14) {
+                    Circle()
+                        .fill(connection.isPaired ? .green : .orange)
+                        .frame(width: 12, height: 12)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(connection.isPaired ? "Library connected" : "Pair with RomM")
+                            .font(.system(size: 23, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Text(connection.connectedHeartbeat?.origin.url.host ?? "Set up your server")
+                            .font(.system(size: 17))
+                            .lineLimit(1)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                }
+                .padding(16)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("connect-romm-server")
+        }
+        .padding(.leading, 48)
+        .padding(.trailing, 28)
+        .padding(.vertical, 48)
+        .frame(width: 410)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch destination {
+        case .home: homeView
+        case .platforms: platformsView
+        case .collections: collectionsView
+        case .search: searchView
+        case .settings: settingsView
+        }
+    }
+
+    private var homeView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 42) {
+                sectionHeader("Home", subtitle: "Your RomM library, made for the big screen")
+
+                if !connection.isPaired {
+                    onboardingHero
+                } else {
+                    libraryStatus
+                    if let featured = connection.continuePlaying.first ?? connection.recentlyAdded.first {
+                        featuredHero(featured)
+                    }
+                    gameShelf("Continue Playing", games: connection.continuePlaying)
+                    gameShelf("Recently Added", games: connection.recentlyAdded)
+                    gameShelf("Favorites", games: connection.favorites)
+                    platformShelf
+                    collectionShelf
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private var onboardingHero: some View {
+        Button {
+            showingServerConnection = true
+        } label: {
+            HStack(spacing: 42) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 32, style: .continuous)
+                        .fill(.purple.gradient)
+                    Image(systemName: connection.connectedHeartbeat == nil ? "server.rack" : "qrcode")
+                        .font(.system(size: 100, weight: .semibold))
+                }
+                .frame(width: 270, height: 270)
+
+                VStack(alignment: .leading, spacing: 15) {
+                    Text(connection.connectedHeartbeat == nil ? "Bring your RomM library to Apple TV" : "One scan away from your library")
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
+                        .multilineTextAlignment(.leading)
+                    Text(connection.connectedHeartbeat == nil
+                         ? "Connect to your RomM 5 server, then approve this Apple TV without typing a password."
+                         : "Your server is verified. Display a QR code and approve this Apple TV from RomM on another device.")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                    Label(connection.connectedHeartbeat == nil ? "Connect to RomM" : "Start secure pairing", systemImage: "arrow.right.circle.fill")
+                        .font(.title2.bold())
+                        .padding(.top, 8)
+                }
+                Spacer()
+            }
+            .padding(34)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-pair-romm")
+    }
+
+    @ViewBuilder
+    private var libraryStatus: some View {
+        switch connection.libraryState {
+        case .locked:
+            EmptyView()
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading your library…").font(.title3)
+            }
+        case .loaded:
+            EmptyView()
+        case let .failed(message):
+            Button { connection.refreshLibrary() } label: {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private func featuredHero(_ game: RomMGame) -> some View {
+        Button { launch(game) } label: {
+            ZStack(alignment: .bottomLeading) {
+                RomMArtwork(path: game.coverPath, cornerRadius: 32)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 360)
+                    .overlay {
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.88)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(game.platformName.uppercased())
+                        .font(.caption.bold())
+                        .tracking(2)
+                        .foregroundStyle(.purple.opacity(0.95))
+                    Text(game.displayName)
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                    Label("View Game", systemImage: "play.circle.fill")
+                        .font(.headline)
+                }
+                .padding(34)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func gameShelf(_ title: String, games: [RomMGame]) -> some View {
+        if !games.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(title).font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 24) {
+                        ForEach(games) { game in
+                            GameCard(game: game) { launch(game) }
+                                .frame(width: 235)
+                        }
+                    }
+                    .padding(.vertical, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var platformShelf: some View {
+        if !connection.platforms.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Platforms").font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 22) {
+                        ForEach(connection.platforms.prefix(12)) { platform in
+                            PlatformCard(platform: platform) {
+                                destination = .platforms
+                                selectedPlatform = platform
+                                connection.browse(platform: platform)
+                            }
+                            .frame(width: 280)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var collectionShelf: some View {
+        if !connection.collections.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Collections").font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 22) {
+                        ForEach(connection.collections.prefix(12)) { collection in
+                            CollectionCard(collection: collection) {
+                                destination = .collections
+                                selectedCollection = collection
+                                connection.browse(collection: collection)
+                            }
+                            .frame(width: 300)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private var platformsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 32) {
+                if let platform = selectedPlatform {
+                    detailHeader(title: platform.displayName, subtitle: "\(platform.romCount) games") {
+                        selectedPlatform = nil
+                        connection.clearBrowse()
+                    }
+                    gameGrid(connection.browseResults)
+                } else {
+                    sectionHeader("Platforms", subtitle: "Browse your library by system")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
+                        ForEach(connection.platforms) { platform in
+                            PlatformCard(platform: platform) {
+                                selectedPlatform = platform
+                                connection.browse(platform: platform)
+                            }
+                        }
+                    }
+                    emptyLibraryPrompt(for: "platforms")
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private var collectionsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 32) {
+                if let collection = selectedCollection {
+                    detailHeader(title: collection.name, subtitle: "\(collection.romCount) games") {
+                        selectedCollection = nil
+                        connection.clearBrowse()
+                    }
+                    gameGrid(connection.browseResults)
+                } else {
+                    sectionHeader("Collections", subtitle: "Your hand-picked groups and playlists")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 26)], spacing: 26) {
+                        ForEach(connection.collections) { collection in
+                            CollectionCard(collection: collection) {
+                                selectedCollection = collection
+                                connection.browse(collection: collection)
+                            }
+                        }
+                    }
+                    emptyLibraryPrompt(for: "collections")
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private var searchView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 32) {
+                sectionHeader("Search", subtitle: "Find any game in your RomM library")
+                HStack(spacing: 20) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                    TextField("Game title", text: $searchTerm)
+                        .font(.title2)
+                        .onSubmit { connection.search(searchTerm) }
+                        .onChange(of: searchTerm) { _, value in connection.search(value) }
+                        .accessibilityIdentifier("library-search-field")
+                    if case .searching = connection.searchState { ProgressView() }
+                }
+                .padding(20)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+                switch connection.searchState {
+                case .idle:
+                    ContentUnavailableView("Search your games", systemImage: "magnifyingglass", description: Text("Enter a title to begin."))
+                case .searching:
+                    EmptyView()
+                case .results:
+                    if connection.searchResults.isEmpty {
+                        ContentUnavailableView.search(text: searchTerm)
+                    } else {
+                        gameGrid(connection.searchResults)
+                    }
+                case let .failed(message):
+                    ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle", description: Text(message))
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private var settingsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 34) {
+                sectionHeader("Settings", subtitle: "Server and controller settings")
+
+                SettingsRow(
+                    icon: "server.rack",
+                    color: .purple,
+                    title: connection.isPaired ? "RomM library connected" : "Connect and pair RomM",
+                    subtitle: connection.connectedHeartbeat?.origin.description ?? "Add your RomM 5 server"
+                ) { showingServerConnection = true }
+                .accessibilityIdentifier("settings-romm-server")
+
+                SettingsRow(
+                    icon: "gamecontroller.fill",
+                    color: .blue,
+                    title: "Controller Mapping",
+                    subtitle: "Configure Start, Select, and inspect controller input"
+                ) { showingControllerSettings = true }
+                .accessibilityIdentifier("controller-mapping")
+
+                Text("RomM isotipo • AGPL-3.0 • Third-party notices included with this app")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 18)
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private func sectionHeader(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 48, weight: .bold, design: .rounded))
+            Text(subtitle)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func detailHeader(title: String, subtitle: String, back: @escaping () -> Void) -> some View {
+        HStack(spacing: 24) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .font(.title2.bold())
+                    .frame(width: 52, height: 52)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 42, weight: .bold, design: .rounded))
+                Text(subtitle).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func gameGrid(_ games: [RomMGame]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 26)], spacing: 32) {
+            ForEach(games) { game in
+                GameCard(game: game) { launch(game) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func emptyLibraryPrompt(for section: String) -> some View {
+        if connection.isPaired, connection.platforms.isEmpty, connection.collections.isEmpty {
+            ContentUnavailableView(
+                "No \(section) available",
+                systemImage: "rectangle.stack.badge.minus",
+                description: Text("This can be an empty library or a permission your RomM account did not approve.")
+            )
+        } else if !connection.isPaired {
+            ContentUnavailableView(
+                "Pair with RomM first",
+                systemImage: "lock.fill",
+                description: Text("Open Home to connect this Apple TV to your library.")
+            )
+        }
+    }
+
+    private func launch(_ game: RomMGame) {
+        guard let core = core(for: game.platformSlug) else {
+            launchError = LaunchError(message: "No bundled Libretro core is available for \(game.platformName).")
+            return
+        }
+        guard core.isAvailable() else {
+            launchError = LaunchError(message: "\(core.displayName) supports \(game.platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet.")
+            return
+        }
+        Task {
+            do {
+                let romURL = try await connection.romURL(for: game)
+                activeGame = GameLaunch(game: game, core: core, romURL: romURL)
+            } catch {
+                launchError = LaunchError(message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func core(for platformSlug: String) -> BundledLibretroCore? {
+        switch platformSlug.lowercased().replacingOccurrences(of: "_", with: "-") {
+        // RomM's EmulatorJS catalogue is the source of truth for these
+        // defaults. Gambatte is the selected GB/GBC core; mGBA is reserved
+        // for Game Boy Advance.
+        case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
+        case "gba", "game-boy-advance": .mgba
+        case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .snes9x
+        case "nes", "nintendo-entertainment-system", "famicom": .fceumm
+        case "3do": .opera
+        case "amiga": .puae
+        case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
+        case "atari-2600": .stella2014
+        case "atari-5200", "atari-800", "atari-800xl": .atari800
+        case "atari-7800": .prosystem
+        case "atari-jaguar": .virtualJaguar
+        case "atari-lynx": .handy
+        case "commodore-64", "c64": .viceX64sc
+        case "colecovision": .gearColeco
+        case "doom": .prboom
+        case "dos", "ms-dos": .dosboxPure
+        case "neo-geo-pocket", "neo-geo-pocket-color": .mednafenNgp
+        case "nintendo-ds", "nds": .melonds
+        case "nintendo-64", "n64": .mupen64plusNext
+        case "pc-fx", "pcfx": .mednafenPcfx
+        case "playstation", "ps1", "psx": .pcsxRearmed
+        case "psp", "playstation-portable": .ppsspp
+        case "sega-32x", "sega-cd", "mega-cd": .picodrive
+        case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis", "master-system", "game-gear": .genesisPlusGX
+        case "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
+        case "sega-saturn", "saturn": .mednafenSaturn
+        case "virtual-boy": .mednafenVb
+        case "wonderswan", "wonderswan-color": .mednafenWswan
+        default: nil
+        }
+    }
+}
+
+private struct LibraryGameView: View {
+    let game: RomMGame
+    let core: BundledLibretroCore
+    let romURL: URL
+
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
+    @EnvironmentObject private var controllerInput: ControllerInputProvider
+    @State private var session: LibretroSession?
+    @State private var displayedFrame: CGImage?
+    @State private var errorMessage: String?
+    @FocusState private var gameIsFocused: Bool
+    private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let displayedFrame {
+                Image(decorative: displayedFrame, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage {
+                ContentUnavailableView(
+                    "Could not start \(game.displayName)",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(errorMessage)
+                )
+                .padding(80)
+            } else {
+                ProgressView("Loading \(game.displayName)…")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gameplay-surface")
+        .ignoresSafeArea()
+        .toolbar(.hidden, for: .navigationBar)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($gameIsFocused)
+        .onAppear {
+            load()
+            gameIsFocused = true
+            controllerRouting.beginGameplay()
+        }
+        .onDisappear { controllerRouting.endGameplay() }
+        .onReceive(clock) { _ in
+            controllerInput.poll()
+            refreshDisplay(controllerInput.input)
+        }
+        .onMoveCommand(perform: handleMove)
+        .onPlayPauseCommand { step(start: true) }
+        .onTapGesture { step(primary: true) }
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in dismiss() }
+        .onExitCommand { dismiss() }
+    }
+
+    private func load() {
+        let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        do {
+            session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: supportDirectory)
+            refreshDisplay()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func step(up: Bool = false, down: Bool = false, left: Bool = false, right: Bool = false, primary: Bool = false, secondary: Bool = false, start: Bool = false, select: Bool = false) {
+        var input = GameInput()
+        input.up = up
+        input.down = down
+        input.left = left
+        input.right = right
+        input.primary = primary
+        input.secondary = secondary
+        input.start = start
+        input.select = select
+        refreshDisplay(input)
+    }
+
+    private func handleMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .up: step(up: true)
+        case .down: step(down: true)
+        case .left: step(left: true)
+        case .right: step(right: true)
+        @unknown default: break
+        }
+    }
+
+    private func refreshDisplay(_ input: GameInput = GameInput()) {
+        session?.step(input)
+        displayedFrame = session?.frame
+    }
+}
+
+private struct GameCard: View {
+    let game: RomMGame
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 11) {
+                RomMArtwork(path: game.coverPath, cornerRadius: 18)
+                    .aspectRatio(3 / 4, contentMode: .fit)
+                    .overlay(alignment: .topTrailing) {
+                        if game.favorite {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(.white)
+                                .padding(10)
+                                .background(.pink, in: Circle())
+                                .padding(10)
+                        }
+                    }
+                Text(game.displayName)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(game.platformName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct PlatformCard: View {
+    let platform: RomMPlatform
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 20) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(.purple.opacity(0.35))
+                    RomMArtwork(path: platform.logoPath, cornerRadius: 14)
+                        .padding(8)
+                }
+                .frame(width: 82, height: 82)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(platform.displayName)
+                        .font(.headline)
+                        .lineLimit(2)
+                    Text("\(platform.romCount) games")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(20)
+            .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct CollectionCard: View {
+    let collection: RomMCollection
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                RomMArtwork(path: collection.coverPath ?? collection.coverPaths.first, cornerRadius: 24)
+                    .frame(height: 190)
+                    .overlay {
+                        LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(collection.name).font(.title3.bold()).lineLimit(1)
+                    Text("\(collection.romCount) games").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(20)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SettingsRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let subtitle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                Image(systemName: icon)
+                    .font(.system(size: 38))
+                    .frame(width: 72, height: 72)
+                    .background(color.opacity(0.25), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(color)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.title3.bold())
+                    Text(subtitle).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(22)
+            .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct RomMArtwork: View {
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    let path: String?
+    let cornerRadius: CGFloat
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.purple.opacity(0.32), .blue.opacity(0.12)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+        }
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .task(id: path) { image = await connection.artwork(path: path) }
     }
 }

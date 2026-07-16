@@ -43,10 +43,40 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
     }
 
     public var heartbeatURL: URL {
+        apiURL(path: "heartbeat")
+    }
+
+    public func apiURL(path: String, queryItems: [URLQueryItem] = []) -> URL {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         let prefix = components.percentEncodedPath
-        components.percentEncodedPath = "\(prefix)/api/heartbeat"
-        return components.url!
+        let suffix = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        components.percentEncodedPath = "\(prefix)/api/\(suffix)"
+        components.queryItems = queryItems.isEmpty ? nil : queryItems
+        // All API paths above are app-defined. Still, avoid turning an
+        // unexpected URLComponents failure into a process-wide crash.
+        return components.url ?? url
+    }
+
+    public func webURL(path: String) -> URL {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        let prefix = components.percentEncodedPath
+        let pathComponents = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        let relativePath = String(pathComponents[0])
+        let suffix = relativePath.hasPrefix("/") ? relativePath : "/\(relativePath)"
+        components.percentEncodedPath = "\(prefix)\(suffix)"
+        // `percentEncodedQuery` traps when a server-provided artwork path has
+        // an unescaped character (for example a space). Decode what we can,
+        // then let URLComponents safely encode the query representation.
+        if pathComponents.count == 2 {
+            let query = String(pathComponents[1])
+            components.query = query.removingPercentEncoding ?? query
+        } else {
+            components.query = nil
+        }
+        // Artwork paths are supplied by the server, so treat an invalid path
+        // as a failed request rather than force-unwrapping and terminating the
+        // Apple TV app.
+        return components.url ?? url
     }
 
     public var isSecure: Bool { url.scheme == "https" }

@@ -7,8 +7,8 @@ case "${PLATFORM_NAME:?}" in
   *) echo "Unsupported platform: $PLATFORM_NAME" >&2; exit 1 ;;
 esac
 
-if [[ ! -f "$core_directory/sameboy_libretro_tvos.dylib" ]]; then
-  bash "$PROJECT_DIR/Scripts/build-sameboy-core.sh"
+if [[ ! -f "$core_directory/gambatte_libretro_tvos.dylib" ]]; then
+  bash "$PROJECT_DIR/Scripts/build-gambatte-core.sh"
 fi
 if [[ ! -f "$core_directory/snes9x_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-snes9x-core.sh"
@@ -43,5 +43,5 @@ embed_core_framework() {
   fi
 }
 
-embed_core_framework sameboy_libretro_tvos.dylib SameBoyCore games.romm.romm5.core.sameboy
+embed_core_framework gambatte_libretro_tvos.dylib GambatteCore games.romm.romm5.core.gambatte
 embed_core_framework snes9x_libretro_tvos.dylib Snes9xCore games.romm.romm5.core.snes9x

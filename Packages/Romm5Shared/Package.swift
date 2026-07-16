@@ -17,9 +17,8 @@ let package = Package(
             linkerSettings: [.linkedLibrary("resolv")]
         ),
         .target(name: "DNSResolverC", publicHeadersPath: "include"),
-        .target(name: "TestCoreC", publicHeadersPath: "include"),
         .target(name: "LibretroHostC", publicHeadersPath: "include"),
-        .target(name: "EmulatorKit", dependencies: ["TestCoreC", "LibretroHostC"]),
+        .target(name: "EmulatorKit", dependencies: ["LibretroHostC"]),
         .testTarget(name: "Romm5DomainTests", dependencies: ["Romm5Domain"]),
         .testTarget(name: "Romm5APITests", dependencies: ["Romm5API", "Romm5Domain"]),
         .testTarget(name: "EmulatorKitTests", dependencies: ["EmulatorKit"])

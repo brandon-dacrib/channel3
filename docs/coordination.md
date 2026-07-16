@@ -48,8 +48,10 @@ The playable-file lease is especially important: releasing it ends access to the
 Add entries as `YYYY-MM-DD — decision — owner — affected workstreams`.
 
 - 2026-07-15 — tvOS acquires ROMs only from Play and deletes ROM/preparation artifacts automatically; no Downloads UI or persistent ROM cache — product — Library, Acquisition, Emulation, Quality.
-- 2026-07-15 — all on-device emulation uses build-time bundled libretro cores through one shared EmulatorKit frontend; prefer official signed Apple core artifacts/recipes when provenance and release gates pass, with a reproducible source/static fallback; SameBoy libretro is the first GB/GBC core — product — Emulation, Controller, Acquisition, Saves, Quality.
+- 2026-07-15 — all on-device emulation uses build-time bundled libretro cores through one shared EmulatorKit frontend; prefer official signed Apple core artifacts/recipes when provenance and release gates pass, with a reproducible source/static fallback; Gambatte libretro is the first GB/GBC core — product — Emulation, Controller, Acquisition, Saves, Quality.
 - 2026-07-15 — libretro core build/integration/qualification is an independent agent workstream from the reusable EmulatorKit frontend — product — Emulation, Core Integration, Quality.
+- 2026-07-16 — use RomM's published EmulatorJS catalogue as the platform-to-core compatibility baseline. Core selection remains a typed, build-time allowlist; unqualified cores must fail with a clear missing-core message and are never downloaded at runtime — product — Library, Acquisition, Emulation, Core Integration, Quality.
+- 2026-07-16 — use the Apple TV simulator only for the current implementation and verification loop; maintain a single `games.romm.romm5` install on the designated simulator — product — Quality, Library, Emulation.
 
 ## Integration order
 

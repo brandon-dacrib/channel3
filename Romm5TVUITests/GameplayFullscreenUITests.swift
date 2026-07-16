@@ -10,11 +10,8 @@ final class GameplayFullscreenUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ROMM5_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
-
-        let serverButton = app.buttons["connect-romm-server"]
-        XCTAssertTrue(serverButton.waitForExistence(timeout: 5))
-        XCUIRemote.shared.press(.select)
 
         XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 15))
         XCTAssertEqual(
@@ -28,11 +25,8 @@ final class GameplayFullscreenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["ROMM5_UI_TEST_RESET_SERVER"] = "1"
         app.launchEnvironment["ROMM5_UI_TEST_DISCOVERY_SUCCESS"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
-
-        let serverButton = app.buttons["connect-romm-server"]
-        XCTAssertTrue(serverButton.waitForExistence(timeout: 5))
-        XCUIRemote.shared.press(.select)
 
         let success = app.staticTexts["Connected to RomM 5.0.0"]
         XCTAssertTrue(success.waitForExistence(timeout: 5))
@@ -50,12 +44,8 @@ final class GameplayFullscreenUITests: XCTestCase {
     func testServerConnectionScreenValidatesAnEmptyAddress() {
         continueAfterFailure = false
         let app = makeApp()
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
-
-        let serverButton = app.buttons["connect-romm-server"]
-        XCTAssertTrue(serverButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(serverButton.hasFocus)
-        XCUIRemote.shared.press(.select)
 
         XCTAssertTrue(app.textFields["romm-server-address"].waitForExistence(timeout: 5))
         let testButton = app.buttons["test-romm-connection"]
@@ -79,46 +69,33 @@ final class GameplayFullscreenUITests: XCTestCase {
         add(attachment)
 
         XCUIRemote.shared.press(.menu)
+        let serverButton = app.buttons["connect-romm-server"]
         XCTAssertTrue(serverButton.waitForExistence(timeout: 5))
     }
 
-    func testBundledCartridgeUsesFullScreenAndMenuReturnsToLibrary() {
-        verifyGameplayRoute(buttonIdentifier: "test-cartridge", movesDown: 0)
-    }
-
-    func testSameBoyRouteUsesFullScreenAndMenuReturnsToLibrary() {
-        verifyGameplayRoute(buttonIdentifier: "sameboy-game", movesDown: 1)
-    }
-
-    func testSnes9xRouteUsesFullScreenAndMenuReturnsToLibrary() {
-        verifyGameplayRoute(buttonIdentifier: "snes9x-game", movesDown: 2)
-    }
-
-    private func verifyGameplayRoute(buttonIdentifier: String, movesDown: Int) {
+    func testDevicePairingPresentsQRCodeAndShortCode() {
         continueAfterFailure = false
-        let app = makeApp()
+        let app = XCUIApplication()
+        app.launchEnvironment["ROMM5_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_DISCOVERY_SUCCESS"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_PAIRING_PENDING"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
 
-        let launchButton = app.buttons[buttonIdentifier]
-        XCTAssertTrue(launchButton.waitForExistence(timeout: 5))
-        for _ in 0...movesDown {
-            XCUIRemote.shared.press(.down)
-        }
-        XCTAssertTrue(launchButton.hasFocus)
+        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 5))
+
+        let pairButton = app.buttons["start-romm-pairing"]
+        XCTAssertTrue(pairButton.waitForExistence(timeout: 5))
+        focus(pairButton, moving: .down)
         XCUIRemote.shared.press(.select)
 
-        let gameplaySurface = app.otherElements["gameplay-surface"]
-        XCTAssertTrue(gameplaySurface.waitForExistence(timeout: 5))
-        XCTAssertEqual(gameplaySurface.frame, app.windows.firstMatch.frame)
+        XCTAssertTrue(app.staticTexts["romm-pairing-code"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["romm-pairing-code"].label, "ABCD1234")
 
-        let screenshot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = "\(buttonIdentifier)-full-screen"
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-device-pairing"
         attachment.lifetime = .keepAlways
         add(attachment)
-
-        XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(launchButton.waitForExistence(timeout: 5))
     }
 
     private func makeApp() -> XCUIApplication {
@@ -126,5 +103,17 @@ final class GameplayFullscreenUITests: XCTestCase {
         app.launchEnvironment["ROMM5_UI_TEST_RESET_SERVER"] = "1"
         app.launchEnvironment["ROMM5_UI_TEST_DISABLE_DISCOVERY"] = "1"
         return app
+    }
+
+    private func focus(
+        _ element: XCUIElement,
+        moving direction: XCUIRemote.Button,
+        limit: Int = 12
+    ) {
+        for _ in 0..<limit {
+            if element.exists, element.hasFocus { return }
+            XCUIRemote.shared.press(direction)
+        }
+        XCTAssertTrue(element.exists && element.hasFocus)
     }
 }

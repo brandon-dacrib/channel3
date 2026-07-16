@@ -1,0 +1,19 @@
+{
+  "id": "gambatte",
+  "displayName": "Gambatte",
+  "systems": ["Game Boy", "Game Boy Color"],
+  "extensions": ["gb", "gbc", "dmg"],
+  "license": "GPL-2.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/gambatte-libretro.git",
+    "commit": "dfc165599f3f1068c40a0b7ad6fe5f161283d483"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "gambatte_libretro_tvos.dylib",
+      "ios": "gambatte_libretro_ios.dylib"
+    }
+  }
+}

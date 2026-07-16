@@ -1,18 +1,20 @@
 # Current implementation status
 
 **Updated:** July 16, 2026
-**Scope:** tvOS emulator prototype with the first RomM 5 server-connection slice.
+**Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
+device pairing, and the first native library shell.
 
 ## Where the prototype is today
 
-The repository contains a runnable Apple TV SwiftUI app and a shared Swift package
-(`Packages/Romm5Shared`) for domain and emulator code. The prototype has proved the
-basic on-device path for a source-built libretro core: local content, video frames,
-controller input, and audio submission.
+The repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets plus a shared
+Swift package (`Packages/Romm5Shared`) for domain and emulator code. The prototype has
+proved the basic on-device path for source-built libretro cores: RomM-provided content,
+video frames, controller input, and audio submission.
 
 ### Implemented
 
-- Focusable tvOS library prototype with local Game Boy and Super Nintendo launch paths.
+- Focusable tvOS library prototype that launches RomM library content through bundled
+  libretro cores.
 - Layered tvOS app icon using the established RomM mark, with small and large Apple TV
   icon stacks verified on the simulator Home screen and under focus.
 - RomM server setup screen with persistent normalized origins, HTTPS-by-default URL
@@ -27,14 +29,26 @@ controller input, and audio submission.
   See [`server-discovery.md`](server-discovery.md) for the complete algorithm, observed
   reverse-proxy/TLS behavior, verification procedure, and troubleshooting guidance.
 - Open RomM 5 `/api/heartbeat` validation with tolerant response decoding. Only a
-  successfully verified RomM 5.x origin is saved; authentication has not started yet.
+  successfully verified RomM 5.x origin is saved before pairing can begin.
+- RomM 5 device authorization using `/api/auth/device/init` and `/api/auth/device/token`,
+  including a tvOS QR/short-code screen, server-controlled polling cadence, expiry,
+  pending/slow-down/denied handling, restart/cancel actions, and automatic transition
+  into the library after approval.
+- A stable client install identifier and approved device credentials stored in Keychain.
+  Feature views receive only session/capability state and never receive the bearer token.
+- A native ten-foot library interface with a focus-driven Home, Platforms, Collections,
+  Search, and Settings sidebar. Home loads Continue Playing, Recently Added, Favorites,
+  Platforms, and Collections independently; platform and collection tiles open bounded
+  game grids, and search is debounced and server-paginated.
+- Authenticated RomM cover-art loading with an in-memory image cache and permission-aware
+  empty/error states. The initial pairing request is intentionally read-only.
 - Shared `EmulatorKit` libretro host, including frame rendering, input polling, and
   audio-frame submission.
-- SameBoy and Snes9x source integrations, with their notices recorded in
+- Gambatte and Snes9x source integrations, with their notices recorded in
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
-- A locally installed `.sfc` or `.smc` can be used for manual Super Nintendo testing.
-  The app reads it from the simulator's Documents directory; it is not bundled,
-  committed, or copied into the repository.
+- An iOS/iPadOS target that shares the domain/API/emulator packages with tvOS and embeds
+  the iOS Gambatte framework. Its library and gameplay UI are intentionally still a
+  small shell pending shared feature extraction from the tvOS prototype.
 - RomM isotipo app asset with AGPL-3.0-only licensing and provenance recorded in the
   root license and third-party notice files.
 - Controller settings UI for Start and Select bindings, manual selection, button
@@ -65,12 +79,14 @@ qualification item, not an app-level mapping decision.
 
 On July 16, 2026:
 
-- `swift test --package-path Packages/Romm5Shared` passed (12 tests), including server
-  URL normalization, RomM heartbeat success/error coverage, and discovery on
-  `romm.local:8080`.
-- The complete Xcode scheme passed in the Apple TV Simulator: 1 app unit test and 5
-  UI tests. UI coverage verifies automatic discovery success, manual validation and
-  focus navigation, and all three gameplay routes at full-window size.
+- `swift test --package-path Packages/Romm5Shared` passed (17 checks across XCTest and
+  Swift Testing), including server URL normalization, device-init/token responses,
+  pending/slow-down polling behavior, authenticated library decoding, RomM heartbeat
+  coverage, and discovery on `romm.local:8080`.
+- The tvOS Debug app built successfully after the library redesign. The focused device
+  pairing UI test passed and visually verified that the QR code, short code, host,
+  countdown, and recovery actions fit together at 1080p. The automatic discovery and
+  manual connection tests also pass.
 - The tvOS Debug app built successfully against the configured Apple TV Simulator,
   and the asset compiler accepted the layered app icon without warnings.
 - The build now sets `ONLY_ACTIVE_ARCH = YES` for Debug. This prevents Xcode from
@@ -89,6 +105,31 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 
 ## Known gaps and risks
 
+### July 16 library/emulation follow-up
+
+- The real library no longer crashes on Home when a RomM-provided artwork URL has
+  an unescaped query string. `ServerOrigin.webURL` now safely normalizes such
+  queries instead of assigning invalid percent-encoded content to `URLComponents`.
+- Platform cards use RomM's `display_name` and `url_logo` fields rather than a
+  locally inferred platform title or generic controller artwork. The Sega Mega
+  Drive/Genesis artwork still needs visual comparison against the live `/platforms`
+  page; the in-app Browser bridge is currently unavailable because its host request
+  lacks required `sandboxPolicy` metadata.
+- Selecting a real library game now downloads a local session copy and opens a
+  generic Libretro gameplay view. Its core resolver uses RomM's EmulatorJS
+  catalogue as the baseline. GB/GBC uses the pinned Gambatte core;
+  SNES uses Snes9x. Other mapped EmulatorJS cores deliberately show a clear
+  missing-core error before a ROM is downloaded until each core has passed the
+  project’s source, licensing, tvOS build, and runtime-qualification gates.
+- The current simulator target is Apple TV 4K (3rd generation), tvOS 26.5,
+  UDID `BCCE399E-3715-4F79-A699-B51C6FF725CB`. The only RomM app installed
+  there is `games.romm.romm5`; it was cleanly reinstalled and relaunched after
+  the current changes. Do not use the physical Apple TV for this work unless the
+  product direction changes.
+
+- The shared Swift suite passed (17 checks) after the above changes, including a
+  ROM-download URL-escaping test. The Debug tvOS simulator build also succeeded.
+
 - No real Apple TV hardware validation yet. This is the release gate for controller
   behavior, audio output, video pacing, interruption handling, and deployed builds.
 - The 8BitDo Select/Options mapping has not been confirmed. The app now has one
@@ -99,9 +140,13 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 - The controller implementation is a prototype, not yet the full
   `ControllerRegistry`/ownership state machine specified in
   [`controller-support.md`](controller-support.md).
-- The app validates and remembers a RomM 5 server, but has no device authorization,
-  metadata library, network acquisition, save synchronization, or tvOS session-file
-  cleanup yet. A real-server connection still needs the user's RomM URL.
+- Pairing and library contracts are implemented against the pinned RomM 5.0.0 source and
+  fixture-tested, but an approval has not yet been completed against the user's real
+  account. Local-login/OIDC approval, granted-scope behavior, token revocation, and
+  real-library artwork should be exercised next on the live install.
+- The native shell currently stops at list/card browsing. ROM details, network
+  acquisition, save synchronization, play-history writes, and tvOS session-file cleanup
+  are not implemented yet.
 - Hostname discovery depends on the LAN resolving `romm` through a DHCP-provided DNS
   search domain or publishing `romm.local` through mDNS. A Docker
   `container_name: romm` alone is only a Docker-network name and does not advertise
@@ -128,12 +173,14 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
    registry, normalized snapshots, neutral-input latch, mapping persistence by
    controller layout family, and automated mapping tests described in
    [`controller-support.md`](controller-support.md).
-6. **Add RomM device authorization.** Use `/api/auth/device/init` and
-   `/api/auth/device/token`, show the verification code/URL, poll at the server-provided
-   interval, store the resulting token in Keychain, and support revoke/sign-out.
-7. **Build the permission-aware RomM library.** Fetch platforms and games only after
-   device authorization, then add server-driven ROM acquisition, saves, and play-history
-   sync in later slices.
+6. **Complete one live RomM pairing.** Approve the generated code against
+   `https://romm.dacrib.net`, verify the granted read scopes, restart the app to validate
+   Keychain recovery, and confirm Home, Platforms, Collections, Search, and cover art
+   against the real library. Repeat on physical Apple TV before calling pairing complete.
+7. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
+   details, choose a compatible file/core, then connect Play to session-scoped acquisition.
+8. **Add saves and play history.** Build on the authenticated device identity without
+   expanding the read-only library views' access to bearer credentials.
 
 ## Local-content rule
 

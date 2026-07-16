@@ -4,6 +4,189 @@ import Romm5Domain
 import XCTest
 
 final class RomMServerClientTests: XCTestCase {
+    func testStartsRomM5DeviceAuthorization() async throws {
+        let transport = StubTransport(statusCode: 201, body: """
+        {
+          "device_code":"secret-device-code",
+          "user_code":"ABCD1234",
+          "verification_path":"/pair/device",
+          "verification_path_complete":"/pair/device?user_code=ABCD1234",
+          "expires_in":600,
+          "interval":5
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+        let origin = try ServerOrigin("https://example.com/romm")
+
+        let authorization = try await client.beginDeviceAuthorization(
+            origin: origin,
+            clientDeviceIdentifier: "install-id",
+            name: "romm5 on Apple TV",
+            client: "romm5",
+            platform: "tvOS",
+            clientVersion: "1.0",
+            requestedScopes: ["roms.read", "platforms.read"]
+        )
+
+        XCTAssertEqual(authorization.userCode, "ABCD1234")
+        XCTAssertEqual(authorization.interval, 5)
+        XCTAssertEqual(
+            authorization.verificationURLComplete.absoluteString,
+            "https://example.com/romm/pair/device?user_code=ABCD1234"
+        )
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://example.com/romm/api/auth/device/init")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let body = try XCTUnwrap(request?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["client_device_identifier"] as? String, "install-id")
+        XCTAssertEqual(json["requested_scopes"] as? [String], ["roms.read", "platforms.read"])
+    }
+
+    func testDecodesApprovedDeviceAuthorizationPoll() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {
+          "access_token":"rmm_secret",
+          "device_id":"device-uuid",
+          "scopes":["roms.read"],
+          "expires_at":null
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let result = try await client.pollDeviceAuthorization(
+            origin: ServerOrigin("https://romm.example.com"),
+            deviceCode: "secret-device-code"
+        )
+
+        XCTAssertEqual(
+            result,
+            .approved(
+                RomMAuthenticatedSession(
+                    accessToken: "rmm_secret",
+                    deviceID: "device-uuid",
+                    scopes: ["roms.read"],
+                    expiresAt: nil
+                )
+            )
+        )
+    }
+
+    func testMapsPendingAndSlowDownPollErrors() async throws {
+        let pending = RomMServerClient(
+            transport: StubTransport(statusCode: 400, body: #"{"detail":"authorization_pending"}"#)
+        )
+        let slowDown = RomMServerClient(
+            transport: StubTransport(statusCode: 400, body: #"{"detail":"slow_down"}"#)
+        )
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let pendingResult = try await pending.pollDeviceAuthorization(origin: origin, deviceCode: "code")
+        let slowDownResult = try await slowDown.pollDeviceAuthorization(origin: origin, deviceCode: "code")
+
+        XCTAssertEqual(pendingResult, .pending)
+        XCTAssertEqual(slowDownResult, .slowDown)
+    }
+
+    func testFetchesAndDecodesLibraryGamesWithBearerToken() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {
+          "items":[{
+            "id":42,
+            "name":"Super Example",
+            "fs_name_no_tags":"Super Example.sfc",
+            "platform_display_name":"Super Nintendo",
+            "platform_slug":"snes",
+            "summary":"A fixture.",
+            "path_cover_large":"/assets/cover.png",
+            "created_at":"2026-07-16T00:00:00Z",
+            "rom_user":{"favorite":true,"last_played":"2026-07-15T00:00:00Z"}
+          }],
+          "total":1,
+          "limit":40,
+          "offset":0
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let page = try await client.games(
+            origin: origin,
+            accessToken: "rmm_token",
+            query: RomMGameQuery(searchTerm: "example")
+        )
+
+        XCTAssertEqual(page.items.first?.displayName, "Super Example")
+        XCTAssertEqual(page.items.first?.favorite, true)
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertTrue(request?.url?.absoluteString.contains("search_term=example") == true)
+    }
+
+    func testUsesRomMPlatformDisplayNameAndLogo() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [{
+          "id":7,
+          "slug":"snes",
+          "name":"Super Nintendo Entertainment System",
+          "display_name":"Super Nintendo",
+          "custom_name":"SNES",
+          "rom_count":12,
+          "url_logo":"/assets/platforms/snes/logo.png"
+        }]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let platforms = try await client.platforms(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token"
+        )
+
+        XCTAssertEqual(platforms.first?.displayName, "Super Nintendo")
+        XCTAssertEqual(platforms.first?.logoPath, "/assets/platforms/snes/logo.png")
+    }
+
+    func testDownloadsAnAbsolutePlatformLogoFromTheAPIValue() async throws {
+        let transport = StubTransport(statusCode: 200, body: "icon-data")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.artwork(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            path: "https://cdn.example.com/platforms/genesis.ico"
+        )
+
+        XCTAssertEqual(data, Data("icon-data".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://cdn.example.com/platforms/genesis.ico")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDownloadsRomFileUsingAnEscapedSinglePathComponent() async throws {
+        let transport = StubTransport(statusCode: 200, body: "rom-data")
+        let client = RomMServerClient(transport: transport)
+        let game = try JSONDecoder().decode(RomMGame.self, from: Data("""
+        {
+          "id":42,
+          "fs_name_no_tags":"Super / Example.sfc",
+          "platform_display_name":"Super Nintendo",
+          "platform_slug":"snes",
+          "created_at":"2026-07-16T00:00:00Z"
+        }
+        """.utf8))
+
+        let data = try await client.romFile(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            game: game
+        )
+
+        XCTAssertEqual(data, Data("rom-data".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/42/files/content/Super%20%2F%20Example.sfc")
+    }
+
     func testValidatesRomM5Heartbeat() async throws {
         let transport = StubTransport(statusCode: 200, body: """
         {"SYSTEM":{"VERSION":"5.0.0","SHOW_SETUP_WIZARD":false},"EXTRA":{"future":true}}

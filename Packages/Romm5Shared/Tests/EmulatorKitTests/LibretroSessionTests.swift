@@ -4,9 +4,9 @@ import Testing
 
 @MainActor
 @Test func libretroSessionRequiresAnAppBundledCore() {
-    #expect(throws: LibretroSessionError.missingBundledCore(.sameBoy)) {
+    #expect(throws: LibretroSessionError.missingBundledCore(.gambatte)) {
         _ = try LibretroSession(
-            core: .sameBoy,
+            core: .gambatte,
             romURL: URL(filePath: "/tmp/test.gb"),
             systemDirectoryURL: URL(filePath: "/tmp"),
             bundle: Bundle(for: BundleMarker.self)

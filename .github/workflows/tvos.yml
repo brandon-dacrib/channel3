@@ -1,10 +1,14 @@
-name: tvOS build
+name: Apple app build
 
 on:
   pull_request:
     paths:
       - 'Romm5TV/**'
       - 'Romm5TV.xcodeproj/**'
+      - 'Romm5iOS/**'
+      - 'Romm5iOS.xcodeproj/**'
+      - 'project-ios.yml'
+      - 'Packages/**'
       - 'Scripts/**'
       - '.github/workflows/tvos.yml'
   push:
@@ -12,6 +16,10 @@ on:
     paths:
       - 'Romm5TV/**'
       - 'Romm5TV.xcodeproj/**'
+      - 'Romm5iOS/**'
+      - 'Romm5iOS.xcodeproj/**'
+      - 'project-ios.yml'
+      - 'Packages/**'
       - 'Scripts/**'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
@@ -33,12 +41,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           submodules: recursive
-      - name: Install pinned SameBoy build prerequisite
-        run: brew install bison && test "$(/opt/homebrew/opt/bison/bin/bison --version | sed -n '1s/.* //p')" = '3.8.2'
       - name: Confirm pinned Xcode
         run: |
           xcodebuild -version
           test "$(xcodebuild -version | sed -n '1s/Xcode //p')" = '16.4'
           test "$(xcodebuild -version | sed -n '2s/Build version //p')" = '16F6'
-      - name: Build unsigned tvOS device app and test on Apple TV Simulator
+      - name: Build unsigned tvOS and iOS apps, then test on Apple TV Simulator
         run: bash Scripts/ci-build.sh

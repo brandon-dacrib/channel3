@@ -21,13 +21,13 @@ the RomM isotipo copied from the RomM Project's tagged `5.0.0` source at
 "RomM" and its visual marks remain attributable to the RomM Project. Their
 inclusion here does not grant independent trademark rights.
 
-## SameBoy libretro core
+## Gambatte libretro core
 
-SameBoy is copyright (c) 2015-2026 Lior Halphon and is used from pinned source
-commit `213a12ce93d66b105a113debd9396306066a7cfc`. Its included license is the
-Expat/MIT license, except for the upstream `iOS/` and `HexFiend/` directories;
-those directories are not compiled by this project. The complete upstream
-notice is retained in `Vendor/SameBoy/LICENSE`.
+Gambatte is used from pinned source commit
+`dfc165599f3f1068c40a0b7ad6fe5f161283d483` in `Vendor/Gambatte`. It is
+GPL-2.0-only; the complete upstream license is retained in
+`Vendor/Gambatte/COPYING`. The bundled module is built from this pinned source
+for each Apple device and simulator platform.
 
 ## Snes9x libretro core
 

@@ -1,9 +1,6 @@
-[submodule "sameboy"]
-	path = Vendor/SameBoy
-	url = https://github.com/LIJI32/SameBoy.git
-[submodule "rgbds"]
-	path = Vendor/rgbds
-	url = https://github.com/gbdev/rgbds.git
 [submodule "Vendor/Snes9x"]
 	path = Vendor/Snes9x
 	url = https://github.com/snes9xgit/snes9x.git
+[submodule "Vendor/Gambatte"]
+	path = Vendor/Gambatte
+	url = https://github.com/libretro/gambatte-libretro.git

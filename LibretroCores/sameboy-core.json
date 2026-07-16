@@ -1,0 +1,22 @@
+{
+  "id": "sameboy",
+  "displayName": "SameBoy",
+  "systems": ["Game Boy", "Game Boy Color"],
+  "extensions": ["gb", "gbc"],
+  "license": "MIT",
+  "upstream": {
+    "repository": "https://github.com/LIJI32/SameBoy.git",
+    "commit": "213a12ce93d66b105a113debd9396306066a7cfc"
+  },
+  "buildTool": {
+    "name": "RGBDS",
+    "repository": "https://github.com/gbdev/rgbds.git",
+    "commit": "d1829ed92327a9f9210ffd45d865331f24dfa4e6",
+    "bisonVersion": "3.8.2"
+  },
+  "tvos": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "output": "sameboy_libretro_tvos.dylib"
+  }
+}

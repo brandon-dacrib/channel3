@@ -1,0 +1,50 @@
+#ifndef ROMM5_LIBRETRO_HOST_H
+#define ROMM5_LIBRETRO_HOST_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct Romm5LibretroSession Romm5LibretroSession;
+
+typedef struct {
+    bool up;
+    bool down;
+    bool left;
+    bool right;
+    bool primary;
+    bool secondary;
+    bool tertiary;
+    bool quaternary;
+    bool left_shoulder;
+    bool right_shoulder;
+    bool start;
+    bool select;
+} Romm5LibretroInput;
+
+/*
+ * The host is deliberately a single-session frontend: libretro callback APIs
+ * are process-global. `core_path` must identify the app-bundled, allowlisted
+ * app-bundled, allowlisted module; user content is accepted only as a ROM path.
+ */
+Romm5LibretroSession *romm5_libretro_create(const char *core_path,
+                                            const char *system_directory,
+                                            char *error,
+                                            size_t error_length);
+bool romm5_libretro_load_rom(Romm5LibretroSession *session,
+                             const char *rom_path,
+                             char *error,
+                             size_t error_length);
+bool romm5_libretro_run(Romm5LibretroSession *session, Romm5LibretroInput input);
+void romm5_libretro_reset(Romm5LibretroSession *session);
+const uint32_t *romm5_libretro_frame(const Romm5LibretroSession *session);
+unsigned romm5_libretro_frame_width(const Romm5LibretroSession *session);
+unsigned romm5_libretro_frame_height(const Romm5LibretroSession *session);
+size_t romm5_libretro_frame_pitch(const Romm5LibretroSession *session);
+uint64_t romm5_libretro_frame_count(const Romm5LibretroSession *session);
+double romm5_libretro_audio_sample_rate(const Romm5LibretroSession *session);
+size_t romm5_libretro_pending_audio_frames(const Romm5LibretroSession *session);
+size_t romm5_libretro_copy_audio(Romm5LibretroSession *session, int16_t *destination, size_t destination_frames);
+void romm5_libretro_destroy(Romm5LibretroSession *session);
+
+#endif

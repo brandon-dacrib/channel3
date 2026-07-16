@@ -1,0 +1,44 @@
+name: tvOS build
+
+on:
+  pull_request:
+    paths:
+      - 'Romm5TV/**'
+      - 'Romm5TV.xcodeproj/**'
+      - 'Scripts/**'
+      - '.github/workflows/tvos.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Romm5TV/**'
+      - 'Romm5TV.xcodeproj/**'
+      - 'Scripts/**'
+      - '.github/workflows/tvos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # macos-15 is required for the arm64 Apple TV Simulator. The exact Xcode app
+    # below, rather than the runner's default developer directory, is the build lock.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      SOURCE_DATE_EPOCH: '0'
+      DERIVED_DATA_PATH: ${{ github.workspace }}/.build/DerivedData
+      TVOS_SIMULATOR_DESTINATION: platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+      - name: Install pinned SameBoy build prerequisite
+        run: brew install bison && test "$(/opt/homebrew/opt/bison/bin/bison --version | sed -n '1s/.* //p')" = '3.8.2'
+      - name: Confirm pinned Xcode
+        run: |
+          xcodebuild -version
+          test "$(xcodebuild -version | sed -n '1s/Xcode //p')" = '16.4'
+          test "$(xcodebuild -version | sed -n '2s/Build version //p')" = '16F6'
+      - name: Build unsigned tvOS device app and test on Apple TV Simulator
+        run: bash Scripts/ci-build.sh

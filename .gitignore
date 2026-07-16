@@ -1,0 +1,7 @@
+.build/
+Packages/**/.build/
+DerivedData/
+*.gb
+*.gbc
+*.sfc
+*.smc

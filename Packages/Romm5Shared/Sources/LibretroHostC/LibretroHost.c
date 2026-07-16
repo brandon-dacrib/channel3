@@ -1,0 +1,351 @@
+#include "LibretroHost.h"
+
+#include <dlfcn.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define RETRO_API_VERSION 1
+#define RETRO_DEVICE_JOYPAD 1
+#define RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY 9
+#define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
+#define RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE 17
+#define RETRO_ENVIRONMENT_SET_GEOMETRY 37
+#define RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS (42 | 0x10000)
+#define RETRO_PIXEL_FORMAT_XRGB8888 1
+#define RETRO_PIXEL_FORMAT_RGB565 2
+
+typedef bool (*retro_environment_t)(unsigned, void *);
+typedef void (*retro_video_refresh_t)(const void *, unsigned, unsigned, size_t);
+typedef size_t (*retro_audio_sample_batch_t)(const int16_t *, size_t);
+typedef void (*retro_input_poll_t)(void);
+typedef int16_t (*retro_input_state_t)(unsigned, unsigned, unsigned, unsigned);
+
+typedef void (*retro_set_environment_t)(retro_environment_t);
+typedef void (*retro_set_video_refresh_t)(retro_video_refresh_t);
+typedef void (*retro_set_audio_sample_batch_t)(retro_audio_sample_batch_t);
+typedef void (*retro_set_input_poll_t)(retro_input_poll_t);
+typedef void (*retro_set_input_state_t)(retro_input_state_t);
+typedef void (*retro_init_t)(void);
+typedef void (*retro_deinit_t)(void);
+typedef unsigned (*retro_api_version_t)(void);
+typedef void (*retro_set_controller_port_device_t)(unsigned, unsigned);
+typedef void (*retro_reset_t)(void);
+typedef void (*retro_run_t)(void);
+struct retro_game_info;
+typedef bool (*retro_load_game_t)(const struct retro_game_info *);
+typedef void (*retro_unload_game_t)(void);
+struct retro_game_geometry {
+    unsigned base_width;
+    unsigned base_height;
+    unsigned max_width;
+    unsigned max_height;
+    float aspect_ratio;
+};
+struct retro_system_timing {
+    double fps;
+    double sample_rate;
+};
+struct retro_system_av_info {
+    struct retro_game_geometry geometry;
+    struct retro_system_timing timing;
+};
+typedef void (*retro_get_system_av_info_t)(struct retro_system_av_info *);
+
+struct retro_game_info {
+    const char *path;
+    const void *data;
+    size_t size;
+    const char *meta;
+};
+
+struct Romm5LibretroSession {
+    void *module;
+    retro_set_environment_t set_environment;
+    retro_set_video_refresh_t set_video_refresh;
+    retro_set_audio_sample_batch_t set_audio_sample_batch;
+    retro_set_input_poll_t set_input_poll;
+    retro_set_input_state_t set_input_state;
+    retro_init_t init;
+    retro_deinit_t deinit;
+    retro_set_controller_port_device_t set_controller_port_device;
+    retro_reset_t reset;
+    retro_run_t run;
+    retro_load_game_t load_game;
+    retro_unload_game_t unload_game;
+    retro_get_system_av_info_t get_system_av_info;
+    uint8_t *rom_data;
+    size_t rom_size;
+    uint32_t *frame;
+    unsigned width;
+    unsigned height;
+    size_t pitch;
+    uint64_t frame_count;
+    unsigned pixel_format;
+    int16_t *audio;
+    size_t audio_samples;
+    size_t audio_capacity;
+    double audio_sample_rate;
+    Romm5LibretroInput input;
+    bool loaded;
+    char system_directory[1024];
+};
+
+static Romm5LibretroSession *active_session;
+
+static void set_error(char *error, size_t length, const char *format, ...) {
+    if (!error || length == 0) return;
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(error, length, format, arguments);
+    va_end(arguments);
+}
+
+static bool environment(unsigned command, void *data) {
+    if (!active_session) return false;
+    switch (command) {
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+            *(const char **)data = active_session->system_directory;
+            return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+            if (!data) return false;
+            if (*(const int *)data != RETRO_PIXEL_FORMAT_XRGB8888 && *(const int *)data != RETRO_PIXEL_FORMAT_RGB565) return false;
+            active_session->pixel_format = *(const int *)data;
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            if (data) *(bool *)data = false;
+            return true;
+        case RETRO_ENVIRONMENT_SET_GEOMETRY:
+        case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void video_refresh(const void *data, unsigned width, unsigned height, size_t pitch) {
+    if (!active_session || !data || width == 0 || height == 0) return;
+    const size_t source_bytes_per_pixel = active_session->pixel_format == RETRO_PIXEL_FORMAT_RGB565 ? sizeof(uint16_t) : sizeof(uint32_t);
+    if (pitch < width * source_bytes_per_pixel) return;
+    const size_t output_pitch = width * sizeof(uint32_t);
+    uint32_t *replacement = realloc(active_session->frame, output_pitch * height);
+    if (!replacement) return;
+    active_session->frame = replacement;
+    if (active_session->pixel_format == RETRO_PIXEL_FORMAT_RGB565) {
+        const uint8_t *source = data;
+        for (unsigned y = 0; y < height; y++) {
+            const uint16_t *source_row = (const uint16_t *)(source + y * pitch);
+            uint32_t *output_row = (uint32_t *)((uint8_t *)active_session->frame + y * output_pitch);
+            for (unsigned x = 0; x < width; x++) {
+                const uint16_t pixel = source_row[x];
+                const uint8_t red = (uint8_t)((pixel >> 11) * 255 / 31);
+                const uint8_t green = (uint8_t)(((pixel >> 5) & 0x3F) * 255 / 63);
+                const uint8_t blue = (uint8_t)((pixel & 0x1F) * 255 / 31);
+                output_row[x] = ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
+            }
+        }
+    } else {
+        for (unsigned y = 0; y < height; y++) {
+            memcpy((uint8_t *)active_session->frame + y * output_pitch, (const uint8_t *)data + y * pitch, output_pitch);
+        }
+    }
+    active_session->width = width;
+    active_session->height = height;
+    active_session->pitch = output_pitch;
+    active_session->frame_count++;
+}
+
+static size_t audio_sample_batch(const int16_t *data, size_t frames) {
+    if (!active_session || !data || frames == 0 || frames > SIZE_MAX / 2) return 0;
+    const size_t samples = frames * 2;
+    if (samples > SIZE_MAX - active_session->audio_samples) return 0;
+    const size_t required = active_session->audio_samples + samples;
+    if (required > active_session->audio_capacity) {
+        int16_t *replacement = realloc(active_session->audio, required * sizeof(*replacement));
+        if (!replacement) return 0;
+        active_session->audio = replacement;
+        active_session->audio_capacity = required;
+    }
+    memcpy(active_session->audio + active_session->audio_samples, data, samples * sizeof(*data));
+    active_session->audio_samples = required;
+    return frames;
+}
+
+static void input_poll(void) {}
+
+static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
+    (void)index;
+    if (!active_session || port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
+    switch (id) {
+        case 0: return active_session->input.secondary; // Game Boy B
+        case 1: return active_session->input.tertiary; // SNES Y
+        case 2: return active_session->input.select;
+        case 3: return active_session->input.start;
+        case 4: return active_session->input.up;
+        case 5: return active_session->input.down;
+        case 6: return active_session->input.left;
+        case 7: return active_session->input.right;
+        case 8: return active_session->input.primary; // Game Boy A
+        case 9: return active_session->input.quaternary; // SNES X
+        case 10: return active_session->input.left_shoulder;
+        case 11: return active_session->input.right_shoulder;
+        default: return 0;
+    }
+}
+
+static bool resolve_symbol(void *module, const char *name, void *destination, char *error, size_t error_length) {
+    void *symbol = dlsym(module, name);
+    if (!symbol) {
+        set_error(error, error_length, "libretro module is missing %s", name);
+        return false;
+    }
+    memcpy(destination, &symbol, sizeof(symbol));
+    return true;
+}
+
+Romm5LibretroSession *romm5_libretro_create(const char *core_path,
+                                            const char *system_directory,
+                                            char *error,
+                                            size_t error_length) {
+    if (active_session) {
+        set_error(error, error_length, "only one libretro session may run at a time");
+        return NULL;
+    }
+    if (!core_path || !system_directory) {
+        set_error(error, error_length, "a bundled core and system directory are required");
+        return NULL;
+    }
+    Romm5LibretroSession *session = calloc(1, sizeof(*session));
+    if (!session) {
+        set_error(error, error_length, "unable to allocate libretro session");
+        return NULL;
+    }
+    snprintf(session->system_directory, sizeof(session->system_directory), "%s", system_directory);
+    session->module = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
+    if (!session->module) {
+        set_error(error, error_length, "unable to load bundled libretro module: %s", dlerror());
+        free(session);
+        return NULL;
+    }
+#define RESOLVE(member, symbol) if (!resolve_symbol(session->module, symbol, &session->member, error, error_length)) goto failed
+    RESOLVE(set_environment, "retro_set_environment");
+    RESOLVE(set_video_refresh, "retro_set_video_refresh");
+    RESOLVE(set_audio_sample_batch, "retro_set_audio_sample_batch");
+    RESOLVE(set_input_poll, "retro_set_input_poll");
+    RESOLVE(set_input_state, "retro_set_input_state");
+    RESOLVE(init, "retro_init");
+    RESOLVE(deinit, "retro_deinit");
+    RESOLVE(set_controller_port_device, "retro_set_controller_port_device");
+    RESOLVE(reset, "retro_reset");
+    RESOLVE(run, "retro_run");
+    RESOLVE(load_game, "retro_load_game");
+    RESOLVE(unload_game, "retro_unload_game");
+    RESOLVE(get_system_av_info, "retro_get_system_av_info");
+#undef RESOLVE
+    retro_api_version_t api_version = NULL;
+    if (!resolve_symbol(session->module, "retro_api_version", &api_version, error, error_length)) goto failed;
+    if (api_version() != RETRO_API_VERSION) {
+        set_error(error, error_length, "libretro module has an unsupported API version");
+        goto failed;
+    }
+    active_session = session;
+    session->set_environment(environment);
+    session->set_video_refresh(video_refresh);
+    session->set_audio_sample_batch(audio_sample_batch);
+    session->set_input_poll(input_poll);
+    session->set_input_state(input_state);
+    session->init();
+    session->set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    return session;
+
+failed:
+    dlclose(session->module);
+    free(session);
+    return NULL;
+}
+
+bool romm5_libretro_load_rom(Romm5LibretroSession *session, const char *rom_path, char *error, size_t error_length) {
+    if (!session || active_session != session || !rom_path) {
+        set_error(error, error_length, "libretro session is not active");
+        return false;
+    }
+    FILE *file = fopen(rom_path, "rb");
+    if (!file) {
+        set_error(error, error_length, "unable to read local ROM");
+        return false;
+    }
+    if (fseek(file, 0, SEEK_END) != 0) goto read_failed;
+    long length = ftell(file);
+    if (length <= 0 || (unsigned long)length > SIZE_MAX) goto read_failed;
+    rewind(file);
+    uint8_t *data = malloc((size_t)length);
+    if (!data || fread(data, 1, (size_t)length, file) != (size_t)length) {
+        free(data);
+        goto read_failed;
+    }
+    fclose(file);
+    struct retro_game_info game = {.path = rom_path, .data = data, .size = (size_t)length, .meta = NULL};
+    if (!session->load_game(&game)) {
+        free(data);
+        set_error(error, error_length, "the bundled core rejected this ROM");
+        return false;
+    }
+    session->rom_data = data;
+    session->rom_size = (size_t)length;
+    session->loaded = true;
+    struct retro_system_av_info av_info = {0};
+    session->get_system_av_info(&av_info);
+    session->audio_sample_rate = av_info.timing.sample_rate;
+    return true;
+
+read_failed:
+    fclose(file);
+    set_error(error, error_length, "unable to read local ROM");
+    return false;
+}
+
+bool romm5_libretro_run(Romm5LibretroSession *session, Romm5LibretroInput input) {
+    if (!session || active_session != session || !session->loaded) return false;
+    session->input = input;
+    session->run();
+    return session->frame != NULL;
+}
+
+void romm5_libretro_reset(Romm5LibretroSession *session) {
+    if (session && active_session == session && session->loaded) session->reset();
+}
+
+const uint32_t *romm5_libretro_frame(const Romm5LibretroSession *session) { return session ? session->frame : NULL; }
+unsigned romm5_libretro_frame_width(const Romm5LibretroSession *session) { return session ? session->width : 0; }
+unsigned romm5_libretro_frame_height(const Romm5LibretroSession *session) { return session ? session->height : 0; }
+size_t romm5_libretro_frame_pitch(const Romm5LibretroSession *session) { return session ? session->pitch : 0; }
+uint64_t romm5_libretro_frame_count(const Romm5LibretroSession *session) { return session ? session->frame_count : 0; }
+double romm5_libretro_audio_sample_rate(const Romm5LibretroSession *session) { return session ? session->audio_sample_rate : 0; }
+size_t romm5_libretro_pending_audio_frames(const Romm5LibretroSession *session) { return session ? session->audio_samples / 2 : 0; }
+
+size_t romm5_libretro_copy_audio(Romm5LibretroSession *session, int16_t *destination, size_t destination_frames) {
+    if (!session || !destination || destination_frames == 0) return 0;
+    const size_t frames = session->audio_samples / 2 < destination_frames ? session->audio_samples / 2 : destination_frames;
+    const size_t samples = frames * 2;
+    memcpy(destination, session->audio, samples * sizeof(*destination));
+    if (samples < session->audio_samples) {
+        memmove(session->audio, session->audio + samples, (session->audio_samples - samples) * sizeof(*session->audio));
+    }
+    session->audio_samples -= samples;
+    return frames;
+}
+
+void romm5_libretro_destroy(Romm5LibretroSession *session) {
+    if (!session) return;
+    if (active_session == session) {
+        if (session->loaded) session->unload_game();
+        session->deinit();
+        active_session = NULL;
+    }
+    free(session->rom_data);
+    free(session->frame);
+    free(session->audio);
+    if (session->module) dlclose(session->module);
+    free(session);
+}

@@ -1,0 +1,37 @@
+name: Romm5iOS
+options:
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  Romm5Shared:
+    path: Packages/Romm5Shared
+targets:
+  Romm5iOS:
+    type: application
+    platform: iOS
+    sources:
+      - Romm5iOS
+    dependencies:
+      - package: Romm5Shared
+        product: EmulatorKit
+      - package: Romm5Shared
+        product: Romm5Domain
+      - package: Romm5Shared
+        product: Romm5API
+    preBuildScripts:
+      - name: Embed Gambatte core
+        script: bash "$PROJECT_DIR/Scripts/embed-ios-libretro-cores.sh"
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/GambatteCore.framework/GambatteCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: games.romm.romm5.ios
+        PRODUCT_NAME: Romm5iOS
+        SWIFT_VERSION: 6.0
+        TARGETED_DEVICE_FAMILY: '1,2'
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: CSDN779BKK

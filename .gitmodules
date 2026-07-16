@@ -1,0 +1,9 @@
+[submodule "Vendor/Snes9x"]
+	path = Vendor/Snes9x
+	url = https://github.com/snes9xgit/snes9x.git
+[submodule "Vendor/Gambatte"]
+	path = Vendor/Gambatte
+	url = https://github.com/libretro/gambatte-libretro.git
+[submodule "Vendor/FCEUmm"]
+	path = Vendor/FCEUmm
+	url = https://github.com/libretro/libretro-fceumm.git

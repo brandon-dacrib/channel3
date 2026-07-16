@@ -1,5 +1,7 @@
 # romm5 Product and Engineering Plan
 
+> Execution is split into parallel agent workstreams under [`docs/`](docs/README.md). This document remains the product and architecture baseline; workstream briefs refine delivery without silently changing it.
+
 - **Platforms:** iOS, iPadOS, and tvOS
 - **Server baseline:** RomM 5.0.0 or newer within the 5.x API line
 - **Plan status:** Ready for review
@@ -11,7 +13,7 @@
 
 Build a new native SwiftUI client with separate iOS and tvOS app targets over shared Swift packages. Reuse proven ideas—and selectively reusable MIT-licensed code—from `ilyas-hallak/romm-ios-app`, but do not fork its Xcode project as the foundation. Its current target is iOS-only, its deployment target is iOS 18.6, and its API compatibility work predates RomM 5. A clean multi-platform foundation will be easier to maintain than retrofitting tvOS and replacing 4.x assumptions throughout that project.
 
-The first public milestone should be a polished library client on both platforms. The first *playable* milestone should add one well-supported system, recommended initially as Game Boy/Game Boy Color through a SameBoy-based adapter, only after a tvOS build, performance, and licensing spike passes.
+The first public milestone should be a polished library client on both platforms. The first *playable* milestone should add one well-supported system, recommended initially as Game Boy/Game Boy Color through the SameBoy libretro core, only after the shared libretro frontend passes tvOS build, performance, and licensing spikes.
 
 RomM 5's device authorization flow should be the primary sign-in path. On Apple TV, the app displays a QR code and short code; the user approves the request in RomM's web UI on another device. On iOS, the same approval page can be opened through an appropriate system browser flow while the app polls for approval. This avoids typing passwords with a remote and avoids implementing every OIDC provider inside the native app.
 
@@ -33,7 +35,7 @@ Create the best native Apple client for a user-owned RomM 5 server:
 
 - Browse large libraries quickly with platform-native navigation.
 - Pair securely without entering server credentials into the app.
-- Download and play supported games with native emulator cores.
+- Download and play supported games on-device through bundled libretro cores.
 - Treat RomM as the source of truth for metadata, permissions, saves, and play history.
 - Feel native on both touch devices and a ten-foot, controller-driven interface.
 
@@ -44,7 +46,7 @@ This is not a web wrapper and should not embed RomM's web UI as the main experie
 1. **RomM 5 first.** Do not preserve obsolete 4.x API behavior unless a specific compatibility decision is made later.
 2. **Shared domain, platform-native presentation.** Share models, use cases, networking, persistence, and design tokens; allow iOS and tvOS navigation and layouts to differ.
 3. **Server permissions are authoritative.** Never assume that a signed-in user can see every platform, ROM, file, or asset.
-4. **The server is the durable store.** This is mandatory on tvOS, where downloaded files outside limited preferences are purgeable.
+4. **The server is the durable store.** This is mandatory on tvOS: ROMs are acquired only when Play is selected, used as session-scoped files, and deleted automatically after use.
 5. **Emulation is a replaceable capability.** Library features must not depend on a particular core or frontend.
 6. **Security is a feature.** Use scoped tokens, Keychain storage, safe TLS behavior, bounded archive extraction, and redacted logs.
 7. **No copyrighted test content.** Automated and manual tests use public-domain, homebrew, or purpose-built test ROMs.
@@ -118,10 +120,11 @@ Both iOS and tvOS must support:
 - Search and filter the ROM library using server-side pagination/filtering.
 - View ROM details, cover art, screenshots, description, release data, files, and user properties when permitted.
 - Mark/unmark favorite and update supported user properties when the token has `roms.user.write`.
-- Download a supported ROM file with progress, cancellation, retry, and clear storage status.
 - Cache metadata and artwork for fast repeat browsing.
 - Recover gracefully when cached tvOS data has been purged.
 - Show permission-aware UI instead of allowing predictable `403` failures.
+
+Additionally, iOS/iPadOS supports user-initiated persistent downloads with progress, cancellation, retry, and clear storage status. tvOS does not expose manual downloads in the library beta; its ROM acquisition arrives with the playable beta and starts only when the user selects Play.
 
 The library beta does not need an embedded emulator to be useful or testable.
 
@@ -129,7 +132,7 @@ The library beta does not need an embedded emulator to be useful or testable.
 
 Add:
 
-- One emulator adapter for Game Boy/Game Boy Color.
+- One bundled libretro core for Game Boy/Game Boy Color, hosted by the shared on-device libretro frontend.
 - Bluetooth/MFi-compatible controller input on iOS and tvOS.
 - Touch controls on iPhone/iPad.
 - Siri Remote support for UI navigation, pause, menu, and exit—not as the promised primary gameplay controller.
@@ -139,13 +142,14 @@ Add:
 - Play-session reporting and last-played updates.
 - A clean return from gameplay to the same library position.
 - Controller disconnect, app interruption, backgrounding, and audio-route handling.
+- On tvOS, play-driven ROM download/preparation with automatic removal of the downloaded archive, ROM, and extracted files after the play session.
 
 ### 3.3 Version 1.0
 
 Version 1.0 is the playable beta plus:
 
 - Hardened error recovery and accessibility.
-- Download/cache management UI.
+- Download/cache management UI on iOS/iPadOS and automatic session-artifact management on tvOS.
 - Conflict-safe battery-save behavior.
 - App Store/TestFlight privacy, licensing, attribution, age-rating, and review material.
 - Performance validation on the oldest supported iPhone/iPad and Apple TV hardware.
@@ -221,10 +225,9 @@ Use a sidebar plus detail column where space permits. Preserve the same feature 
 - Platforms
 - Collections
 - Search
-- Downloads
 - Settings
 
-Use a focus-driven sidebar and content shelves/grids. Focus state must be obvious without excessive scaling. Returning from a detail page or gameplay must restore the focused ROM and scroll position.
+Use a focus-driven sidebar and content shelves/grids. Do not expose a Downloads destination or a manual Download action. Selecting Play on a supported ROM starts download and preparation inline, with progress, cancellation, and retry. Focus state must be obvious without excessive scaling. Returning from a detail page or gameplay must restore the focused ROM and scroll position.
 
 ### 4.3 Home content
 
@@ -240,18 +243,19 @@ Each section loads independently so one slow endpoint does not block the entire 
 
 ### 4.4 Gameplay flow
 
-1. Check that the ROM/platform/file is supported by an installed emulator adapter.
+1. Check that the ROM/platform/file is supported by a libretro core bundled with the app.
 2. Verify controller requirements on tvOS.
-3. Check available storage and locate or download the selected ROM file.
+3. Check available storage. On iOS/iPadOS, locate a retained download or download the selected file; on tvOS, stream it into a session-scoped staging directory as part of Play.
 4. Safely prepare/extract it if required.
 5. Pull or negotiate the current battery save.
 6. Launch the emulator with a local ROM, save location, optional firmware, render surface, audio output, and input mapping.
 7. During play, autosave battery-backed memory on a safe cadence without blocking the emulation loop.
 8. On pause/exit/background, atomically flush the local save.
 9. Upload/synchronize the save and submit play-session data.
-10. Report sync status clearly and return to the prior library context.
+10. On tvOS, after the emulator releases its files, delete the session's downloaded archive, ROM, and extracted/prepared artifacts whether play completed, failed, or was cancelled. Retain only unsynced save data needed for retry.
+11. Report sync status clearly and return to the prior library context.
 
-On tvOS, the app must not claim a save is durable until RomM has accepted it. Local cache files can be purged by the operating system.
+On tvOS, the app must not claim a save is durable until RomM has accepted it. Cleanup must also sweep orphaned session directories at the next launch after a crash or forced termination. Metadata and artwork caches remain purgeable by the operating system.
 
 ---
 
@@ -299,7 +303,7 @@ Request only the scopes used by the planned client:
 - `assets.write`
 - `devices.read`
 - `devices.write`
-- `firmware.read` only when a supported adapter actually needs RomM-managed firmware
+- `firmware.read` only when a bundled libretro core actually needs RomM-managed firmware
 
 Do not request ROM/platform/collection write scopes, user administration, task execution, or log access.
 
@@ -311,7 +315,7 @@ The user can approve a subset. Convert the granted scope list into a capability 
 - Store non-secret server display preferences in UserDefaults.
 - Redact authorization headers, device codes, tokens, cookies, and save contents from logs.
 - Clear secrets and cancel outstanding requests on disconnect.
-- Treat `401` as expired/revoked credentials and return to pairing without deleting downloaded files immediately.
+- Treat `401` as expired/revoked credentials and return to pairing without deleting iOS/iPadOS user-managed downloads. Cancel and clean any tvOS session staging through its normal lifecycle.
 - Treat `403` as insufficient scope and offer re-pair instructions.
 - Treat an intentionally masked `404` as unavailable/hidden, not as proof of server corruption.
 
@@ -341,9 +345,9 @@ romm5.xcworkspace
 │   ├── Romm5Data               Repositories, metadata cache, file/download/save services
 │   ├── Romm5Features           Shared feature state and reusable SwiftUI components
 │   ├── Romm5Design             Colors, typography, artwork/card primitives
-│   └── EmulatorKit             Core protocol, controller/audio/video/save abstractions
-├── EmulatorAdapters
-│   └── SameBoyAdapter          Added only after the feasibility gate
+│   └── EmulatorKit             Swift facade and in-process libretro frontend/host
+├── LibretroCores
+│   └── SameBoyCore             Build-time bundled after the feasibility gate
 └── Tests
     ├── Unit
     ├── Contract
@@ -363,7 +367,7 @@ tvOS UI ────┘                         ▲
                                     │
                            Romm5Data / Romm5API
 
-iOS/tvOS gameplay UI ── EmulatorKit ── Emulator adapter(s)
+iOS/tvOS gameplay UI ── EmulatorKit/libretro frontend ── bundled libretro core(s)
 ```
 
 Rules:
@@ -372,7 +376,9 @@ Rules:
 - API DTOs are mapped to stable domain models in the data layer.
 - Views call feature models/use cases, never URLSession directly.
 - Generated code is not edited by hand.
-- Emulator adapters do not know about RomM networking.
+- The libretro frontend and cores do not know about RomM networking.
+- EmulatorKit is the only application-facing emulation API; feature code never calls `retro_*` functions directly.
+- Cores ship inside the signed app bundle. They may be signed `.dylib` modules following RetroArch's Apple packaging model or statically linked fallback products; the client never downloads executable cores, loads a core from writable storage, uses JIT compilation, or accepts server-provided code.
 - Save coordination bridges Romm5Data and EmulatorKit at the application/use-case layer.
 
 ### 6.3 State and concurrency
@@ -389,19 +395,22 @@ Rules:
 #### Durable small data
 
 - Keychain: bearer token, stable client device identifier, certificate trust record.
-- UserDefaults: selected server origin, non-secret preferences, cache limits, controller mapping choices.
+- UserDefaults: selected server origin, non-secret preferences, iOS download and shared metadata/artwork cache limits, controller mapping choices.
 
 #### Rebuildable data
 
 - A SwiftData/SQLite metadata index stored as a cache, not as the canonical library.
 - Artwork through a bounded URLCache-backed image pipeline initially; add a third-party image library only if measurement justifies it.
-- Downloaded ROMs and prepared files tracked by a cache manifest with byte size, last access, source file ID, and validation metadata.
+- iOS/iPadOS downloaded ROMs and prepared files tracked by a cache manifest with byte size, last access, source file ID, and validation metadata.
+- tvOS ROM downloads and prepared files tracked in a session-scoped staging manifest solely for validation and reliable cleanup, not for a persistent library.
 
 #### Platform behavior
 
 - iOS/iPadOS can offer user-managed persistent downloads, but the initial design should still tolerate deletion outside the app.
-- tvOS ROMs, artwork, metadata databases, and unsynced files are purgeable. Detect missing files at every launch and repair manifests automatically.
-- Use LRU eviction with a user-selected limit and never evict the active game, pending save, or in-progress download.
+- tvOS never offers persistent ROM downloads: acquire the selected file on Play, protect it while active, and delete all ROM/archive/preparation artifacts when the session ends or aborts.
+- Sweep abandoned tvOS session staging at startup, while preserving any explicitly identified unsynced battery save needed for upload retry.
+- tvOS artwork and metadata databases remain purgeable. Detect missing files at every launch and repair their cache indexes automatically.
+- Use LRU eviction for iOS/iPadOS downloads and shared metadata/artwork caches; never evict the active game, pending save, or in-progress download.
 - Upload battery saves promptly; do not rely on tvOS local storage as backup.
 
 ### 6.5 Networking and downloads
@@ -416,39 +425,44 @@ The central client must provide:
 - Consistent error mapping for offline, TLS, auth, permission, not-found, rate-limit, validation, and server errors.
 - Redacted structured logging with request IDs when available.
 
-Archive extraction must defend against path traversal, absolute paths, symlinks, excessive entry counts, and decompressed-size bombs. Only extensions needed by installed adapters should be extracted.
+Archive extraction must defend against path traversal, absolute paths, symlinks, excessive entry counts, and decompressed-size bombs. Only extensions needed by bundled libretro cores should be extracted.
 
 ---
 
 ## 7. Emulator strategy
 
-### 7.1 Required abstraction
+### 7.1 Required libretro architecture
 
-`EmulatorKit` should describe capabilities rather than expose a single all-purpose `Emulator` object. Its contracts need to cover:
+All on-device emulation uses libretro cores. `EmulatorKit` is the Swift application facade over one shared in-process libretro frontend/host; it must not become a second per-core emulation API. App and feature code talks to EmulatorKit, while only the frontend bridge calls the core's `retro_*` API.
 
-- Adapter identity, version, license attribution, supported RomM platform slugs, and file extensions.
-- Firmware requirements and validation.
-- ROM preparation and multi-file requirements.
-- Video frame delivery/rendering.
-- Audio sample delivery and interruption behavior.
-- Controller and touch input mapping.
-- Pause, resume, reset, stop, and lifecycle events.
-- Battery-save import/export.
-- Save-state import/export as an optional capability.
-- Screenshot and fast-forward as optional capabilities.
-- Deterministic teardown so exiting gameplay never leaves audio or controller handlers active.
+Reuse the official libretro Apple work before creating romm5-specific build machinery. The [libretro core list](https://docs.libretro.com/guides/core-list/) is the discovery catalog; actual Apple feasibility is established by the arm64 [iOS](https://buildbot.libretro.com/nightly/apple/ios-arm64/latest/) and [tvOS](https://buildbot.libretro.com/nightly/apple/tvos-arm64/latest/) buildbot inventories and physical-device tests. The official Apple guide documents that cores are bundled and signed with the application rather than installed or updated at runtime, and `libretro-super` provides separate iOS and tvOS build entry points ([Apple compilation guide](https://docs.libretro.com/development/retroarch/compilation/ios/), [`libretro-super`](https://github.com/libretro/libretro-super)). At this research snapshot, both Apple inventories publish a SameBoy core.
+
+The reuse order is: evaluate an exact hashed official buildbot artifact; reuse the pinned `libretro-super` recipe and upstream core changes; adopt the artifact directly if its source revision, toolchain, licenses, dependencies, and release provenance can be verified; otherwise reproduce the same bundled `.dylib` from pinned source. Create a custom static build only if the bundled-module route fails an integration, provenance, licensing, or App Review gate. The mutable `latest/` buildbot URL is evidence and a spike input, never a production pin.
+
+The frontend owns:
+
+- Core registration, identity, version, license attribution, supported RomM platform slugs, file extensions, and core options.
+- The libretro environment callback and system/AV discovery.
+- Video-refresh and audio-sample callbacks, buffering, pixel-format conversion, and Metal presentation.
+- Normalized controller/touch state exposed through libretro input poll/state callbacks.
+- ROM loading, firmware/system directories, safe VFS/file access, and multi-file preparation requirements.
+- Pause, resume, reset, run-frame, unload, deinitialize, and deterministic teardown.
+- Battery-save memory import/export and optional serialization support for save states.
+- Capability flags for optional screenshots, fast-forward, rumble, and other frontend features.
+
+Each bundled core gets a small descriptor/build wrapper for metadata, platform/file mapping, core options, firmware needs, bundle resource identity, artifact/source hashes, and packaging type. It does not get a separate networking, controller, rendering, or save architecture. Cores and their exact artifacts, recipes, and source revisions are pinned, reproducible for arm64 iOS/tvOS, and reviewed independently for licensing. If a core is statically linked, its wrapper also owns symbol isolation; separately bundled dynamic cores keep their standard `retro_*` symbols isolated by module handle.
 
 ### 7.2 First-core recommendation
 
-Start with a SameBoy-based Game Boy/Game Boy Color adapter because:
+Start with the SameBoy libretro core for Game Boy/Game Boy Color because:
 
-- The core is portable C and supports static library and libretro builds.
+- It provides the required libretro interface and can be compiled into the app for both Apple targets.
 - Its main code uses the permissive Expat license, with a separate exception around its iOS folder that must be reviewed.
 - It has battery saves and save states.
-- GB/GBC ROMs are small, simplifying downloads and tvOS cache testing.
-- It provides a narrow vertical slice for video, audio, controllers, saves, and lifecycle.
+- GB/GBC ROMs are small, simplifying play-time acquisition and tvOS staging-cleanup testing.
+- It provides a narrow vertical slice for validating the shared libretro video, audio, input, save, and lifecycle frontend.
 
-Do not commit to the adapter until the feasibility gate verifies:
+Do not commit to the core/frontend combination until the feasibility gate verifies:
 
 - arm64 iOS and arm64 tvOS device builds.
 - iOS/tvOS simulator strategy or an explicit device-only test exception.
@@ -456,22 +470,22 @@ Do not commit to the adapter until the feasibility gate verifies:
 - Controller input, pause, background, and teardown behavior.
 - Battery save round-trip.
 - License obligations for the exact source/build configuration.
-- App Store-safe static inclusion with no downloaded executable code or JIT requirement.
+- App Store-safe build-time bundling and signing, with no runtime core update, writable core directory, dynamic marketplace, server-provided implementation, or JIT requirement.
 
 ### 7.3 Why not begin by embedding the full reference/Provenance stack
 
-- The reference app's DeltaCore and libretro work is iOS-oriented and needs tvOS validation.
+- The reference app's DeltaCore and libretro work is iOS-oriented and needs tvOS validation; reuse lessons, not a second frontend architecture.
 - Provenance is an excellent iOS/tvOS implementation reference, but importing its whole frontend would bring a large dependency/core graph and mixed licenses.
-- Each emulator core has its own license, firmware, format, architecture, and App Store implications.
-- A single-core vertical slice reveals whether the frontend abstractions are sound before multiplying those obligations.
+- Each libretro core still has its own license, firmware, format, architecture, and App Store implications.
+- A single-core vertical slice reveals whether the shared libretro frontend is sound before multiplying those obligations.
 
-Once the first adapter is stable, evaluate systems in this order:
+Once the first core/frontend integration is stable, evaluate systems in this order:
 
-1. GBA through mGBA.
-2. NES through a proven tvOS-compatible core.
-3. SNES.
-4. Genesis/Mega Drive.
-5. PlayStation only after multi-file, firmware, disc, memory-card, and performance support is ready.
+1. GBA through the mGBA libretro core.
+2. NES through a proven tvOS-compatible libretro core.
+3. SNES through a qualified libretro core.
+4. Genesis/Mega Drive through a qualified libretro core.
+5. PlayStation through a qualified libretro core only after multi-file, firmware, disc, memory-card, and performance support is ready.
 
 No core enters a release solely because it compiles.
 
@@ -532,15 +546,16 @@ Deliverables:
 - Generate and inspect the RomM 5.0.0 OpenAPI snapshot.
 - Diff the reference iOS app's API assumptions against 5.0.0.
 - Prove device authorization against a real RomM 5.0.0 server.
-- Build a disposable SameBoy proof on physical iPhone/iPad and Apple TV.
+- Build a disposable shared libretro frontend/host on physical iPhone/iPad and Apple TV.
+- In a separate core-integration workstream, import and inspect the official iOS/tvOS SameBoy artifacts, pin the matching libretro build recipe/source, choose direct bundled-artifact reuse or a reproducible fallback, license-audit it, and qualify it against that frontend.
 - Validate a sample controller, Metal/video path, audio path, and battery-save round-trip.
 - Decide the repository/app license based on the selected emulator code.
 - Produce an App Review/licensing checklist.
 
 Exit gate:
 
-- Do not begin the full app shell until device auth and one tvOS emulator core are both judged feasible.
-- If emulation fails, continue with the library client while selecting a new core/frontend path.
+- Do not begin the full app shell until device auth and the libretro frontend with one tvOS core are both judged feasible.
+- If emulation fails, continue with the library client while correcting the libretro frontend or selecting another libretro core.
 
 ### Milestone 1 — Project and API foundation (1 week)
 
@@ -593,15 +608,16 @@ Acceptance:
 - Hidden resources and partial scopes do not produce broken controls.
 - VoiceOver, Dynamic Type, reduced motion, contrast, and tvOS focus checks pass for core flows.
 
-### Milestone 4 — Downloads and cache management (1–1.5 weeks)
+### Milestone 4 — ROM acquisition and cache management (1–1.5 weeks)
 
 Deliverables:
 
-- File selection and adapter compatibility checks.
-- Streaming queue with progress/cancel/retry.
+- File selection and bundled-libretro-core compatibility checks.
+- Streaming acquisition with progress/cancel/retry, presented inline with Play on tvOS.
 - Safe ZIP/7z handling only where required.
-- Cache manifest, size limit, LRU eviction, repair, and clear-cache UI.
-- tvOS purge recovery.
+- iOS/iPadOS persistent-download manifest, size limit, LRU eviction, repair, and clear-cache UI.
+- tvOS session staging manifest, automatic end-of-session cleanup, and startup orphan sweep.
+- Metadata/artwork cache purge recovery on tvOS.
 
 Acceptance:
 
@@ -609,12 +625,14 @@ Acceptance:
 - Interrupted and failed downloads leave no playable partial file.
 - Malicious archive path/size fixtures are rejected.
 - Deleting or purging cached files does not corrupt the library database.
+- No tvOS ROM, archive, or extracted/prepared artifact remains after exit, cancellation, or handled failure; a launch-time sweep removes leftovers after abnormal termination.
 
 ### Milestone 5 — Single-system emulation (2–3 weeks)
 
 Deliverables:
 
-- EmulatorKit contracts and SameBoy adapter.
+- EmulatorKit's shared libretro frontend.
+- The build-time bundled SameBoy libretro core delivered by the independent core-integration workstream, reusing the official Apple artifact/recipe where the provenance gate permits.
 - Metal video, audio, controller input, iOS touch overlay, pause/menu/exit.
 - ROM preparation and supported-file messaging.
 - Battery save load/flush without server sync yet.
@@ -670,7 +688,7 @@ Acceptance:
 - Scope-to-capability derivation.
 - DTO/domain mapping with missing and additional fields.
 - Pagination, filters, and cache merge behavior.
-- File naming, supported-extension selection, archive validation, and LRU eviction.
+- File naming, supported-extension selection, archive validation, iOS LRU eviction, and tvOS session cleanup.
 - Save hashing, atomic replacement, conflict comparison, and play-duration accounting.
 - Controller mappings and platform/core selection.
 
@@ -738,8 +756,8 @@ Performance regressions should be measured in CI where possible and on a repeata
 | --- | --- | --- |
 | Fresh 5.0 API changes | Docs and existing clients may lag the tag | Pin 5.0 OpenAPI; contract tests; tagged source wins |
 | Granular permissions | A valid token may see only part of a library | Capability model; partial-scope fixtures; honor filtered/404 responses |
-| tvOS purgeable storage | ROMs and unsynced saves may disappear | Server as source of truth; immediate sync; repairable cache manifest |
-| Emulator core licensing | Static linkage may affect the app's license/source obligations | Per-core audit before merge; automated attribution inventory |
+| tvOS purgeable storage | Metadata caches and unsynced saves may disappear; orphaned ROM artifacts can waste constrained space | Server as source of truth; acquire ROMs on Play; delete session artifacts automatically; sync saves promptly |
+| Emulator core provenance and licensing | A buildbot binary proves Apple compatibility but may not identify the exact source/toolchain or satisfy every core's redistribution obligations | Reuse-first spike; pin artifact, recipe, source, hashes, and licenses; rebuild when provenance is incomplete; automated attribution inventory |
 | App Review Guideline 4.7 | Emulator downloads and user libraries receive extra scrutiny | Review gate for content index/deep links, age controls, ownership language, and legal review |
 | Trademark/branding | “RomM” name/logo may imply endorsement | Use working branding until project permission/brand guidance is confirmed |
 | Self-signed and HTTP servers | Common in self-hosting but easy to implement insecurely | HTTPS default; ATS spike; explicit fingerprint trust; never trust-all |
@@ -757,6 +775,7 @@ The intended default is TestFlight followed by the iOS and tvOS App Stores. Side
 
 Before public release:
 
+- Resolve every shipping row in [`docs/license.md`](docs/license.md) to Approved for the exact release closure; preserve its hashes, notices, source offers, and reviewer evidence with the release.
 - Confirm permission to use RomM naming, logo, icons, and screenshots in product branding.
 - Pick the app's source license only after the emulator dependency graph is final.
 - Inventory every core/library, exact revision, license, source URL, modifications, and required notices.
@@ -783,10 +802,12 @@ The plan proceeds with these recommended defaults unless deliberately changed:
 | Username/password in app | Not supported in v1; approval occurs in RomM web UI |
 | Minimum Apple OS | iOS/iPadOS 18.0 and tvOS 18.0 |
 | First playable systems | Game Boy and Game Boy Color |
-| First core candidate | SameBoy, pending feasibility/license gate |
+| On-device emulation interface | Shared libretro frontend; all systems use bundled libretro cores |
+| First core candidate | SameBoy libretro core, pending feasibility/license gate |
 | Rendering | Metal-backed native surface |
 | Physical input | GameController; Siri Remote for UI/menu, controllers for gameplay |
 | Metadata persistence | Rebuildable local cache; RomM remains authoritative |
+| tvOS ROM lifecycle | Acquire on Play; no Downloads UI or persistent ROM cache; clean session artifacts automatically |
 | tvOS offline support | Best effort only; no durability guarantee until server sync |
 | Multi-server support | Deferred |
 | Initial distribution | TestFlight, then App Store if compliance gates pass |
@@ -795,7 +816,7 @@ Open product choices that do not block the architecture:
 
 - Final app name and visual identity.
 - Whether persistent iOS downloads are exposed through Files/document sharing.
-- Default ROM cache sizes per platform.
+- Default iOS/iPadOS ROM cache size and per-platform metadata/artwork cache sizes.
 - Whether a library-only release should ship before emulation is complete.
 
 ---
@@ -807,22 +828,23 @@ Create these issues in order:
 1. Record ADRs for platform baseline, project boundaries, v5-only compatibility, auth, and storage.
 2. Stand up a clean RomM 5.0.0 development server and export `/openapi.json`.
 3. Produce a 4.9/reference-to-5.0 API compatibility report.
-4. Run the SameBoy iOS/tvOS build, license, rendering, audio, controller, and save spike.
-5. Scaffold the two app targets and shared packages.
-6. Add CI for iOS/tvOS build, unit tests, and OpenAPI contract validation.
-7. Implement the central API transport, redacted logging, and error model.
-8. Implement Keychain server identity and credential storage.
-9. Implement device authorization domain state machine and tests.
-10. Build iOS and tvOS pairing screens.
-11. Implement platform/ROM/collection repositories and fixture-backed contract tests.
-12. Build Home and library navigation separately for iOS/iPadOS and tvOS.
-13. Add details, search, favorite/user properties, and capability-aware UI.
-14. Add the streaming download queue and repairable cache manifest.
-15. Promote the proven emulator spike into EmulatorKit and the first adapter.
-16. Add battery-save and play-session synchronization.
-17. Complete release hardening, attribution, privacy, and App Review work.
+4. Run the shared libretro frontend/host iOS/tvOS rendering, audio, input, lifecycle, and save-memory spike.
+5. In parallel, run the SameBoy reuse spike: inspect exact official iOS/tvOS artifacts, pin the libretro-super recipe and upstream source, then qualify direct bundled reuse or the smallest reproducible fallback.
+6. Scaffold the two app targets and shared packages.
+7. Add CI for iOS/tvOS build, unit tests, and OpenAPI contract validation.
+8. Implement the central API transport, redacted logging, and error model.
+9. Implement Keychain server identity and credential storage.
+10. Implement device authorization domain state machine and tests.
+11. Build iOS and tvOS pairing screens.
+12. Implement platform/ROM/collection repositories and fixture-backed contract tests.
+13. Build Home and library navigation separately for iOS/iPadOS and tvOS.
+14. Add details, search, favorite/user properties, and capability-aware UI.
+15. Add streaming ROM acquisition, the iOS/iPadOS download manifest, and tvOS session-staging cleanup.
+16. Promote the proven libretro frontend spike into EmulatorKit and integrate the first qualified bundled core.
+17. Add battery-save and play-session synchronization.
+18. Complete release hardening, attribution, privacy, and App Review work.
 
-No production app code should be written before issues 1–4 have clear outcomes.
+No production app code should be written before issues 1–5 have clear outcomes.
 
 ---
 
@@ -833,9 +855,10 @@ Version 1.0 is done only when:
 - A new user can pair both an iPhone/iPad and Apple TV without entering a password into the app.
 - Both apps browse, search, and display a permission-filtered RomM 5 library reliably.
 - A supported GB/GBC game downloads, launches, plays at full speed, exits cleanly, and restores focus/navigation state.
+- On tvOS, download begins only from Play, there is no Downloads UI, and ROM/archive/preparation artifacts are removed automatically after the session or by crash-recovery cleanup.
 - Battery saves round-trip through RomM between iOS and tvOS without silent overwrite or known corruption.
 - Play history is accurate and excludes paused time.
-- tvOS recovers from purged metadata, artwork, and ROM caches.
+- tvOS recovers from purged metadata and artwork caches without expecting a persistent ROM cache.
 - Revoked credentials and insufficient scopes have actionable recovery paths.
 - Security, accessibility, performance, license attribution, and App Review gates pass.
 - CI and the physical-device matrix pass against RomM 5.0.0 and the current supported 5.x patch.
@@ -861,5 +884,11 @@ Primary sources used for this plan:
 - [Apple tvOS storage guidance](https://developer.apple.com/library/archive/documentation/General/Conceptual/AppleTV_PG/)
 - [Apple local network privacy guidance](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
 - [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+- [Libretro core list](https://docs.libretro.com/guides/core-list/)
+- [Libretro iOS/tvOS compilation and bundled-core guide](https://docs.libretro.com/development/retroarch/compilation/ios/)
+- [Libretro organization](https://github.com/libretro)
+- [`libretro-super` Apple core build scripts](https://github.com/libretro/libretro-super)
+- [Libretro iOS arm64 buildbot inventory](https://buildbot.libretro.com/nightly/apple/ios-arm64/latest/)
+- [Libretro tvOS arm64 buildbot inventory](https://buildbot.libretro.com/nightly/apple/tvos-arm64/latest/)
 - [SameBoy](https://github.com/LIJI32/SameBoy)
 - [Provenance](https://github.com/Provenance-Emu/Provenance)

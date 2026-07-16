@@ -1,0 +1,7 @@
+{
+  "images" : [
+    { "filename" : "background-small.png", "idiom" : "tv", "scale" : "1x" },
+    { "filename" : "background-small@2x.png", "idiom" : "tv", "scale" : "2x" }
+  ],
+  "info" : { "author" : "games.romm.romm5tv", "version" : 1 }
+}

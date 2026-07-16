@@ -1,0 +1,64 @@
+# Agent coordination
+
+## Shared rules
+
+- One agent owns a workstream at a time. Ownership includes its implementation paths and corresponding tests.
+- Agents may read every document but should not revise another workstream's brief while it is owned.
+- Changes to shared domain protocols, generated API configuration, package dependencies, deployment targets, or persistence formats require a short decision entry below before implementation.
+- Generated OpenAPI files are never hand-edited.
+- All emulation uses bundled libretro cores hosted by EmulatorKit's shared frontend. Neither the frontend nor a core imports RomM networking; the application layer coordinates acquisition, saves, and launch.
+- Feature code never calls `retro_*` functions directly, and the app never downloads executable cores.
+- tvOS has no Downloads UI or persistent ROM cache. Play creates session-scoped files that are automatically cleaned.
+- Unsynced battery saves are never treated as disposable cache data.
+- Every third-party source, core artifact, build recipe, generated asset, or copied reference implementation must be recorded in [`license.md`](license.md) in the same change; no shipping target consumes an unreviewed row.
+
+## Proposed path ownership
+
+| Workstream | Owned implementation paths |
+| --- | --- |
+| Foundation and API | `Apps/`, workspace/project files, `Packages/Romm5Domain/`, `Packages/Romm5API/` |
+| Authentication and sessions | auth/session features in `Packages/Romm5Features/`, credential/session services in `Packages/Romm5Data/` |
+| Library experience | library repositories in `Packages/Romm5Data/`, library UI in `Packages/Romm5Features/` and platform app targets |
+| ROM acquisition and storage | download/file/cache services in `Packages/Romm5Data/` |
+| Emulation runtime | `Packages/EmulatorKit/` and gameplay presentation |
+| Libretro core integration | `LibretroCores/`, core build tooling, pinned revisions, manifests, licenses and core qualification tests |
+| Saves and play history | save/sync/play-session services in `Packages/Romm5Data/` plus application coordinators |
+| Quality and release | `Tests/`, CI configuration, release checklists and attribution inventories |
+
+The core-integration owner maintains source/artifact facts in [`license.md`](license.md); Quality/release owns final compliance sign-off and verifies the signed archive/notices against that ledger.
+
+Where the proposed paths overlap, the narrower feature owner writes the implementation and the Foundation owner reviews the public interface.
+
+## Shared interface handoffs
+
+| Producer | Interface | Consumers |
+| --- | --- | --- |
+| Foundation and API | domain entities, repositories, API transport/error model | Every feature |
+| Authentication and sessions | authenticated session and capability snapshot | Library, downloads, saves |
+| Library experience | selected ROM and file metadata | Acquisition, gameplay |
+| ROM acquisition and storage | validated local playable-file lease | Emulation runtime |
+| Emulation runtime | libretro frontend host contract, lifecycle events and battery-save hooks | Core integration, saves/history, controller support |
+| Libretro core integration | qualified build-time bundled core plus descriptor/vtable/capabilities | Emulation runtime, library compatibility, quality |
+| Saves and play history | preflight result and exit-sync status | Gameplay UI |
+
+The playable-file lease is especially important: releasing it ends access to the local ROM. On tvOS, release triggers deletion of the session directory; on iOS/iPadOS it may reference a retained download.
+
+## Decision log
+
+Add entries as `YYYY-MM-DD — decision — owner — affected workstreams`.
+
+- 2026-07-15 — tvOS acquires ROMs only from Play and deletes ROM/preparation artifacts automatically; no Downloads UI or persistent ROM cache — product — Library, Acquisition, Emulation, Quality.
+- 2026-07-15 — all on-device emulation uses build-time bundled libretro cores through one shared EmulatorKit frontend; prefer official signed Apple core artifacts/recipes when provenance and release gates pass, with a reproducible source/static fallback; Gambatte libretro is the first GB/GBC core — product — Emulation, Controller, Acquisition, Saves, Quality.
+- 2026-07-15 — libretro core build/integration/qualification is an independent agent workstream from the reusable EmulatorKit frontend — product — Emulation, Core Integration, Quality.
+- 2026-07-16 — use RomM's published EmulatorJS catalogue as the platform-to-core compatibility baseline. Core selection remains a typed, build-time allowlist; unqualified cores must fail with a clear missing-core message and are never downloaded at runtime — product — Library, Acquisition, Emulation, Core Integration, Quality.
+- 2026-07-16 — use the Apple TV simulator only for the current implementation and verification loop; maintain a single `games.romm.romm5` install on the designated simulator — product — Quality, Library, Emulation.
+
+## Integration order
+
+1. Land domain/API contracts and fixtures.
+2. Integrate pairing and capability derivation.
+3. Integrate library repositories and platform-native navigation.
+4. Connect selected ROM metadata to acquisition through a playable-file lease.
+5. Integrate the shared emulator runtime with the first qualified libretro core and controller input.
+6. Add save negotiation, push-on-exit, and play-session reporting.
+7. Run cross-platform hardening and release gates.

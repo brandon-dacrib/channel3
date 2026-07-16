@@ -1,0 +1,281 @@
+import CoreGraphics
+import Foundation
+import LibretroHostC
+
+public struct GameInput: Sendable {
+    public var up = false
+    public var down = false
+    public var left = false
+    public var right = false
+    public var primary = false
+    public var secondary = false
+    public var tertiary = false
+    public var quaternary = false
+    public var leftShoulder = false
+    public var rightShoulder = false
+    public var start = false
+    public var select = false
+
+    public init() {}
+}
+
+public enum BundledLibretroCore: String, CaseIterable, Sendable {
+    case snes9x
+    case bsnes
+    case fceumm
+    case nestopia
+    case gambatte
+    case mgba
+    case opera
+    case puae
+    case mame2003Plus
+    case mame2003
+    case fbneo
+    case stella2014
+    case atari800
+    case prosystem
+    case virtualJaguar
+    case handy
+    case viceX64sc
+    case gearColeco
+    case prboom
+    case dosboxPure
+    case mednafenNgp
+    case melonds
+    case desmume
+    case mupen64plusNext
+    case parallelN64
+    case mednafenPcfx
+    case mednafenPsxHw
+    case pcsxRearmed
+    case ppsspp
+    case picodrive
+    case genesisPlusGX
+    case mednafenPceFast
+    case mednafenSaturn
+    case yabause
+    case mednafenVb
+    case mednafenWswan
+
+    var frameworkName: String {
+        switch self {
+        case .snes9x: "Snes9xCore"
+        case .bsnes: "BsnesCore"
+        case .fceumm: "FCEummCore"
+        case .nestopia: "NestopiaCore"
+        case .gambatte: "GambatteCore"
+        case .mgba: "MGbaCore"
+        case .opera: "OperaCore"
+        case .puae: "PUAECore"
+        case .mame2003Plus: "MAME2003PlusCore"
+        case .mame2003: "MAME2003Core"
+        case .fbneo: "FBNeoCore"
+        case .stella2014: "Stella2014Core"
+        case .atari800: "Atari800Core"
+        case .prosystem: "ProSystemCore"
+        case .virtualJaguar: "VirtualJaguarCore"
+        case .handy: "HandyCore"
+        case .viceX64sc: "ViceX64scCore"
+        case .gearColeco: "GearColecoCore"
+        case .prboom: "PrBoomCore"
+        case .dosboxPure: "DOSBoxPureCore"
+        case .mednafenNgp: "MednafenNGPCore"
+        case .melonds: "MelonDSCore"
+        case .desmume: "DeSmuMECore"
+        case .mupen64plusNext: "Mupen64PlusNextCore"
+        case .parallelN64: "ParallelN64Core"
+        case .mednafenPcfx: "MednafenPCFXCore"
+        case .mednafenPsxHw: "MednafenPSXHWCore"
+        case .pcsxRearmed: "PCSXReARMedCore"
+        case .ppsspp: "PPSSPPCore"
+        case .picodrive: "PicoDriveCore"
+        case .genesisPlusGX: "GenesisPlusGXCore"
+        case .mednafenPceFast: "MednafenPCEFastCore"
+        case .mednafenSaturn: "MednafenSaturnCore"
+        case .yabause: "YabauseCore"
+        case .mednafenVb: "MednafenVBCore"
+        case .mednafenWswan: "MednafenWSwanCore"
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .snes9x: "Snes9x"
+        case .bsnes: "bsnes"
+        case .fceumm: "FCEUmm"
+        case .nestopia: "Nestopia"
+        case .gambatte: "Gambatte"
+        case .mgba: "mGBA"
+        case .opera: "Opera"
+        case .puae: "PUAE"
+        case .mame2003Plus: "MAME 2003-Plus"
+        case .mame2003: "MAME 2003"
+        case .fbneo: "FinalBurn Neo"
+        case .stella2014: "Stella 2014"
+        case .atari800: "Atari800"
+        case .prosystem: "ProSystem"
+        case .virtualJaguar: "Virtual Jaguar"
+        case .handy: "Handy"
+        case .viceX64sc: "VICE x64sc"
+        case .gearColeco: "Gearcoleco"
+        case .prboom: "PrBoom"
+        case .dosboxPure: "DOSBox Pure"
+        case .mednafenNgp: "Mednafen NGP"
+        case .melonds: "melonDS"
+        case .desmume: "DeSmuME"
+        case .mupen64plusNext: "Mupen64Plus-Next"
+        case .parallelN64: "Parallel N64"
+        case .mednafenPcfx: "Mednafen PC-FX"
+        case .mednafenPsxHw: "Mednafen PSX HW"
+        case .pcsxRearmed: "PCSX-ReARMed"
+        case .ppsspp: "PPSSPP"
+        case .picodrive: "PicoDrive"
+        case .genesisPlusGX: "Genesis Plus GX"
+        case .mednafenPceFast: "Mednafen PCE"
+        case .mednafenSaturn: "Mednafen Saturn"
+        case .yabause: "Yabause"
+        case .mednafenVb: "Mednafen VB"
+        case .mednafenWswan: "Mednafen WonderSwan"
+        }
+    }
+
+    public func isAvailable(in bundle: Bundle = .main) -> Bool {
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: frameworkName, directoryHint: .notDirectory)
+        return FileManager.default.fileExists(atPath: executableURL.path)
+    }
+}
+
+public enum LibretroSessionError: LocalizedError, Equatable {
+    case missingBundledCore(BundledLibretroCore)
+    case startup(String)
+    case loadROM(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .missingBundledCore(core):
+            "The app-bundled \(core.displayName) core is unavailable."
+        case let .startup(message), let .loadROM(message):
+            message
+        }
+    }
+}
+
+/// A single, main-actor libretro frontend for a compiled allowlist of modules.
+/// ROM bytes are read locally and remain in process memory; no content or core is downloaded.
+@MainActor
+public final class LibretroSession: ObservableObject {
+    @Published public private(set) var frame: CGImage?
+    @Published public private(set) var framesRendered: UInt64 = 0
+    @Published public private(set) var audioFramesQueued: UInt64 = 0
+    @Published public private(set) var audioOutputError: String?
+
+    // libretro owns process-global callback state. Access is confined to the
+    // main actor; `unsafe` permits its deterministic teardown from deinit.
+    private nonisolated(unsafe) var session: OpaquePointer?
+    private var audioPlayer: LibretroAudioPlayer?
+
+    /// The core path is derived from the signed application bundle; callers
+    /// cannot select a module from a ROM, Documents, or network location.
+    public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
+        guard core.isAvailable(in: bundle) else {
+            throw LibretroSessionError.missingBundledCore(core)
+        }
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: core.frameworkName, directoryHint: .notDirectory)
+        try self.init(bundledCoreURL: executableURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
+    }
+
+    private init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL) throws {
+        var error = Array<CChar>(repeating: 0, count: 1_024)
+        let created = coreURL.withUnsafeFileSystemRepresentation { corePath in
+            systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
+                romm5_libretro_create(corePath, systemPath, &error, error.count)
+            }
+        }
+        guard let created else {
+            throw LibretroSessionError.startup(errorMessage(error))
+        }
+        session = created
+
+        let loaded = romURL.withUnsafeFileSystemRepresentation { romPath in
+            romm5_libretro_load_rom(created, romPath, &error, error.count)
+        }
+        guard loaded else {
+            romm5_libretro_destroy(created)
+            session = nil
+            throw LibretroSessionError.loadROM(errorMessage(error))
+        }
+
+        do {
+            audioPlayer = try LibretroAudioPlayer(sampleRate: romm5_libretro_audio_sample_rate(created))
+        } catch {
+            audioOutputError = error.localizedDescription
+        }
+    }
+
+    deinit {
+        if let session { romm5_libretro_destroy(session) }
+    }
+
+    public func reset() {
+        if let session { romm5_libretro_reset(session) }
+    }
+
+    public func step(_ input: GameInput = GameInput()) {
+        guard let session else { return }
+        let coreInput = Romm5LibretroInput(
+            up: input.up, down: input.down, left: input.left, right: input.right,
+            primary: input.primary, secondary: input.secondary,
+            tertiary: input.tertiary, quaternary: input.quaternary,
+            left_shoulder: input.leftShoulder, right_shoulder: input.rightShoulder,
+            start: input.start, select: input.select
+        )
+        guard romm5_libretro_run(session, coreInput) else { return }
+        publishFrame(session)
+        enqueueAudio(session)
+    }
+
+    private func publishFrame(_ session: OpaquePointer) {
+        let width = Int(romm5_libretro_frame_width(session))
+        let height = Int(romm5_libretro_frame_height(session))
+        let pitch = Int(romm5_libretro_frame_pitch(session))
+        guard let pixels = romm5_libretro_frame(session), width > 0, height > 0, pitch >= width * 4 else { return }
+        let data = Data(bytes: pixels, count: pitch * height)
+        frame = CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: pitch,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: CGDataProvider(data: data as CFData)!,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+        framesRendered = romm5_libretro_frame_count(session)
+    }
+
+    private func enqueueAudio(_ session: OpaquePointer) {
+        let frames = Int(romm5_libretro_pending_audio_frames(session))
+        guard frames > 0 else { return }
+        var samples = [Int16](repeating: 0, count: frames * 2)
+        let copiedFrames = samples.withUnsafeMutableBufferPointer {
+            romm5_libretro_copy_audio(session, $0.baseAddress, frames)
+        }
+        guard copiedFrames > 0 else { return }
+        guard let audioPlayer else { return }
+        audioPlayer.enqueue(interleavedStereoSamples: samples, frames: Int(copiedFrames))
+        audioFramesQueued += UInt64(copiedFrames)
+    }
+
+    private func errorMessage(_ bytes: [CChar]) -> String {
+        String(decoding: bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}

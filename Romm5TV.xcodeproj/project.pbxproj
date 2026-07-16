@@ -289,6 +289,7 @@
 /* Begin PBXShellScriptBuildPhase section */
 		A00000000000000000000026 /* Embed Bundled Libretro Cores */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -298,6 +299,7 @@
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/GambatteCore.framework/GambatteCore",
 				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/Snes9xCore.framework/Snes9xCore",
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/FCEummCore.framework/FCEummCore",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;

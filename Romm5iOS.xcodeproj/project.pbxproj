@@ -137,8 +137,9 @@
 /* End PBXProject section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		2E7D305480B395009E2C9FB1 /* Embed Gambatte core */ = {
+		2E7D305480B395009E2C9FB1 /* Embed Bundled Libretro Cores */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -146,11 +147,12 @@
 			);
 			inputPaths = (
 			);
-			name = "Embed Gambatte core";
+			name = "Embed Bundled Libretro Cores";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/GambatteCore.framework/GambatteCore",
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/FCEummCore.framework/FCEummCore",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;

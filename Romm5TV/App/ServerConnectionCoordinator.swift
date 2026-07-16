@@ -298,12 +298,19 @@ final class ServerConnectionCoordinator: ObservableObject {
         guard let session, let origin = sessionOrigin else {
             throw RomMAPIError.network("Pair this Apple TV to launch games.")
         }
+        guard let file = game.launchFile else {
+            throw RomMAPIError.invalidPayload
+        }
 
         let cacheDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appending(path: "ROMs", directoryHint: .isDirectory)
+            // The original launch path keyed files by the parent ROM ID. RomM's
+            // content endpoint uses a distinct ROM-file ID, so retain a separate
+            // cache namespace to prevent any previously misaddressed download
+            // from being reused after the corrected request.
+            .appending(path: "ROMs-v2", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        let safeName = game.fileName.replacingOccurrences(of: "/", with: "-")
-        let localURL = cacheDirectory.appending(path: "\(game.id)-\(safeName)", directoryHint: .notDirectory)
+        let safeName = file.fileName.replacingOccurrences(of: "/", with: "-")
+        let localURL = cacheDirectory.appending(path: "\(file.id)-\(safeName)", directoryHint: .notDirectory)
         if FileManager.default.fileExists(atPath: localURL.path) { return localURL }
 
         let data = try await libraryService.romFile(

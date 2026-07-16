@@ -135,8 +135,12 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
     public let createdAt: String
     public let favorite: Bool
     public let lastPlayed: String?
+    public let files: [RomMGameFile]
 
     public var displayName: String { name?.nilIfBlank ?? fileName }
+    public var launchFile: RomMGameFile? {
+        files.first(where: \.isTopLevel) ?? files.first
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, summary
@@ -148,6 +152,7 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
         case smallCoverPath = "path_cover_small"
         case createdAt = "created_at"
         case romUser = "rom_user"
+        case files
     }
 
     private struct UserProperties: Decodable {
@@ -176,6 +181,19 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
         let properties = try container.decodeIfPresent(UserProperties.self, forKey: .romUser)
         favorite = properties?.favorite ?? false
         lastPlayed = properties?.lastPlayed
+        files = try container.decodeIfPresent([RomMGameFile].self, forKey: .files) ?? []
+    }
+}
+
+public struct RomMGameFile: Identifiable, Equatable, Sendable, Decodable {
+    public let id: Int
+    public let fileName: String
+    public let isTopLevel: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case fileName = "file_name"
+        case isTopLevel = "is_top_level"
     }
 }
 
@@ -601,13 +619,14 @@ extension RomMServerClient: RomMLibraryServing {
     }
 
     public func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data {
+        guard let file = game.launchFile else { throw RomMAPIError.invalidPayload }
         // A ROM filename is a single path component; allowing a slash here
         // would let a server-provided name alter the API route.
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/")
-        let fileName = game.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? game.fileName
+        let fileName = file.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? file.fileName
         let (data, response) = try await send(
-            origin.apiURL(path: "roms/\(game.id)/files/content/\(fileName)"),
+            origin.apiURL(path: "roms/\(file.id)/files/content/\(fileName)"),
             method: "GET",
             accessToken: accessToken
         )

@@ -100,6 +100,7 @@ final class RomMServerClientTests: XCTestCase {
             "summary":"A fixture.",
             "path_cover_large":"/assets/cover.png",
             "created_at":"2026-07-16T00:00:00Z",
+            "files":[{"id":43,"file_name":"Super Example.sfc","is_top_level":true}],
             "rom_user":{"favorite":true,"last_played":"2026-07-15T00:00:00Z"}
           }],
           "total":1,
@@ -169,9 +170,13 @@ final class RomMServerClientTests: XCTestCase {
         {
           "id":42,
           "fs_name_no_tags":"Super / Example.sfc",
-          "platform_display_name":"Super Nintendo",
-          "platform_slug":"snes",
-          "created_at":"2026-07-16T00:00:00Z"
+            "platform_display_name":"Super Nintendo",
+            "platform_slug":"snes",
+            "created_at":"2026-07-16T00:00:00Z",
+            "files":[
+              {"id":41,"file_name":"Read Me.txt","is_top_level":false},
+              {"id":84,"file_name":"Super / Example.sfc","is_top_level":true}
+            ]
         }
         """.utf8))
 
@@ -184,7 +189,7 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(data, Data("rom-data".utf8))
         let request = await transport.lastRequest
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
-        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/42/files/content/Super%20%2F%20Example.sfc")
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/84/files/content/Super%20%2F%20Example.sfc")
     }
 
     func testValidatesRomM5Heartbeat() async throws {

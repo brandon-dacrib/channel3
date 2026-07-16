@@ -212,6 +212,7 @@ public final class ControllerInputProvider: ObservableObject {
             let name = element.unmappedLocalizedName ?? element.localizedName ?? String(describing: element)
             let binding = Self.binding(for: element, on: gamepad)
             DispatchQueue.main.async {
+                self?.read(gamepad)
                 self?.recordRawEvent(name: name, binding: binding)
             }
         }

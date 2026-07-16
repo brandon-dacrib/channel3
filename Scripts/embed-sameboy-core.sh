@@ -14,13 +14,34 @@ if [[ ! -f "$core_directory/snes9x_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-snes9x-core.sh"
 fi
 
-for core_name in sameboy_libretro_tvos.dylib snes9x_libretro_tvos.dylib; do
-  core_path="$core_directory/$core_name"
+embed_core_framework() {
+  local core_name="$1"
+  local framework_name="$2"
+  local bundle_identifier="$3"
+  local core_path="$core_directory/$core_name"
+  local framework_path="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/$framework_name.framework"
+  local destination="$framework_path/$framework_name"
+
   test -f "$core_path"
-  destination="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/$core_name"
-  mkdir -p "$(dirname "$destination")"
+  mkdir -p "$framework_path"
   cp "$core_path" "$destination"
+  install_name_tool -id "@rpath/$framework_name.framework/$framework_name" "$destination"
+
+  plutil -create xml1 "$framework_path/Info.plist"
+  plutil -insert CFBundleDevelopmentRegion -string en "$framework_path/Info.plist"
+  plutil -insert CFBundleExecutable -string "$framework_name" "$framework_path/Info.plist"
+  plutil -insert CFBundleIdentifier -string "$bundle_identifier" "$framework_path/Info.plist"
+  plutil -insert CFBundleInfoDictionaryVersion -string 6.0 "$framework_path/Info.plist"
+  plutil -insert CFBundleName -string "$framework_name" "$framework_path/Info.plist"
+  plutil -insert CFBundlePackageType -string FMWK "$framework_path/Info.plist"
+  plutil -insert CFBundleShortVersionString -string 1.0 "$framework_path/Info.plist"
+  plutil -insert CFBundleVersion -string 1 "$framework_path/Info.plist"
+  plutil -insert MinimumOSVersion -string 18.0 "$framework_path/Info.plist"
+
   if [[ "${CODE_SIGNING_ALLOWED:-NO}" == 'YES' && -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]]; then
-    codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$destination"
+    codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$framework_path"
   fi
-done
+}
+
+embed_core_framework sameboy_libretro_tvos.dylib SameBoyCore games.romm.romm5.core.sameboy
+embed_core_framework snes9x_libretro_tvos.dylib Snes9xCore games.romm.romm5.core.snes9x

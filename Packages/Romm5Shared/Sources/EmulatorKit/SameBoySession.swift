@@ -6,10 +6,10 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
     case sameBoy
     case snes9x
 
-    var moduleFileName: String {
+    var frameworkName: String {
         switch self {
-        case .sameBoy: "sameboy_libretro_tvos.dylib"
-        case .snes9x: "snes9x_libretro_tvos.dylib"
+        case .sameBoy: "SameBoyCore"
+        case .snes9x: "Snes9xCore"
         }
     }
 }
@@ -48,11 +48,13 @@ public final class LibretroSession: ObservableObject {
     public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
         let frameworkURL = bundle.bundleURL
             .appending(path: "Frameworks", directoryHint: .isDirectory)
-            .appending(path: core.moduleFileName, directoryHint: .notDirectory)
-        guard FileManager.default.fileExists(atPath: frameworkURL.path) else {
+            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
+        let executableURL = frameworkURL
+            .appending(path: core.frameworkName, directoryHint: .notDirectory)
+        guard FileManager.default.fileExists(atPath: executableURL.path) else {
             throw LibretroSessionError.missingBundledCore(core)
         }
-        try self.init(bundledCoreURL: frameworkURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
+        try self.init(bundledCoreURL: executableURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
     }
 
     private init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL) throws {

@@ -1,6 +1,11 @@
 .build/
 Packages/**/.build/
 DerivedData/
+.DS_Store
+xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+Packages/**/.swiftpm/xcode/xcuserdata/
 *.gb
 *.gbc
 *.sfc

@@ -648,13 +648,13 @@ private struct LibraryGameView: View {
         .focused($gameIsFocused)
         .onAppear {
             load()
+            controllerInput.prepareForGameplay()
             gameIsFocused = true
             controllerRouting.beginGameplay()
         }
         .onDisappear { controllerRouting.endGameplay() }
         .onReceive(clock) { _ in
-            controllerInput.poll()
-            refreshDisplay(controllerInput.input)
+            refreshDisplay(controllerInput.inputForNextFrame())
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }

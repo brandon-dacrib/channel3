@@ -1,4 +1,4 @@
-import EmulatorKit
+@testable import EmulatorKit
 import Foundation
 import Testing
 
@@ -15,3 +15,29 @@ import Testing
 }
 
 private final class BundleMarker {}
+
+@Test func framePressLatchPreservesATapUntilTheNextFrame() {
+    var latch = FramePressLatch()
+
+    latch.update(isPressed: true)
+    latch.update(isPressed: false)
+
+    let firstFrame = latch.consume()
+    let secondFrame = latch.consume()
+    #expect(firstFrame)
+    #expect(!secondFrame)
+}
+
+@Test func framePressLatchReportsAHeldButtonOnEveryFrame() {
+    var latch = FramePressLatch()
+
+    latch.update(isPressed: true)
+    let firstHeldFrame = latch.consume()
+    let secondHeldFrame = latch.consume()
+    #expect(firstHeldFrame)
+    #expect(secondHeldFrame)
+
+    latch.update(isPressed: false)
+    let releasedFrame = latch.consume()
+    #expect(!releasedFrame)
+}

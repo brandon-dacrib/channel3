@@ -45,6 +45,30 @@ public enum ControllerMappingTarget: String, Sendable {
     public var label: String { rawValue.capitalized }
 }
 
+/// Preserves a digital press that begins and ends between emulation frames.
+/// Held controls still report their live state on every frame.
+struct FramePressLatch {
+    private var isPressed = false
+    private var pendingPress = false
+
+    mutating func update(isPressed newValue: Bool) {
+        if newValue, !isPressed {
+            pendingPress = true
+        }
+        isPressed = newValue
+    }
+
+    mutating func consume() -> Bool {
+        let value = isPressed || pendingPress
+        pendingPress = false
+        return value
+    }
+
+    mutating func discardPendingPress() {
+        pendingPress = false
+    }
+}
+
 /// Maps the first connected extended game controller to the common emulator input.
 /// The provider is platform-neutral across the app's iOS, tvOS, and macOS targets.
 @MainActor
@@ -62,6 +86,8 @@ public final class ControllerInputProvider: ObservableObject {
     private nonisolated(unsafe) var didConnectObserver: NSObjectProtocol?
     private nonisolated(unsafe) var didDisconnectObserver: NSObjectProtocol?
     private var previouslyPressedBinding: ControllerBinding?
+    private var startPressLatch = FramePressLatch()
+    private var selectPressLatch = FramePressLatch()
 
     private static let startBindingKey = "games.romm.romm5.controller.startBinding"
     private static let selectBindingKey = "games.romm.romm5.controller.selectBinding"
@@ -100,15 +126,35 @@ public final class ControllerInputProvider: ObservableObject {
         if let gamepad = controller?.extendedGamepad { read(gamepad) }
     }
 
+    /// Drops menu-screen edges while retaining the current held state before
+    /// the first gameplay frame.
+    public func prepareForGameplay() {
+        poll()
+        startPressLatch.discardPendingPress()
+        selectPressLatch.discardPendingPress()
+    }
+
+    /// Returns live controller state with short Start/Select taps stretched to
+    /// one emulation frame so they cannot fall between the 60 Hz timer ticks.
+    public func inputForNextFrame() -> GameInput {
+        poll()
+        var frameInput = input
+        frameInput.start = startPressLatch.consume()
+        frameInput.select = selectPressLatch.consume()
+        return frameInput
+    }
+
     public func setStartBinding(_ binding: ControllerBinding) {
         startBinding = binding
         UserDefaults.standard.set(binding.rawValue, forKey: Self.startBindingKey)
+        startPressLatch = FramePressLatch()
         poll()
     }
 
     public func setSelectBinding(_ binding: ControllerBinding) {
         selectBinding = binding
         UserDefaults.standard.set(binding.rawValue, forKey: Self.selectBindingKey)
+        selectPressLatch = FramePressLatch()
         poll()
     }
 
@@ -144,6 +190,8 @@ public final class ControllerInputProvider: ObservableObject {
         controller.extendedGamepad?.valueChangedHandler = nil
         controllerName = nil
         input = GameInput()
+        startPressLatch = FramePressLatch()
+        selectPressLatch = FramePressLatch()
         lastDetectedBinding = nil
         lastRawElementName = nil
         captureTarget = nil
@@ -171,8 +219,12 @@ public final class ControllerInputProvider: ObservableObject {
         input.tertiary = gamepad.buttonY.isPressed
         input.leftShoulder = gamepad.leftShoulder.isPressed || gamepad.leftTrigger.isPressed
         input.rightShoulder = gamepad.rightShoulder.isPressed || gamepad.rightTrigger.isPressed
-        input.start = isPressed(startBinding, on: gamepad)
-        input.select = isPressed(selectBinding, on: gamepad)
+        let startPressed = isPressed(startBinding, on: gamepad)
+        let selectPressed = isPressed(selectBinding, on: gamepad)
+        startPressLatch.update(isPressed: startPressed)
+        selectPressLatch.update(isPressed: selectPressed)
+        input.start = startPressed
+        input.select = selectPressed
 
         let pressedBinding = ControllerBinding.allCases.first { isPressed($0, on: gamepad) }
         if let pressedBinding, pressedBinding != previouslyPressedBinding {
@@ -211,9 +263,13 @@ public final class ControllerInputProvider: ObservableObject {
         gamepad.valueChangedHandler = { [weak self] gamepad, element in
             let name = element.unmappedLocalizedName ?? element.localizedName ?? String(describing: element)
             let binding = Self.binding(for: element, on: gamepad)
+            // Capture this inside the Game Controller callback. By the time
+            // the main-actor work runs, a short Menu/Options pulse may already
+            // have returned to false on the live profile.
+            let isPressed = (element as? GCControllerButtonInput)?.isPressed
             DispatchQueue.main.async {
+                self?.recordRawEvent(name: name, binding: binding, isPressed: isPressed)
                 self?.read(gamepad)
-                self?.recordRawEvent(name: name, binding: binding)
             }
         }
     }
@@ -235,10 +291,18 @@ public final class ControllerInputProvider: ObservableObject {
         return nil
     }
 
-    private func recordRawEvent(name: String, binding: ControllerBinding?) {
+    private func recordRawEvent(name: String, binding: ControllerBinding?, isPressed: Bool?) {
         rawEventCount &+= 1
         lastRawElementName = name
-        if let binding {
+        if let binding, let isPressed {
+            if binding == startBinding {
+                startPressLatch.update(isPressed: isPressed)
+            }
+            if binding == selectBinding {
+                selectPressLatch.update(isPressed: isPressed)
+            }
+        }
+        if let binding, isPressed == true {
             lastDetectedBinding = binding
             applyCapture(binding)
         }

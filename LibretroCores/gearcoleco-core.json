@@ -1,0 +1,25 @@
+{
+  "id": "gearcoleco",
+  "displayName": "Gearcoleco",
+  "systems": [
+    "ColecoVision"
+  ],
+  "extensions": [
+    "col",
+    "cv",
+    "bin",
+    "rom"
+  ],
+  "license": "GPL-3.0-only",
+  "upstream": {
+    "repository": "https://github.com/drhelius/Gearcoleco.git",
+    "commit": "95f6ee7e7cd71736401813a1afe73fad4d42cf6d"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "gearcoleco_libretro_tvos.dylib"
+    }
+  }
+}

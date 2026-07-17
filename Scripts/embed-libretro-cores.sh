@@ -7,6 +7,33 @@ case "${PLATFORM_NAME:?}" in
   *) echo "Unsupported platform: $PLATFORM_NAME" >&2; exit 1 ;;
 esac
 
+# dylib|framework executable name (must match BundledLibretroCore)|bundle identifier suffix
+readonly cores=(
+  'gambatte_libretro_tvos.dylib|GambatteCore|gambatte'
+  'snes9x_libretro_tvos.dylib|Snes9xCore|snes9x'
+  'fceumm_libretro_tvos.dylib|FCEummCore|fceumm'
+  'mgba_libretro_tvos.dylib|MGbaCore|mgba'
+  'puae_libretro_tvos.dylib|PUAECore|puae'
+  'stella2014_libretro_tvos.dylib|Stella2014Core|stella2014'
+  'atari800_libretro_tvos.dylib|Atari800Core|atari800'
+  'prosystem_libretro_tvos.dylib|ProSystemCore|prosystem'
+  'virtualjaguar_libretro_tvos.dylib|VirtualJaguarCore|virtualjaguar'
+  'handy_libretro_tvos.dylib|HandyCore|handy'
+  'vice_x64sc_libretro_tvos.dylib|ViceX64scCore|vicex64sc'
+  'gearcoleco_libretro_tvos.dylib|GearColecoCore|gearcoleco'
+  'prboom_libretro_tvos.dylib|PrBoomCore|prboom'
+  'dosbox_pure_libretro_tvos.dylib|DOSBoxPureCore|dosboxpure'
+  'mednafen_ngp_libretro_tvos.dylib|MednafenNGPCore|mednafenngp'
+  'melonds_libretro_tvos.dylib|MelonDSCore|melonds'
+  'mednafen_pcfx_libretro_tvos.dylib|MednafenPCFXCore|mednafenpcfx'
+  'pcsx_rearmed_libretro_tvos.dylib|PCSXReARMedCore|pcsxrearmed'
+  'genesis_plus_gx_libretro_tvos.dylib|GenesisPlusGXCore|genesisplusgx'
+  'mednafen_pce_fast_libretro_tvos.dylib|MednafenPCEFastCore|mednafenpcefast'
+  'mednafen_saturn_libretro_tvos.dylib|MednafenSaturnCore|mednafensaturn'
+  'mednafen_vb_libretro_tvos.dylib|MednafenVBCore|mednafenvb'
+  'mednafen_wswan_libretro_tvos.dylib|MednafenWSwanCore|mednafenwswan'
+)
+
 if [[ ! -f "$core_directory/gambatte_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-gambatte-core.sh"
 fi
@@ -15,6 +42,9 @@ if [[ ! -f "$core_directory/snes9x_libretro_tvos.dylib" ]]; then
 fi
 if [[ ! -f "$core_directory/fceumm_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-fceumm-core.sh"
+fi
+if [[ ! -f "$core_directory/mednafen_wswan_libretro_tvos.dylib" ]]; then
+  bash "$PROJECT_DIR/Scripts/build-libretro-cores.sh"
 fi
 
 embed_core_framework() {
@@ -27,7 +57,10 @@ embed_core_framework() {
 
   test -f "$core_path"
   mkdir -p "$framework_path"
-  cp "$core_path" "$destination"
+  # -X keeps extended attributes (e.g. SIP-protected com.apple.provenance,
+  # which xattr -cr cannot remove) out of the app wrapper; codesign rejects
+  # them as detritus.
+  cp -X "$core_path" "$destination"
   install_name_tool -id "@rpath/$framework_name.framework/$framework_name" "$destination"
 
   plutil -create xml1 "$framework_path/Info.plist"
@@ -50,9 +83,10 @@ embed_core_framework() {
   fi
 }
 
-embed_core_framework gambatte_libretro_tvos.dylib GambatteCore games.romm.romm5.core.gambatte
-embed_core_framework snes9x_libretro_tvos.dylib Snes9xCore games.romm.romm5.core.snes9x
-embed_core_framework fceumm_libretro_tvos.dylib FCEummCore games.romm.romm5.core.fceumm
+for entry in "${cores[@]}"; do
+  IFS='|' read -r dylib framework suffix <<<"$entry"
+  embed_core_framework "$dylib" "$framework" "games.romm.romm5.core.$suffix"
+done
 
 # Xcode may have already created the app wrapper before this embedding phase.
 # Clear the wrapper as well so the final signing pass sees a metadata-free app.

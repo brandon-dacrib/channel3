@@ -1,0 +1,32 @@
+{
+  "id": "genesis_plus_gx",
+  "displayName": "Genesis Plus GX",
+  "systems": [
+    "Sega Genesis/Mega Drive",
+    "Sega Master System",
+    "Game Gear",
+    "Sega CD"
+  ],
+  "extensions": [
+    "md",
+    "bin",
+    "gen",
+    "sms",
+    "gg",
+    "sg",
+    "cue",
+    "iso"
+  ],
+  "license": "Custom non-commercial (see license.txt)",
+  "upstream": {
+    "repository": "https://github.com/libretro/Genesis-Plus-GX.git",
+    "commit": "fa4dca561e08d5be9077419f7b255e1da213ed21"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "genesis_plus_gx_libretro_tvos.dylib"
+    }
+  }
+}

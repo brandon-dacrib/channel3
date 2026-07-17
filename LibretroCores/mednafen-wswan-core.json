@@ -1,0 +1,24 @@
+{
+  "id": "mednafen_wswan",
+  "displayName": "Mednafen WonderSwan",
+  "systems": [
+    "WonderSwan",
+    "WonderSwan Color"
+  ],
+  "extensions": [
+    "ws",
+    "wsc"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/beetle-wswan-libretro.git",
+    "commit": "da6d0d9acb8d4e9bd6725ab44225a275325d8352"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mednafen_wswan_libretro_tvos.dylib"
+    }
+  }
+}

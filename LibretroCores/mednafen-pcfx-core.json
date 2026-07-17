@@ -1,0 +1,25 @@
+{
+  "id": "mednafen_pcfx",
+  "displayName": "Mednafen PC-FX",
+  "systems": [
+    "PC-FX"
+  ],
+  "extensions": [
+    "cue",
+    "ccd",
+    "toc",
+    "chd"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/beetle-pcfx-libretro.git",
+    "commit": "650c30ea2203636a1716675854d11c608ed6eacc"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mednafen_pcfx_libretro_tvos.dylib"
+    }
+  }
+}

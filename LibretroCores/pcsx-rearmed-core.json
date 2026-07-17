@@ -1,0 +1,30 @@
+{
+  "id": "pcsx_rearmed",
+  "displayName": "PCSX-ReARMed",
+  "systems": [
+    "PlayStation"
+  ],
+  "extensions": [
+    "bin",
+    "cue",
+    "img",
+    "mdf",
+    "pbp",
+    "toc",
+    "cbn",
+    "m3u",
+    "chd"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/pcsx_rearmed.git",
+    "commit": "050981b6eeb715f142854f57c68086f62921f027"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "pcsx_rearmed_libretro_tvos.dylib"
+    }
+  }
+}

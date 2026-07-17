@@ -1,0 +1,26 @@
+{
+  "id": "mednafen_saturn",
+  "displayName": "Mednafen Saturn",
+  "systems": [
+    "Sega Saturn"
+  ],
+  "extensions": [
+    "cue",
+    "ccd",
+    "chd",
+    "toc",
+    "m3u"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/beetle-saturn-libretro.git",
+    "commit": "6f0cb9d1b9689601cd7dbf08e992d232304f50f7"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mednafen_saturn_libretro_tvos.dylib"
+    }
+  }
+}

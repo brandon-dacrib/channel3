@@ -52,32 +52,45 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                libraryBackground
-                HStack(spacing: 0) {
-                    sidebar
-                    Divider().opacity(0.28)
-                    content
+        ZStack {
+            NavigationStack {
+                ZStack {
+                    libraryBackground
+                    HStack(spacing: 0) {
+                        sidebar
+                        Divider().opacity(0.28)
+                        content
+                    }
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .navigationDestination(isPresented: $showingControllerSettings) {
+                    ControllerSettingsView()
+                }
+                .navigationDestination(isPresented: $showingServerConnection) {
+                    ServerConnectionView()
+                }
+                .alert("Could not start game", isPresented: Binding(
+                    get: { launchError != nil },
+                    set: { if !$0 { launchError = nil } }
+                )) {
+                    Button("OK", role: .cancel) { launchError = nil }
+                } message: {
+                    Text(launchError?.message ?? "Unknown error")
                 }
             }
-            .ignoresSafeArea(edges: .bottom)
-            .fullScreenCover(item: $activeGame) { launch in
-                LibraryGameView(game: launch.game, core: launch.core, romURL: launch.romURL)
-            }
-            .navigationDestination(isPresented: $showingControllerSettings) {
-                ControllerSettingsView()
-            }
-            .navigationDestination(isPresented: $showingServerConnection) {
-                ServerConnectionView()
-            }
-            .alert("Could not start game", isPresented: Binding(
-                get: { launchError != nil },
-                set: { if !$0 { launchError = nil } }
-            )) {
-                Button("OK", role: .cancel) { launchError = nil }
-            } message: {
-                Text(launchError?.message ?? "Unknown error")
+
+            // Keep gameplay inside the root GCEventViewController's hosted
+            // hierarchy. A SwiftUI fullScreenCover creates another hosting
+            // controller, so tvOS routes controller presses back through UIKit
+            // instead of updating the low-level GCExtendedGamepad profile.
+            if let launch = activeGame {
+                LibraryGameView(
+                    game: launch.game,
+                    core: launch.core,
+                    romURL: launch.romURL,
+                    onDismiss: { activeGame = nil }
+                )
+                .zIndex(1)
             }
         }
         .task { await connection.discoverIfNeeded() }
@@ -596,8 +609,8 @@ private struct LibraryGameView: View {
     let game: RomMGame
     let core: BundledLibretroCore
     let romURL: URL
+    let onDismiss: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
     @State private var session: LibretroSession?
@@ -646,8 +659,8 @@ private struct LibraryGameView: View {
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
         .onTapGesture { step(primary: true) }
-        .onChange(of: controllerRouting.remoteBackCount) { _, _ in dismiss() }
-        .onExitCommand { dismiss() }
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in onDismiss() }
+        .onExitCommand { onDismiss() }
     }
 
     private func load() {

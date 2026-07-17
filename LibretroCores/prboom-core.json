@@ -1,0 +1,23 @@
+{
+  "id": "prboom",
+  "displayName": "PrBoom",
+  "systems": [
+    "DOOM"
+  ],
+  "extensions": [
+    "wad",
+    "iwad"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/libretro-prboom.git",
+    "commit": "bd6da9131418007839f0aeb5a2feb37f9e220163"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "prboom_libretro_tvos.dylib"
+    }
+  }
+}

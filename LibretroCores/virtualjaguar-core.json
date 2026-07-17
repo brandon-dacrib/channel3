@@ -1,0 +1,28 @@
+{
+  "id": "virtualjaguar",
+  "displayName": "Virtual Jaguar",
+  "systems": [
+    "Atari Jaguar"
+  ],
+  "extensions": [
+    "j64",
+    "jag",
+    "rom",
+    "abs",
+    "cof",
+    "bin",
+    "prg"
+  ],
+  "license": "GPL-3.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/virtualjaguar-libretro.git",
+    "commit": "18828045f76a803206ebffc9b8d57842287b7552"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "virtualjaguar_libretro_tvos.dylib"
+    }
+  }
+}

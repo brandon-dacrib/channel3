@@ -8,6 +8,9 @@ verification, open hardware findings, and immediate next steps.
 [`server-discovery.md`](server-discovery.md) records the DHCP search-domain discovery
 algorithm, TLS/SNI findings, fallbacks, verification evidence, and troubleshooting.
 
+[`core-build-learnings.md`](core-build-learnings.md) records the non-obvious build,
+host, simulator, and licensing findings from the July 2026 EmulatorJS core expansion.
+
 Third-party source, core, binary-artifact, build-tool, and notice status is tracked in [`license.md`](license.md). Update that ledger in the same change as any dependency or core decision.
 
 ## How agents should work

@@ -1,0 +1,30 @@
+{
+  "id": "dosbox_pure",
+  "displayName": "DOSBox Pure",
+  "systems": [
+    "MS-DOS"
+  ],
+  "extensions": [
+    "zip",
+    "dosz",
+    "exe",
+    "com",
+    "bat",
+    "iso",
+    "img",
+    "cue",
+    "m3u"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/schellingb/dosbox-pure.git",
+    "commit": "a4a0bab7f8931433588f2fcad9045c85b277373d"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "dosbox_pure_libretro_tvos.dylib"
+    }
+  }
+}

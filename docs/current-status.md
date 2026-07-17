@@ -46,6 +46,27 @@ video frames, controller input, and audio submission.
   audio-frame submission.
 - Gambatte and Snes9x source integrations, with their notices recorded in
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+- Source-built tvOS cores for the EmulatorJS platforms the software-rendered frontend
+  can host (July 16, 2026 expansion, revised the same day): mGBA, PUAE, Stella 2014,
+  Atari800, ProSystem, Virtual Jaguar, Handy, VICE x64sc, Gearcoleco, PrBoom,
+  DOSBox Pure, melonDS, PCSX-ReARMed, Genesis Plus GX, and the Beetle
+  NGP/PC-FX/PCE-Fast/Saturn/VB/WonderSwan cores, joining Gambatte, Snes9x, and
+  FCEUmm (23 bundled cores total). Each comes from a pinned `Vendor/` submodule built
+  by the table-driven `Scripts/build-libretro-cores.sh`, is embedded as an app
+  framework, and is described by a `LibretroCores/*-core.json` manifest.
+- Deliberately unsupported platforms (each shows the explicit missing-core message):
+  Nintendo 64 and PSP, whose cores need OpenGL/Vulkan hardware rendering the
+  CGImage-based frontend cannot host; and 3DO (Opera), Arcade (MAME 2003-Plus), and
+  Sega CD/32X (PicoDrive), whose cores were built and qualified but then dropped over
+  unresolved non-commercial license terms — see the evaluation record in
+  [`license.md`](license.md). Genesis Plus GX (also non-commercial) remains bundled
+  for Genesis/Master System/Game Gear under the current free-distribution posture.
+- The libretro host now registers the single-sample audio callback (forwarding into
+  the batch buffer) and advertises frame-dupe support, both required by several of
+  the newly bundled cores.
+- An app-hosted `Romm5TVTests` smoke test that dynamically loads every bundled core
+  in the Apple TV simulator, verifies the libretro API version, registers callbacks,
+  and runs `retro_init`/`retro_deinit` per core.
 - An iOS/iPadOS target that shares the domain/API/emulator packages with tvOS and embeds
   the iOS Gambatte framework. Its library and gameplay UI are intentionally still a
   small shell pending shared feature extraction from the tvOS prototype.
@@ -77,7 +98,51 @@ qualification item, not an app-level mapping decision.
 
 ## Verification performed
 
-On July 16, 2026:
+### Core expansion (July 16, 2026, evening)
+
+- All 23 new cores built reproducibly for tvOS device and simulator via
+  `Scripts/build-libretro-cores.sh` with pinned-commit assertion, `retro_init`
+  export check, and LC_BUILD_VERSION platform check per slice.
+- `swift test --package-path Packages/Romm5Shared` passed (18 checks) after the
+  host changes (single-sample audio callback, `GET_LOG_INTERFACE`,
+  `GET_CAN_DUPE`, and the new `romm5_libretro_probe`).
+- The app-hosted `BundledCoreSmokeTests` passed on Apple TV 4K (3rd generation),
+  tvOS 26.5 (UDID `BCCE399E-3715-4F79-A699-B51C6FF725CB`): every one of the 26
+  bundled cores loads, registers callbacks, and completes
+  `retro_init`/`retro_deinit` in the simulator. The probe caught a real PUAE
+  startup crash (NULL `FILE*` in its fallback logger) that the
+  `GET_LOG_INTERFACE` host support fixed.
+- The full UI test suite passed on the same simulator **with code signing
+  enabled**. Unsigned runs (`CODE_SIGNING_ALLOWED=NO`) now fail device pairing
+  on the tvOS 26.5 simulator runtime with Keychain error `-34018`
+  (errSecMissingEntitlement) — including at the pre-expansion baseline — because
+  the unsigned app carries no application-identifier entitlement. CI's pinned
+  Xcode 16.4 runtime is unaffected; locally, run simulator tests signed.
+- Romm5TV build 7 (marketing 1.0) was archived Release for tvOS with all 26
+  core frameworks embedded and signed, and uploaded to TestFlight via the
+  established export flow. Two dSYM warnings (VICE, Virtual Jaguar core
+  frameworks) are expected: cores are built without dSYMs.
+
+### Core drop and build 8 (July 16, 2026, night)
+
+- 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) were dropped over
+  unresolved non-commercial license terms: removed from the build table, embed list,
+  pbxproj outputs, smoke test, manifests, and `Vendor/` submodules. Their platforms
+  now show the standard missing-core message; the evaluation record remains in
+  [`license.md`](license.md).
+- The full signed simulator suite passed with the 23-core bundle (per-core smoke test
+  plus all UI tests) on the documented Apple TV 4K simulator.
+- Two local-environment findings while re-verifying: (1) iCloud Drive syncing of
+  `~/Documents` stamps Finder metadata onto build products mid-build and codesign
+  rejects it as detritus — embed scripts now copy cores with `cp -X`, and local
+  derived-data/archive paths must live outside synced folders; (2) changing the
+  embedded-core set leaves a stale framework directory in existing derived-data app
+  wrappers that blocks simulator install — delete the built app after such changes.
+  Details in [`core-build-learnings.md`](core-build-learnings.md).
+- Romm5TV build 8 (23 core frameworks; Opera/MAME 2003-Plus/PicoDrive absent) was
+  archived outside the synced tree and uploaded to TestFlight.
+
+### Earlier on July 16, 2026:
 
 - `swift test --package-path Packages/Romm5Shared` passed (17 checks across XCTest and
   Swift Testing), including server URL normalization, device-init/token responses,

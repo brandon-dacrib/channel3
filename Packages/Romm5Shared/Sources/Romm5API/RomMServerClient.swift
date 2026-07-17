@@ -585,6 +585,9 @@ extension RomMServerClient: RomMLibraryServing {
             URLQueryItem(name: "order_dir", value: query.orderDirection),
             URLQueryItem(name: "with_char_index", value: "false"),
             URLQueryItem(name: "with_filter_values", value: "false"),
+            // RomM omits file records unless requested. They are required to
+            // identify the actual ROM file and build its content URL.
+            URLQueryItem(name: "with_files", value: "true"),
         ]
         if let value = query.searchTerm?.nilIfBlank {
             queryItems.append(URLQueryItem(name: "search_term", value: value))

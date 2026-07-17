@@ -122,6 +122,7 @@ final class RomMServerClientTests: XCTestCase {
         let request = await transport.lastRequest
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
         XCTAssertTrue(request?.url?.absoluteString.contains("search_term=example") == true)
+        XCTAssertTrue(request?.url?.absoluteString.contains("with_files=true") == true)
     }
 
     func testUsesRomMPlatformDisplayNameAndLogo() async throws {

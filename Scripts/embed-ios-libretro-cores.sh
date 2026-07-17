@@ -23,7 +23,10 @@ embed_core_framework() {
   local destination="$framework_path/$framework_name"
 
   mkdir -p "$framework_path"
-  cp "$core_path" "$destination"
+  # -X keeps extended attributes (e.g. SIP-protected com.apple.provenance,
+  # which xattr -cr cannot remove) out of the app wrapper; codesign rejects
+  # them as detritus.
+  cp -X "$core_path" "$destination"
   install_name_tool -id "@rpath/$framework_name.framework/$framework_name" "$destination"
 
   plutil -create xml1 "$framework_path/Info.plist"

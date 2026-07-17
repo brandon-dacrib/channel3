@@ -1,0 +1,23 @@
+{
+  "id": "prosystem",
+  "displayName": "ProSystem",
+  "systems": [
+    "Atari 7800"
+  ],
+  "extensions": [
+    "a78",
+    "bin"
+  ],
+  "license": "GPL-2.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/prosystem-libretro.git",
+    "commit": "363b6dfbd3e240762e022c2b4897b4fe55722be3"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "prosystem_libretro_tvos.dylib"
+    }
+  }
+}

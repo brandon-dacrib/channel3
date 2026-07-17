@@ -1,0 +1,27 @@
+{
+  "id": "vice_x64sc",
+  "displayName": "VICE x64sc",
+  "systems": [
+    "Commodore 64"
+  ],
+  "extensions": [
+    "d64",
+    "t64",
+    "crt",
+    "prg",
+    "tap",
+    "m3u"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/vice-libretro.git",
+    "commit": "7946cfa0d3775e958616d4d107de867a4616ae6c"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "vice_x64sc_libretro_tvos.dylib"
+    }
+  }
+}

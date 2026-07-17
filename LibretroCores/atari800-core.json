@@ -1,0 +1,29 @@
+{
+  "id": "atari800",
+  "displayName": "Atari800",
+  "systems": [
+    "Atari 800",
+    "Atari 5200"
+  ],
+  "extensions": [
+    "atr",
+    "xex",
+    "cas",
+    "bin",
+    "a52",
+    "car",
+    "rom"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/libretro-atari800.git",
+    "commit": "9d3bcf283502512052e21c6f1453fbdf7aa3122b"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "atari800_libretro_tvos.dylib"
+    }
+  }
+}

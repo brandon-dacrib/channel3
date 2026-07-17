@@ -57,7 +57,7 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
     case mednafenVb
     case mednafenWswan
 
-    var frameworkName: String {
+    public var frameworkName: String {
         switch self {
         case .snes9x: "Snes9xCore"
         case .bsnes: "BsnesCore"
@@ -177,6 +177,28 @@ public final class LibretroSession: ObservableObject {
     private nonisolated(unsafe) var session: OpaquePointer?
     private var audioPlayer: LibretroAudioPlayer?
 
+    /// Loads a bundled core, runs its startup and teardown through the real
+    /// host callbacks, and unloads it without any ROM content. Exists for
+    /// per-core qualification tests.
+    public static func probeBundledCore(_ core: BundledLibretroCore, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
+        guard core.isAvailable(in: bundle) else {
+            throw LibretroSessionError.missingBundledCore(core)
+        }
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: core.frameworkName, directoryHint: .notDirectory)
+        var error = Array<CChar>(repeating: 0, count: 1_024)
+        let probed = executableURL.withUnsafeFileSystemRepresentation { corePath in
+            systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
+                romm5_libretro_probe(corePath, systemPath, &error, error.count)
+            }
+        }
+        guard probed else {
+            throw LibretroSessionError.startup(errorMessage(error))
+        }
+    }
+
     /// The core path is derived from the signed application bundle; callers
     /// cannot select a module from a ROM, Documents, or network location.
     public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
@@ -198,7 +220,7 @@ public final class LibretroSession: ObservableObject {
             }
         }
         guard let created else {
-            throw LibretroSessionError.startup(errorMessage(error))
+            throw LibretroSessionError.startup(Self.errorMessage(error))
         }
         session = created
 
@@ -208,7 +230,7 @@ public final class LibretroSession: ObservableObject {
         guard loaded else {
             romm5_libretro_destroy(created)
             session = nil
-            throw LibretroSessionError.loadROM(errorMessage(error))
+            throw LibretroSessionError.loadROM(Self.errorMessage(error))
         }
 
         do {
@@ -275,7 +297,7 @@ public final class LibretroSession: ObservableObject {
         audioFramesQueued += UInt64(copiedFrames)
     }
 
-    private func errorMessage(_ bytes: [CChar]) -> String {
+    private static func errorMessage(_ bytes: [CChar]) -> String {
         String(decoding: bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 }

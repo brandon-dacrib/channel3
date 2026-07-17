@@ -1,0 +1,22 @@
+{
+  "id": "melonds",
+  "displayName": "melonDS",
+  "systems": [
+    "Nintendo DS"
+  ],
+  "extensions": [
+    "nds"
+  ],
+  "license": "GPL-3.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/melonDS.git",
+    "commit": "c9550d18923fe86a5ad9faa159399b55c12b47f1"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "melonds_libretro_tvos.dylib"
+    }
+  }
+}

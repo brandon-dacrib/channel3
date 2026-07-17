@@ -1,0 +1,26 @@
+{
+  "id": "mednafen_pce_fast",
+  "displayName": "Mednafen PCE Fast",
+  "systems": [
+    "TurboGrafx-16",
+    "PC Engine"
+  ],
+  "extensions": [
+    "pce",
+    "cue",
+    "ccd",
+    "chd"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/beetle-pce-fast-libretro.git",
+    "commit": "0bc6c86928343ca4202c5b6ef33fa4387c47fc12"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mednafen_pce_fast_libretro_tvos.dylib"
+    }
+  }
+}

@@ -7,3 +7,63 @@
 [submodule "Vendor/FCEUmm"]
 	path = Vendor/FCEUmm
 	url = https://github.com/libretro/libretro-fceumm.git
+[submodule "Vendor/MGBA"]
+	path = Vendor/MGBA
+	url = https://github.com/libretro/mgba.git
+[submodule "Vendor/PUAE"]
+	path = Vendor/PUAE
+	url = https://github.com/libretro/libretro-uae.git
+[submodule "Vendor/Stella2014"]
+	path = Vendor/Stella2014
+	url = https://github.com/libretro/stella2014-libretro.git
+[submodule "Vendor/Atari800"]
+	path = Vendor/Atari800
+	url = https://github.com/libretro/libretro-atari800.git
+[submodule "Vendor/ProSystem"]
+	path = Vendor/ProSystem
+	url = https://github.com/libretro/prosystem-libretro.git
+[submodule "Vendor/VirtualJaguar"]
+	path = Vendor/VirtualJaguar
+	url = https://github.com/libretro/virtualjaguar-libretro.git
+[submodule "Vendor/Handy"]
+	path = Vendor/Handy
+	url = https://github.com/libretro/libretro-handy.git
+[submodule "Vendor/VICE"]
+	path = Vendor/VICE
+	url = https://github.com/libretro/vice-libretro.git
+[submodule "Vendor/Gearcoleco"]
+	path = Vendor/Gearcoleco
+	url = https://github.com/drhelius/Gearcoleco.git
+[submodule "Vendor/PrBoom"]
+	path = Vendor/PrBoom
+	url = https://github.com/libretro/libretro-prboom.git
+[submodule "Vendor/DOSBoxPure"]
+	path = Vendor/DOSBoxPure
+	url = https://github.com/schellingb/dosbox-pure.git
+[submodule "Vendor/BeetleNGP"]
+	path = Vendor/BeetleNGP
+	url = https://github.com/libretro/beetle-ngp-libretro.git
+[submodule "Vendor/MelonDS"]
+	path = Vendor/MelonDS
+	url = https://github.com/libretro/melonDS.git
+[submodule "Vendor/BeetlePCFX"]
+	path = Vendor/BeetlePCFX
+	url = https://github.com/libretro/beetle-pcfx-libretro.git
+[submodule "Vendor/PCSXReARMed"]
+	path = Vendor/PCSXReARMed
+	url = https://github.com/libretro/pcsx_rearmed.git
+[submodule "Vendor/GenesisPlusGX"]
+	path = Vendor/GenesisPlusGX
+	url = https://github.com/libretro/Genesis-Plus-GX.git
+[submodule "Vendor/BeetlePCEFast"]
+	path = Vendor/BeetlePCEFast
+	url = https://github.com/libretro/beetle-pce-fast-libretro.git
+[submodule "Vendor/BeetleSaturn"]
+	path = Vendor/BeetleSaturn
+	url = https://github.com/libretro/beetle-saturn-libretro.git
+[submodule "Vendor/BeetleVB"]
+	path = Vendor/BeetleVB
+	url = https://github.com/libretro/beetle-vb-libretro.git
+[submodule "Vendor/BeetleWSwan"]
+	path = Vendor/BeetleWSwan
+	url = https://github.com/libretro/beetle-wswan-libretro.git

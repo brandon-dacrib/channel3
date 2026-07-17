@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+romm5 is a native Apple TV (tvOS) emulation frontend for a paired [RomM](https://romm.app) 5 server, with a thin iOS/iPadOS shell target. Games run through bundled, source-built libretro cores; the apps never bundle ROM images or download executable cores at runtime. Licensed AGPL-3.0-only.
+
+Requires Xcode 16.4+ with the tvOS 18 SDK. CI (`.github/workflows/tvos.yml`) pins Xcode 16.4 (16F6) on macos-15 exactly.
+
+## Commands
+
+```bash
+# Fastest test loop — shared package unit tests (XCTest + Swift Testing)
+swift test --package-path Packages/Romm5Shared
+
+# Single test target/case
+swift test --package-path Packages/Romm5Shared --filter ServerOriginTests
+swift test --package-path Packages/Romm5Shared --filter RomMServerClientTests/testHeartbeat
+
+# Full CI build: builds Gambatte core, tvOS Release device build, tvOS simulator
+# Debug build + app tests, and both iOS builds (all unsigned)
+bash Scripts/ci-build.sh
+
+# tvOS app/UI tests directly
+xcodebuild -project Romm5TV.xcodeproj -scheme Romm5TV -configuration Debug \
+  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest' \
+  CODE_SIGNING_ALLOWED=NO test
+# Add -only-testing:Romm5TVUITests/GameplayFullscreenUITests for a single test class
+
+# Build libretro cores from pinned submodules into .build/cores
+# (needs `git submodule update --init --recursive` first)
+bash Scripts/build-gambatte-core.sh   # GB/GBC
+bash Scripts/build-snes9x-core.sh     # SNES
+bash Scripts/build-fceumm-core.sh     # NES
+bash Scripts/build-libretro-cores.sh  # all other cores (table-driven); pass core ids to build a subset
+```
+
+`Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml` — edit the spec and regenerate (`xcodegen generate --spec project-ios.yml`) rather than hand-editing that project.
+
+## Architecture
+
+Two app targets share one local Swift package:
+
+- **`Romm5TV/`** — the real prototype: server setup/discovery, device pairing (QR/short code), the ten-foot library UI, controller routing and settings, gameplay. tvOS input ownership goes through a root `GCEventViewController`: gameplay uses direct Game Controller input; library/settings use normal tvOS focus routing. The app owns exactly one `ControllerInputProvider` for its process lifetime (multiple instances silently overwrite `GCExtendedGamepad.valueChangedHandler`).
+- **`Romm5iOS/`** — intentionally a small shell that reuses the shared packages, pending feature extraction from the tvOS prototype.
+- **`Packages/Romm5Shared/`** — three library products plus C shims:
+  - `Romm5Domain` — models, `ServerOrigin` URL normalization.
+  - `Romm5API` — RomM 5 client: `/api/heartbeat` validation, device authorization (`/api/auth/device/init` + `/token` polling), library/search endpoints, and local server discovery. Discovery expands the single-label host `romm` via the system DHCP DNS search domains (`DNSResolverC` C target, links `libresolv`) — see `docs/server-discovery.md`.
+  - `EmulatorKit` — the shared libretro frontend (`LibretroSession`, audio player, input provider) over the `LibretroHostC` shim.
+
+### Layering rules (from `docs/coordination.md` — binding)
+
+- All emulation goes through EmulatorKit's frontend; feature code never calls `retro_*` directly.
+- Neither EmulatorKit nor cores import RomM networking; the application layer coordinates ROM acquisition, saves, and launch.
+- The app never downloads executable cores. tvOS has no Downloads UI or persistent ROM cache — play creates session-scoped files that are cleaned up automatically. Unsynced battery saves are never treated as disposable cache.
+- Device credentials live in the Keychain; feature views receive only session/capability state, never the bearer token.
+- Core-to-platform mapping follows RomM's EmulatorJS catalogue; unqualified cores must show a clear missing-core error before any ROM download.
+
+### Libretro cores
+
+Every core is a git submodule under `Vendor/` pinned to an exact commit — the build scripts assert the checked-out SHA and fail otherwise. `Scripts/build-libretro-cores.sh` is a table-driven builder for all cores beyond the original three (per-core make args and compiler flags live in its table). Xcode pre-build phases (`Scripts/embed-libretro-cores.sh`, `Scripts/embed-ios-libretro-cores.sh`) build any missing cores and embed them as frameworks. Per-core provenance manifests live in `LibretroCores/*-core.json`. Deliberately unsupported platforms: N64 and PSP (cores need GL/Vulkan hardware rendering the software frontend can't host) and 3DO, Arcade, Sega CD/32X (cores dropped over non-commercial license terms — see `docs/license.md` before re-adding). See `docs/core-build-learnings.md` before touching core builds.
+
+### Licensing ledger
+
+Every third-party source, core, binary artifact, build recipe, or copied reference must be recorded in `docs/license.md` (and `THIRD_PARTY_NOTICES.md` where user-facing) **in the same change** that introduces it.
+
+## Docs to know
+
+- `romm5-Plan.md` — product baseline: scope, architecture, milestones, release gates.
+- `docs/current-status.md` — what's implemented and verified; update it (with verification performed) when the prototype changes materially.
+- `docs/coordination.md` — cross-workstream rules and path ownership; record cross-cutting decisions there before relying on them in code.
+- `docs/workstreams/` — one brief per bounded workstream; claim one and stay inside its owned paths.
+- `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
+
+## Testing environment notes
+
+- Manual/simulator verification targets Apple TV 4K (3rd generation). A simulator build is not a substitute for real-hardware validation of controller routing, audio timing, or lifecycle.
+- Do not use the physical Apple TV for development unless product direction changes.

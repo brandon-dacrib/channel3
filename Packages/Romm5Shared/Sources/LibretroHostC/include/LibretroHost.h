@@ -31,6 +31,16 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
                                             const char *system_directory,
                                             char *error,
                                             size_t error_length);
+/*
+ * Loads a bundled core, registers the host callbacks, runs
+ * `retro_init`/`retro_deinit`, and unloads it again without any ROM content.
+ * This exercises the full startup surface a session would use and exists for
+ * per-core qualification tests.
+ */
+bool romm5_libretro_probe(const char *core_path,
+                          const char *system_directory,
+                          char *error,
+                          size_t error_length);
 bool romm5_libretro_load_rom(Romm5LibretroSession *session,
                              const char *rom_path,
                              char *error,

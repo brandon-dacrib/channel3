@@ -1,0 +1,23 @@
+{
+  "id": "stella2014",
+  "displayName": "Stella 2014",
+  "systems": [
+    "Atari 2600"
+  ],
+  "extensions": [
+    "a26",
+    "bin"
+  ],
+  "license": "GPL-2.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/stella2014-libretro.git",
+    "commit": "4a7da82595d27b8df7af1ecb467a64b642a41bc9"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "stella2014_libretro_tvos.dylib"
+    }
+  }
+}

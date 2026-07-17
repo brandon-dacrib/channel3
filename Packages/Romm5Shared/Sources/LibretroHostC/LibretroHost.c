@@ -8,9 +8,11 @@
 
 #define RETRO_API_VERSION 1
 #define RETRO_DEVICE_JOYPAD 1
+#define RETRO_ENVIRONMENT_GET_CAN_DUPE 3
 #define RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY 9
 #define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
 #define RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE 17
+#define RETRO_ENVIRONMENT_GET_LOG_INTERFACE 27
 #define RETRO_ENVIRONMENT_SET_GEOMETRY 37
 #define RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS (42 | 0x10000)
 #define RETRO_PIXEL_FORMAT_XRGB8888 1
@@ -18,12 +20,14 @@
 
 typedef bool (*retro_environment_t)(unsigned, void *);
 typedef void (*retro_video_refresh_t)(const void *, unsigned, unsigned, size_t);
+typedef void (*retro_audio_sample_t)(int16_t, int16_t);
 typedef size_t (*retro_audio_sample_batch_t)(const int16_t *, size_t);
 typedef void (*retro_input_poll_t)(void);
 typedef int16_t (*retro_input_state_t)(unsigned, unsigned, unsigned, unsigned);
 
 typedef void (*retro_set_environment_t)(retro_environment_t);
 typedef void (*retro_set_video_refresh_t)(retro_video_refresh_t);
+typedef void (*retro_set_audio_sample_t)(retro_audio_sample_t);
 typedef void (*retro_set_audio_sample_batch_t)(retro_audio_sample_batch_t);
 typedef void (*retro_set_input_poll_t)(retro_input_poll_t);
 typedef void (*retro_set_input_state_t)(retro_input_state_t);
@@ -64,6 +68,7 @@ struct Romm5LibretroSession {
     void *module;
     retro_set_environment_t set_environment;
     retro_set_video_refresh_t set_video_refresh;
+    retro_set_audio_sample_t set_audio_sample;
     retro_set_audio_sample_batch_t set_audio_sample_batch;
     retro_set_input_poll_t set_input_poll;
     retro_set_input_state_t set_input_state;
@@ -94,6 +99,22 @@ struct Romm5LibretroSession {
 
 static Romm5LibretroSession *active_session;
 
+// Some cores' bundled fallback loggers write to a FILE handle they never
+// opened (observed: PUAE crashing in vfprintf during retro_init), so the host
+// must hand out a real log callback instead of declining the interface.
+typedef void (*retro_log_printf_t)(int level, const char *format, ...);
+struct retro_log_callback {
+    retro_log_printf_t log;
+};
+
+static void host_log(int level, const char *format, ...) {
+    (void)level;
+    va_list arguments;
+    va_start(arguments, format);
+    vfprintf(stderr, format, arguments);
+    va_end(arguments);
+}
+
 static void set_error(char *error, size_t length, const char *format, ...) {
     if (!error || length == 0) return;
     va_list arguments;
@@ -105,6 +126,10 @@ static void set_error(char *error, size_t length, const char *format, ...) {
 static bool environment(unsigned command, void *data) {
     if (!active_session) return false;
     switch (command) {
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            // video_refresh tolerates a NULL dupe frame by keeping the last one.
+            if (data) *(bool *)data = true;
+            return true;
         case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
             *(const char **)data = active_session->system_directory;
             return true;
@@ -115,6 +140,10 @@ static bool environment(unsigned command, void *data) {
             return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             if (data) *(bool *)data = false;
+            return true;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            if (!data) return false;
+            ((struct retro_log_callback *)data)->log = host_log;
             return true;
         case RETRO_ENVIRONMENT_SET_GEOMETRY:
         case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
@@ -170,6 +199,13 @@ static size_t audio_sample_batch(const int16_t *data, size_t frames) {
     memcpy(active_session->audio + active_session->audio_samples, data, samples * sizeof(*data));
     active_session->audio_samples = required;
     return frames;
+}
+
+// Some cores submit audio one frame at a time instead of batching; both
+// callbacks must exist or a core would invoke a NULL function pointer.
+static void audio_sample(int16_t left, int16_t right) {
+    const int16_t frame[2] = {left, right};
+    audio_sample_batch(frame, 1);
 }
 
 static void input_poll(void) {}
@@ -231,6 +267,7 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
 #define RESOLVE(member, symbol) if (!resolve_symbol(session->module, symbol, &session->member, error, error_length)) goto failed
     RESOLVE(set_environment, "retro_set_environment");
     RESOLVE(set_video_refresh, "retro_set_video_refresh");
+    RESOLVE(set_audio_sample, "retro_set_audio_sample");
     RESOLVE(set_audio_sample_batch, "retro_set_audio_sample_batch");
     RESOLVE(set_input_poll, "retro_set_input_poll");
     RESOLVE(set_input_state, "retro_set_input_state");
@@ -252,6 +289,7 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
     active_session = session;
     session->set_environment(environment);
     session->set_video_refresh(video_refresh);
+    session->set_audio_sample(audio_sample);
     session->set_audio_sample_batch(audio_sample_batch);
     session->set_input_poll(input_poll);
     session->set_input_state(input_state);
@@ -263,6 +301,16 @@ failed:
     dlclose(session->module);
     free(session);
     return NULL;
+}
+
+bool romm5_libretro_probe(const char *core_path,
+                          const char *system_directory,
+                          char *error,
+                          size_t error_length) {
+    Romm5LibretroSession *session = romm5_libretro_create(core_path, system_directory, error, error_length);
+    if (!session) return false;
+    romm5_libretro_destroy(session);
+    return true;
 }
 
 bool romm5_libretro_load_rom(Romm5LibretroSession *session, const char *rom_path, char *error, size_t error_length) {

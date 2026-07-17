@@ -37,6 +37,33 @@ non-commercial restrictions; therefore it is not release-approved and must not
 be included in a commercial distribution. The complete upstream notice is
 retained in `Vendor/Snes9x/LICENSE`.
 
+## FCEUmm libretro core
+
+FCEUmm is used from pinned source commit
+`afe65ef1b4328c0bf2df05fb47a6b31a45bccf47` in `Vendor/FCEUmm`. It is GPL-2.0;
+the complete upstream license is retained in `Vendor/FCEUmm/Copying`.
+
+## Additional bundled libretro cores
+
+The remaining bundled cores are each built from a pinned `Vendor/` git
+submodule. Exact repositories, commits, license identifications, and artifact
+names are recorded per core in the `LibretroCores/*-core.json` manifests, and
+the license notices are summarized in
+[`LibretroCores/NOTICE.md`](LibretroCores/NOTICE.md):
+
+mGBA (MPL-2.0); PUAE, Stella 2014, Atari800, ProSystem, VICE x64sc, PrBoom,
+DOSBox Pure, PCSX-ReARMed, and the Beetle/Mednafen NGP, PC-FX, PCE Fast,
+Saturn, VB, and WonderSwan cores (GPL-2.0); Virtual Jaguar, Gearcoleco, and
+melonDS (GPL-3.0); Handy (zlib-style).
+
+The Genesis Plus GX (Sega Genesis/Master System/Game Gear) core carries
+non-commercial license terms. Like Snes9x above, it is not release-approved
+for any commercial distribution; see the compliance ledger in
+[`docs/license.md`](docs/license.md). The Opera (3DO), MAME 2003-Plus
+(Arcade), and PicoDrive (Sega CD/32X) cores were evaluated and then removed
+from the bundle over the same concern; those platforms are currently
+unsupported.
+
 ## User-supplied content
 
 No ROM, BIOS, save, or other user content is included in this repository or

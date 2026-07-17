@@ -1,0 +1,22 @@
+{
+  "id": "mgba",
+  "displayName": "mGBA",
+  "systems": [
+    "Game Boy Advance"
+  ],
+  "extensions": [
+    "gba"
+  ],
+  "license": "MPL-2.0",
+  "upstream": {
+    "repository": "https://github.com/libretro/mgba.git",
+    "commit": "6dce57eef127dc4cc292644f38196e0e7c58590c"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mgba_libretro_tvos.dylib"
+    }
+  }
+}

@@ -45,6 +45,10 @@ video frames, controller input, and audio submission.
   white over its dark artwork gradient for reliable contrast.
 - Authenticated RomM cover-art loading with an in-memory image cache and permission-aware
   empty/error states. The initial pairing request is intentionally read-only.
+- Platform tiles use RomM's built-in `/assets/platforms` catalogue, resolving
+  `fs_slug` before `slug` and falling back to `url_logo` or RomM's default icon.
+  The transparent system/controller artwork is aspect-fit in a vertical card, and
+  every platform display name is constrained to one line.
 - Shared `EmulatorKit` libretro host, including frame rendering, input polling, and
   audio-frame submission.
 - Gambatte and Snes9x source integrations, with their notices recorded in
@@ -75,10 +79,11 @@ video frames, controller input, and audio submission.
   small shell pending shared feature extraction from the tvOS prototype.
 - RomM isotipo app asset with AGPL-3.0-only licensing and provenance recorded in the
   root license and third-party notice files.
-- Controller settings UI for Start and Select bindings, manual selection, button
-  detection, and a raw-input inspector. Gameplay also supports adjustable two-button
-  shortcuts for exit, creating a persistent save point, and loading that save point;
-  shortcut buttons are suppressed from the core while their chord is held.
+- A ten-foot controller settings UI with side-by-side Start and Select mapping cards,
+  manual selection, button detection, connection status, and an explained raw-input
+  inspector. Gameplay also supports adjustable two-button shortcuts for exit, creating
+  a persistent save point, and loading that save point; shortcut buttons are suppressed
+  from the core while their chord is held.
 - tvOS input ownership routing through a root `GCEventViewController`: gameplay uses
   direct Game Controller input, while library/settings use normal tvOS focus routing.
 - The Apple TV remote remains the intended back/exit path during gameplay; gamepad B
@@ -102,6 +107,32 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Controller-mapping visuals (July 16, 2026)
+
+- A signed Debug build succeeded for the Apple TV 4K (3rd generation), tvOS 26.5
+  simulator with the redesigned controller settings screen.
+- The initial mapping cards, explained Raw Input Inspector, shortcut rows, and Apple TV
+  navigation card were visually checked at 1080p. Remote focus moves through the raw
+  inspector into all lower shortcut controls, scrolling each section into view; long
+  shortcut names remain on one line.
+- Romm5TV version 1.0 build 10 was archived as a signed Release with all 23 cores and
+  accepted by App Store Connect for TestFlight processing. Build 9 was already present
+  in App Store Connect, so the project build number was advanced to 10 before upload.
+  Apple accepted the build with 23 non-blocking symbol-upload warnings: the app dSYM
+  exists, but none of the externally built core frameworks currently has a matching
+  dSYM.
+
+### RomM platform-card visuals (July 16, 2026)
+
+- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest cases and
+  5 Swift Testing checks, including `fs_slug` decoding for RomM platform records.
+- A signed Debug build succeeded for the Apple TV 4K (3rd generation), tvOS 26.5
+  simulator, with all 23 bundled core frameworks embedded.
+- The signed build was installed over the paired live app and visually checked on
+  the Platforms screen. NES, Genesis, SNES, and TurboGrafx-16 all render RomM's
+  transparent source artwork; all four full display names remain on one line, and
+  the focused card stays within the grid without clipping.
 
 ### Controller shortcuts and TurboGrafx-16 slug compatibility (July 16, 2026)
 
@@ -193,11 +224,10 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 - The real library no longer crashes on Home when a RomM-provided artwork URL has
   an unescaped query string. `ServerOrigin.webURL` now safely normalizes such
   queries instead of assigning invalid percent-encoded content to `URLComponents`.
-- Platform cards use RomM's `display_name` and `url_logo` fields rather than a
-  locally inferred platform title or generic controller artwork. The Sega Mega
-  Drive/Genesis artwork still needs visual comparison against the live `/platforms`
-  page; the in-app Browser bridge is currently unavailable because its host request
-  lacks required `sandboxPolicy` metadata.
+- Platform cards use RomM's `display_name`, `fs_slug`, and built-in platform artwork
+  catalogue rather than a locally inferred title or generic controller artwork.
+  The four-platform live library has been visually compared with RomM's `/platforms`
+  page in the paired tvOS simulator.
 - Selecting a real library game now downloads a local session copy and opens a
   generic Libretro gameplay view. Its core resolver uses RomM's EmulatorJS
   catalogue as the baseline. GB/GBC uses the pinned Gambatte core;
@@ -236,33 +266,43 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   the host to Apple TV clients.
 - Emulator tests cover the deterministic fixture and lifecycle preconditions, not a
   full real-core hardware matrix.
+- TestFlight build 10 exposed missing dSYMs for all 23 bundled core frameworks. This
+  does not block beta distribution, but a production crash inside a core cannot be
+  fully symbolicated. The required build, UUID-validation, and archive checks are
+  documented in [`core-build-learnings.md`](core-build-learnings.md#next-release-task-generate-matching-core-dsyms).
 
 ## Next steps
 
-1. **Re-test controller capture in the updated simulator build.** In Controller
+1. **Generate and archive matching dSYMs for every bundled core.** Preserve DWARF
+   information in the optimized device builds, run `dsymutil` after each final
+   framework executable is produced, validate UUID equality, and require the next
+   TestFlight upload to complete without any core-framework symbol warnings. Follow
+   the acceptance checklist in
+   [`core-build-learnings.md`](core-build-learnings.md#next-release-task-generate-matching-core-dsyms).
+2. **Re-test controller capture in the updated simulator build.** In Controller
    Mapping, choose Detect Select and press the intended `-`/View control. Record the
    raw callback count, element name, and whether a binding is selected. If it remains
    absent, capture the exact controller model and test its supported connection/profile
    mode; do not treat the Share/Capture control as Select.
-2. **Run the same controller test on a physical Apple TV.** Confirm A/B/X/Y, D-pad,
+3. **Run the same controller test on a physical Apple TV.** Confirm A/B/X/Y, D-pad,
    Start, Select, remote Back, and the rule that B never exits gameplay. Exercise
    connect/disconnect and resume behavior.
-3. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
+4. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
    Reset (with confirmation), Change Controller, and Exit. Keep the remote Back route
    available without allowing a gamepad face button to leave the app.
-4. **Complete the audio/device spike.** Confirm audible output, route changes,
+5. **Complete the audio/device spike.** Confirm audible output, route changes,
    interruption behavior, and repeated launch/exit stability on real Apple TV.
-5. **Harden shared input architecture.** Replace the prototype provider with the
+6. **Harden shared input architecture.** Replace the prototype provider with the
    registry, normalized snapshots, neutral-input latch, mapping persistence by
    controller layout family, and automated mapping tests described in
    [`controller-support.md`](controller-support.md).
-6. **Complete one live RomM pairing.** Approve the generated code against
+7. **Complete one live RomM pairing.** Approve the generated code against
    `https://romm.dacrib.net`, verify the granted read scopes, restart the app to validate
    Keychain recovery, and confirm Home, Platforms, Collections, Search, and cover art
    against the real library. Repeat on physical Apple TV before calling pairing complete.
-7. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
+8. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
    details, choose a compatible file/core, then connect Play to session-scoped acquisition.
-8. **Add saves and play history.** Build on the authenticated device identity without
+9. **Add saves and play history.** Build on the authenticated device identity without
    expanding the read-only library views' access to bearer credentials.
 
 ## Local-content rule

@@ -89,6 +89,7 @@ public protocol RomMDeviceAuthorizing: Sendable {
 public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
     public let id: Int
     public let slug: String
+    public let fsSlug: String?
     public let name: String
     public let displayNameOverride: String?
     public let customName: String?
@@ -101,6 +102,7 @@ public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case id, slug, name
+        case fsSlug = "fs_slug"
         case displayNameOverride = "display_name"
         case customName = "custom_name"
         case romCount = "rom_count"

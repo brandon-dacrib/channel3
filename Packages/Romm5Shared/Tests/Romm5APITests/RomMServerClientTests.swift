@@ -130,6 +130,7 @@ final class RomMServerClientTests: XCTestCase {
         [{
           "id":7,
           "slug":"snes",
+          "fs_slug":"super-nintendo",
           "name":"Super Nintendo Entertainment System",
           "display_name":"Super Nintendo",
           "custom_name":"SNES",
@@ -145,6 +146,7 @@ final class RomMServerClientTests: XCTestCase {
         )
 
         XCTAssertEqual(platforms.first?.displayName, "Super Nintendo")
+        XCTAssertEqual(platforms.first?.fsSlug, "super-nintendo")
         XCTAssertEqual(platforms.first?.logoPath, "/assets/platforms/snes/logo.png")
     }
 

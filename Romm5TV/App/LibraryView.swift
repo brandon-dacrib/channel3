@@ -821,27 +821,54 @@ private struct PlatformCard: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 20) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(.purple.opacity(0.35))
-                    RomMArtwork(path: platform.logoPath, cornerRadius: 14)
-                        .padding(8)
-                }
-                .frame(width: 82, height: 82)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(platform.displayName)
-                        .font(.headline)
-                        .lineLimit(2)
-                    Text("\(platform.romCount) games")
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
+            VStack(spacing: 14) {
+                PlatformArtwork(platform: platform)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 118)
+
+                Text(platform.displayName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.30)
+                    .allowsTightening(true)
+                    .frame(maxWidth: .infinity)
+
+                Text("\(platform.romCount) games")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .padding(20)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 224)
             .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct PlatformArtwork: View {
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    let platform: RomMPlatform
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+            } else {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 58))
+                    .foregroundStyle(.white.opacity(0.28))
+            }
+        }
+        .task(id: "\(platform.fsSlug ?? "")|\(platform.slug)|\(platform.logoPath ?? "")") {
+            image = await connection.platformArtwork(for: platform)
+        }
     }
 }
 

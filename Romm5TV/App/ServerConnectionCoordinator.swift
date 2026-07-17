@@ -294,6 +294,36 @@ final class ServerConnectionCoordinator: ObservableObject {
         return image
     }
 
+    /// Loads the same built-in platform artwork used by RomM's platforms page.
+    /// RomM's primary catalogue is SVG, which Image I/O cannot decode at runtime,
+    /// so prefer the matching ICO variant before falling back to API logo metadata.
+    func platformArtwork(for platform: RomMPlatform) async -> UIImage? {
+        guard let session, let origin = sessionOrigin else { return nil }
+
+        let slugs = [platform.fsSlug, platform.slug]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { !$0.isEmpty }
+        let cataloguePaths = slugs.compactMap { slug -> String? in
+            var allowed = CharacterSet.urlPathAllowed
+            allowed.remove(charactersIn: "/")
+            guard let component = slug.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+            return "/assets/platforms/\(component).ico"
+        }
+        let candidates = cataloguePaths + [platform.logoPath, "/assets/platforms/default.ico"].compactMap { $0 }
+
+        for path in candidates where !path.isEmpty {
+            if let cached = artworkCache.object(forKey: path as NSString) { return cached }
+            guard let data = try? await libraryService.artwork(
+                origin: origin,
+                accessToken: session.accessToken,
+                path: path
+            ), let image = Self.coverImage(from: data) else { continue }
+            artworkCache.setObject(image, forKey: path as NSString, cost: Self.imageCost(image))
+            return image
+        }
+        return nil
+    }
+
     func romURL(for game: RomMGame) async throws -> URL {
         guard let session, let origin = sessionOrigin else {
             throw RomMAPIError.network("Pair this Apple TV to launch games.")

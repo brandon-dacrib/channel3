@@ -88,14 +88,43 @@ not have to rediscover. Provenance for each core is in
   wrapper** in existing derived data (a framework directory with no
   executable fails app install). Delete the built `Romm5TV.app` from derived
   data products after changing the embedded-core set.
-- **dSYM upload warnings for core frameworks are expected.** Cores are built
-  by make without dSYM generation; App Store Connect uploads succeed with
-  per-framework "Upload Symbols Failed" warnings (seen for VICE and Virtual
-  Jaguar on build 7).
+- **Core-framework dSYMs are release debt, not an upload blocker.** The cores are
+  built by their upstream makefiles and wrapped as frameworks by
+  `Scripts/embed-libretro-cores.sh`; that pipeline currently produces no matching
+  dSYM bundles. App Store Connect accepted tvOS 1.0 build 10 on July 16, 2026, but
+  emitted one `Upload Symbols Failed` warning for every bundled core framework
+  (23 warnings total). This is broader than the VICE/Virtual Jaguar warnings first
+  noticed on build 7. The app dSYM is present; only the externally built core
+  frameworks are affected. TestFlight installation and processing are not blocked,
+  but crashes inside a core will not symbolicate usefully until this is fixed.
 - TestFlight flow: bump `CURRENT_PROJECT_VERSION`, archive Release for
   `generic/platform=tvOS`, then `xcodebuild -exportArchive` with
   `.build/ExportOptions.plist` (`method=app-store-connect`,
   `destination=upload`, automatic signing).
+
+### Next release task: generate matching core dSYMs
+
+Treat this as one pipeline change across all four core build entry points:
+`build-libretro-cores.sh`, `build-gambatte-core.sh`, `build-snes9x-core.sh`, and
+`build-fceumm-core.sh`, plus the framework embed phase.
+
+1. Preserve DWARF information in optimized tvOS device builds by adding an explicit
+   debug-information flag that each upstream makefile honors. Confirm the linked
+   dylib still contains the required debug map before wrapping it.
+2. Run `dsymutil` against each final framework executable after its install name is
+   finalized, and copy `<Framework>.framework.dSYM` into Xcode's archive dSYM output
+   directory. Simulator dSYMs are useful locally but are not required for the App
+   Store upload fix.
+3. Fail the release build when the framework and dSYM UUID sets differ. Compare both
+   sides with `dwarfdump --uuid`; checking only that a `.dSYM` directory exists is not
+   sufficient.
+4. Archive a signed Release and require 24 matching dSYM bundles: one for `Romm5TV`
+   and one for each of the 23 embedded cores. Verify the archive with
+   `dwarfdump --verify` before uploading.
+5. Export a later TestFlight build and confirm App Store Connect reports no
+   core-framework `Upload Symbols Failed` warnings. Keep the existing per-core smoke
+   test as the regression check that adding debug information does not change core
+   loading or initialization.
 
 ## Licensing findings that gate distribution decisions
 

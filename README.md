@@ -17,6 +17,11 @@ uses the RomM isotipo from RomM's tagged `5.0.0` source with attribution and
 provenance recorded in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 That notice also records the separate Gambatte and Snes9x terms.
 
+The current 23-core tvOS bundle is **not cleared for paid App Store or external
+TestFlight distribution**. See the commercial determination, exact license links,
+Apple-terms analysis, release checklist, and conditional App Store description in
+[`docs/app-store-license-review.md`](docs/app-store-license-review.md).
+
 ## Build locally
 
 Use Xcode 16.4 or newer with the tvOS 18 SDK installed:

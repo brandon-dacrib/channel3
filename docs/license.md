@@ -1,7 +1,13 @@
 # Third-party licensing ledger
 
-**Status:** living compliance record; no emulator core is release-approved yet\
-**Last reviewed:** July 15, 2026
+**Status:** living compliance record; current 23-core bundle is **STOP SHIP** for
+commercial App Store and external TestFlight distribution\
+**Last reviewed:** July 17, 2026
+
+The commercial determination, exact pinned-license matrix, Apple terms analysis,
+source/notice gaps, release checklist, and draft App Store copy are in
+[`app-store-license-review.md`](app-store-license-review.md). Its stop-ship decision
+takes precedence over older "shipping candidate" labels in this ledger.
 
 This ledger tracks third-party code, build tooling, binary artifacts, generated assets, firmware, and reference projects considered by romm5. It is an engineering compliance checklist, not legal advice. A repository label or successful App Store appearance is not a license review.
 
@@ -48,7 +54,7 @@ The official libretro buildbot is a binary distribution service, not a license g
 
 Twenty-three additional cores were added as pinned `Vendor/` submodules to cover every platform in RomM's EmulatorJS catalogue that the software-rendered EmulatorKit frontend can host. Exact commits and artifact names are in the `LibretroCores/*-core.json` manifests; per-core notices are in `LibretroCores/NOTICE.md`. Every row below is a **shipping candidate at most**: no core is release-approved until its full admission record (below) is completed. None of these cores' optional BIOS/firmware files are distributed.
 
-**Update, later on July 16, 2026:** the maintainer decided to drop 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) support rather than carry their unresolved non-commercial terms. Those three cores were removed from the bundle, the build table, and the `Vendor/` submodules; their rows below are retained as the evaluation record with status downgraded to Reference only. Genesis Plus GX (also non-commercial) remains bundled for Genesis/Master System/Game Gear under the existing free-distribution posture and stays blocked for any commercial release.
+**Update, later on July 16, 2026:** the maintainer decided to drop 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) support rather than carry their unresolved non-commercial terms. Those three cores were removed from the bundle, the build table, and the `Vendor/` submodules; their rows below are retained as the evaluation record with status downgraded to Reference only. Genesis Plus GX (also non-commercial) remains in the current Release target, but no App Store or external TestFlight distribution posture is approved; it stays blocked for every commercial release.
 
 | Project / artifact | Planned use | Candidate revision | License finding | Status | Required action before release |
 | --- | --- | --- | --- | --- | --- |
@@ -59,7 +65,7 @@ Twenty-three additional cores were added as pinned `Vendor/` submodules to cover
 | [Opera](https://github.com/libretro/opera-libretro) | Was: 3DO core | Evaluated at commit `1edda8a2a6c6b9ae259d5c7cd7d54dcba9ee7e32` | Modified LGPL with FreeDO non-commercial notes taking precedence ([pinned source header](https://github.com/libretro/opera-libretro/blob/1edda8a2a6c6b9ae259d5c7cd7d54dcba9ee7e32/libopera/opera_arm.c)) | Reference only — **removed from build July 16, 2026** | Re-adding requires owner approval for the FreeDO terms or a differently licensed 3DO core (none known). |
 | [MAME 2003-Plus](https://github.com/libretro/mame2003-plus-libretro) | Was: Arcade core | Evaluated at commit `2cca4441706b952c2eaf8264713b53fd5452e0bd` | MAME 0.78 non-commercial license ([pinned LICENSE.md](https://github.com/libretro/mame2003-plus-libretro/blob/2cca4441706b952c2eaf8264713b53fd5452e0bd/LICENSE.md)); selling not allowed | Reference only — **removed from build July 16, 2026** | Candidate replacement: current MAME libretro core (GPL-2.0+ since 2016), pending size/performance/ROM-set review. |
 | [PicoDrive](https://github.com/libretro/picodrive) | Was: Sega 32X/CD core | Evaluated at commit `f0d4a0118a9733a1f10bce5a4ac772c474f9300d` | Custom MAME-style non-commercial license ([pinned COPYING](https://github.com/libretro/picodrive/blob/f0d4a0118a9733a1f10bce5a4ac772c474f9300d/COPYING)) | Reference only — **removed from build July 16, 2026** | No differently licensed 32X/Sega CD libretro core is known; re-adding requires permission. |
-| [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) | Genesis/SMS/GG core | Manifest commit | Custom non-commercial license per [pinned license.txt](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/license.txt) (no sale, no commercial product) | **Blocked for commercial distribution** | Exclude from any paid product; complete-source duty for modified redistributions applies. Candidate replacements: BlastEm (GPL-3.0, Genesis) and Gearsystem (GPL-3.0, SMS/GG). |
+| [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) | Genesis/SMS/GG core | Manifest commit | Custom non-commercial license per [pinned LICENSE.txt](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt) (no sale, no commercial product) | **Blocked for commercial distribution** | Exclude from any paid product; complete-source duty for modified redistributions applies. Candidate replacements: BlastEm (GPL-3.0, Genesis) and Gearsystem (GPL-3.0, SMS/GG). |
 
 If romm5 adopts paid or otherwise commercial distribution (see `pricing-and-marketing.md`), the Genesis Plus GX and Snes9x terms must be resolved first — by removing those cores from the paid build, obtaining permission, or substituting differently licensed cores (bsnes for SNES; BlastEm/Gearsystem for the Sega 8/16-bit platforms).
 

@@ -5,6 +5,13 @@
 - **Commercial assumption:** romm5 supplies no games, firmware, or hosted RomM service
 - **Status:** Working recommendation; App Review and trademark questions must be cleared before promising public availability
 
+> **Commercial license gate (July 17, 2026): STOP SHIP.** The current tvOS bundle
+> embeds Snes9x and Genesis Plus GX, whose terms prohibit commercial use, and its
+> GPL/AGPL components have unresolved Apple EULA, Usage Rules, combined-work, source,
+> and notice issues. The price recommendation below is conditional on completing
+> [`app-store-license-review.md`](app-store-license-review.md); publishing source alone
+> does not clear the present binary.
+
 ## Executive recommendation
 
 Launch romm5 as a **free native RomM library client** with a **$9.99 USD one-time “romm5 Play” non-consumable purchase**. The unlock should cover iPhone, iPad, and Apple TV through one universal purchase and include all playback, iOS/iPadOS persistent downloads, battery-save synchronization, and emulator systems added during the supported product lifetime. The message is:

@@ -11,7 +11,13 @@ algorithm, TLS/SNI findings, fallbacks, verification evidence, and troubleshooti
 [`core-build-learnings.md`](core-build-learnings.md) records the non-obvious build,
 host, simulator, and licensing findings from the July 2026 EmulatorJS core expansion.
 
-Third-party source, core, binary-artifact, build-tool, and notice status is tracked in [`license.md`](license.md). Update that ledger in the same change as any dependency or core decision.
+Third-party source, core, binary-artifact, build-tool, and notice status is tracked in
+[`license.md`](license.md). The paid App Store decision, exact core-license links,
+Apple/GPL analysis, release checklist, and conditional store description are in
+[`app-store-license-review.md`](app-store-license-review.md). The current 23-core tvOS
+bundle is stop-ship for commercial App Store and external TestFlight distribution.
+Update both records in the same change as any dependency, distribution-model, or core
+decision.
 
 ## How agents should work
 

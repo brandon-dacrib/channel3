@@ -1,5 +1,11 @@
 # Third-party notices
 
+> **Release status (July 17, 2026): STOP SHIP for paid App Store and external
+> TestFlight distribution.** This file is a summary, not yet the complete notice set
+> required by the actual binary closure. See
+> [`docs/app-store-license-review.md`](docs/app-store-license-review.md) for exact
+> pinned license links, Apple/GPL analysis, and required remediation.
+
 ## Project license
 
 romm5 is licensed under the GNU Affero General Public License, version 3
@@ -31,7 +37,7 @@ for each Apple device and simulator platform.
 
 ## Snes9x libretro core
 
-Snes9x is used only for the local, non-commercial test path from pinned source
+The current tvOS Release target embeds Snes9x from pinned source
 commit `b5cc7651f9fc02189cb51b5a43848877db5aec42`. Its upstream license includes
 non-commercial restrictions; therefore it is not release-approved and must not
 be included in a commercial distribution. The complete upstream notice is

@@ -316,6 +316,32 @@ public protocol RomMLibraryServing: Sendable {
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
 }
 
+/// Pure, filesystem-free decision rules for battery-save sync. Kept separate
+/// from the coordinator's I/O so the choices (which remote save to pull, which
+/// bytes to stage, whether to re-upload) are deterministic and unit-testable.
+public enum BatterySaveSync {
+    /// The remote save to pull for a ROM: prefer one tagged with this emulator,
+    /// else the most recently updated. Returns nil when the ROM has no saves.
+    public static func remoteToPull(from saves: [RomMSave], emulatorTag: String) -> RomMSave? {
+        let byRecency = saves.sorted { $0.updatedAt > $1.updatedAt }
+        return byRecency.first { $0.emulator == emulatorTag } ?? byRecency.first
+    }
+
+    /// Which bytes to stage into the core at launch. A local staging file that
+    /// survived a previous session is unsynced and precious, so it wins over the
+    /// remote copy; otherwise the remote bytes (if any) are used.
+    public static func bytesToStage(localStaged: Data?, remote: Data?) -> Data? {
+        localStaged ?? remote
+    }
+
+    /// Whether the current SRAM must be uploaded on exit. Skips empty SRAM and
+    /// the case where nothing changed since what was staged at launch.
+    public static func needsUpload(current: Data?, stagedAtLaunch: Data?) -> Bool {
+        guard let current, !current.isEmpty else { return false }
+        return current != stagedAtLaunch
+    }
+}
+
 public protocol RomMSaveSyncing: Sendable {
     /// Lists the battery saves RomM holds for a parent ROM (`RomMGame.id`).
     func listSaves(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMSave]

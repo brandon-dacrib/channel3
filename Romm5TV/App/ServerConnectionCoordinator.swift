@@ -68,6 +68,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     private let discoverer: any RomMServerDiscovering
     private let deviceAuthorizer: any RomMDeviceAuthorizing
     private let libraryService: any RomMLibraryServing
+    private let saveService: any RomMSaveSyncing
     private let defaults: UserDefaults
     private let credentialStore: KeychainCredentialStore
     private let automaticDiscoveryEnabled: Bool
@@ -93,6 +94,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         discoverer: any RomMServerDiscovering = RomMServerDiscovery(),
         deviceAuthorizer: any RomMDeviceAuthorizing = RomMServerClient(),
         libraryService: any RomMLibraryServing = RomMServerClient(),
+        saveService: any RomMSaveSyncing = RomMServerClient(),
         defaults: UserDefaults = .standard,
         credentialStore: KeychainCredentialStore = KeychainCredentialStore(),
         automaticDiscoveryEnabled: Bool = true
@@ -101,6 +103,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         self.discoverer = discoverer
         self.deviceAuthorizer = deviceAuthorizer
         self.libraryService = libraryService
+        self.saveService = saveService
         self.defaults = defaults
         self.credentialStore = credentialStore
         self.automaticDiscoveryEnabled = automaticDiscoveryEnabled
@@ -350,6 +353,101 @@ final class ServerConnectionCoordinator: ObservableObject {
         )
         try data.write(to: localURL, options: .atomic)
         return localURL
+    }
+
+    /// The launch-time and exit-time state for one game's battery save. Carries
+    /// the bytes staged into the core at launch (so exit can tell whether the
+    /// save changed) and the local staging location used as the pending-retry
+    /// artifact. The bearer token never leaves the coordinator.
+    struct PreparedBatterySave: Sendable {
+        var stagedData: Data?
+        var emulatorTag: String
+        var localStagingURL: URL
+    }
+
+    /// Pull-before-play: pick and download the latest remote battery save for a
+    /// ROM and decide which bytes to stage into the core. A local staging file
+    /// left by a previous failed upload takes precedence (it is unsynced), and a
+    /// differing local copy is preserved as a conflict backup so a pull can never
+    /// discard unsynced progress. Never throws — a save is a convenience, not a
+    /// launch precondition.
+    func prepareBatterySave(forRomID romID: Int, emulatorTag: String) async -> PreparedBatterySave {
+        let localURL = Self.batterySaveStagingURL(emulatorTag: emulatorTag, romID: romID)
+        let localData = try? Data(contentsOf: localURL)
+
+        guard let session, let origin = sessionOrigin else {
+            return PreparedBatterySave(stagedData: localData, emulatorTag: emulatorTag, localStagingURL: localURL)
+        }
+
+        let remoteSaves = (try? await saveService.listSaves(
+            origin: origin,
+            accessToken: session.accessToken,
+            romID: romID
+        )) ?? []
+        var remoteData: Data?
+        if let remote = BatterySaveSync.remoteToPull(from: remoteSaves, emulatorTag: emulatorTag) {
+            remoteData = try? await saveService.downloadSave(
+                origin: origin,
+                accessToken: session.accessToken,
+                saveID: remote.id
+            )
+        }
+
+        if let localData, let remoteData, localData != remoteData {
+            try? Self.preserveConflictBackup(localData, stagingURL: localURL)
+        }
+
+        let staged = BatterySaveSync.bytesToStage(localStaged: localData, remote: remoteData)
+        return PreparedBatterySave(stagedData: staged, emulatorTag: emulatorTag, localStagingURL: localURL)
+    }
+
+    /// Push-on-exit: if the core's SRAM changed since launch, write it to the
+    /// local staging path atomically first (the smallest safe retry artifact),
+    /// then upload to RomM. Only on RomM's acceptance is the staging file
+    /// removed; otherwise it stays for the next foreground retry. Fire-and-forget
+    /// so gameplay teardown is not blocked — the coordinator outlives the view,
+    /// so the upload survives dismissal.
+    func commitBatterySave(_ current: Data?, forRomID romID: Int, fileName: String, plan: PreparedBatterySave) {
+        guard BatterySaveSync.needsUpload(current: current, stagedAtLaunch: plan.stagedData), let current else { return }
+
+        let localURL = plan.localStagingURL
+        try? FileManager.default.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? current.write(to: localURL, options: .atomic)
+
+        guard let session, let origin = sessionOrigin else { return } // stays pending locally
+        let service = saveService
+        let token = session.accessToken
+        let tag = plan.emulatorTag
+        Task {
+            do {
+                _ = try await service.uploadSave(
+                    origin: origin,
+                    accessToken: token,
+                    romID: romID,
+                    emulator: tag,
+                    fileName: fileName,
+                    data: current,
+                    overwrite: true
+                )
+                try? FileManager.default.removeItem(at: localURL)
+            } catch {
+                // Upload failed: keep the staged copy for a later retry.
+            }
+        }
+    }
+
+    static func batterySaveStagingURL(emulatorTag: String, romID: Int) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: "BatterySaves", directoryHint: .isDirectory)
+            .appending(path: "\(emulatorTag)-romm-\(romID).srm", directoryHint: .notDirectory)
+    }
+
+    private static func preserveConflictBackup(_ data: Data, stagingURL: URL) throws {
+        let backup = stagingURL.deletingPathExtension()
+            .appendingPathExtension("conflict-\(Int(Date().timeIntervalSince1970))")
+            .appendingPathExtension("srm")
+        try FileManager.default.createDirectory(at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: backup, options: .atomic)
     }
 
     #if DEBUG

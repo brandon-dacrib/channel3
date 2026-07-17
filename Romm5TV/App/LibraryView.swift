@@ -616,7 +616,9 @@ private struct LibraryGameView: View {
 
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
     @State private var session: LibretroSession?
+    @State private var batteryPlan: ServerConnectionCoordinator.PreparedBatterySave?
     @State private var displayedFrame: CGImage?
     @State private var errorMessage: String?
     @State private var shortcutStatus: String?
@@ -677,23 +679,62 @@ private struct LibraryGameView: View {
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
         .onTapGesture { step(primary: true) }
-        .onChange(of: controllerRouting.remoteBackCount) { _, _ in onDismiss() }
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in endSession() }
         .onExitCommand {
             if !controllerInput.isSystemBackControlPressed() {
-                onDismiss()
+                endSession()
             }
         }
+    }
+
+    /// The free-form tag stored alongside the save in RomM. It keys the save
+    /// per-core; for cross-device round-trips with RomM's web player this would
+    /// ideally match RomM's EmulatorJS core name (a later refinement).
+    private var emulatorTag: String { core.rawValue }
+
+    /// The name RomM stores the uploaded save under: the ROM's base name with
+    /// the conventional battery-save extension.
+    private var batterySaveFileName: String {
+        (game.fileName as NSString).deletingPathExtension + ".srm"
     }
 
     private func load() {
         let systemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
         try? FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
-        do {
-            session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
+        // Create the core, then pull-before-play: stage the battery save into it
+        // BEFORE the first frame runs, so the game reads synced SRAM at boot.
+        // `session` is published only once staging is done, which gates stepping.
+        Task {
+            let created: LibretroSession
+            do {
+                created = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+            let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
+            if let staged = plan.stagedData {
+                created.loadBatterySave(staged)
+            }
+            batteryPlan = plan
+            session = created
             refreshDisplay()
-        } catch {
-            errorMessage = error.localizedDescription
         }
+    }
+
+    /// Push-on-exit: capture the core's current SRAM and hand it to the
+    /// coordinator to stage and sync, then dismiss. The bytes are copied out
+    /// before teardown, so the upload survives the view going away.
+    private func endSession() {
+        if let session, let plan = batteryPlan {
+            connection.commitBatterySave(
+                session.batterySave(),
+                forRomID: game.id,
+                fileName: batterySaveFileName,
+                plan: plan
+            )
+        }
+        onDismiss()
     }
 
     /// tvOS only permits persistent writes under `Library/Caches`; Application
@@ -742,7 +783,7 @@ private struct LibraryGameView: View {
         for action in actions {
             switch action {
             case .exitGame:
-                onDismiss()
+                endSession()
                 return true
             case .saveState:
                 createSavePoint()

@@ -404,6 +404,47 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertFalse(names.contains("emulator"))
         XCTAssertTrue(names.contains("rom_id"))
     }
+
+    // MARK: - BatterySaveSync decision rules
+
+    private func makeSave(id: Int, emulator: String?, updatedAt: String) -> RomMSave {
+        RomMSave(
+            id: id, romID: 1, fileName: "g.srm", fileSizeBytes: 1,
+            downloadPath: nil, emulator: emulator, contentHash: nil,
+            createdAt: updatedAt, updatedAt: updatedAt
+        )
+    }
+
+    func testRemoteToPullPrefersMatchingEmulatorThenRecency() {
+        let saves = [
+            makeSave(id: 1, emulator: "mgba", updatedAt: "2026-07-17T05:00:00Z"),
+            makeSave(id: 2, emulator: "gambatte", updatedAt: "2026-07-16T00:00:00Z"),
+            makeSave(id: 3, emulator: "gambatte", updatedAt: "2026-07-17T00:00:00Z"),
+        ]
+        // Matching emulator wins even though a newer save exists for another core.
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "gambatte")?.id, 3)
+        // No tag match falls back to the most recently updated overall.
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "bsnes")?.id, 1)
+        XCTAssertNil(BatterySaveSync.remoteToPull(from: [], emulatorTag: "gambatte"))
+    }
+
+    func testBytesToStagePrefersUnsyncedLocalCopy() {
+        let local = Data("local".utf8)
+        let remote = Data("remote".utf8)
+        XCTAssertEqual(BatterySaveSync.bytesToStage(localStaged: local, remote: remote), local)
+        XCTAssertEqual(BatterySaveSync.bytesToStage(localStaged: nil, remote: remote), remote)
+        XCTAssertNil(BatterySaveSync.bytesToStage(localStaged: nil, remote: nil))
+    }
+
+    func testNeedsUploadOnlyWhenChangedAndNonEmpty() {
+        let staged = Data("a".utf8)
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("b".utf8), stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: staged, stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: Data(), stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: nil, stagedAtLaunch: staged))
+        // A fresh save where nothing was staged at launch must upload.
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("new".utf8), stagedAtLaunch: nil))
+    }
 }
 
 private actor StubValidator: RomMServerValidating {

@@ -18,4 +18,9 @@
     </dict>
     <key>NSLocalNetworkUsageDescription</key><string>romm5 connects to the RomM server on your local network.</string>
     <key>UILaunchScreen</key><dict/>
+    <!-- The ten-foot UI paints its own dark backgrounds and uses system label
+         colors (.primary/.secondary) for text. Those only render light in Dark
+         Mode; if the Apple TV follows Light appearance the labels turn black and
+         vanish into the dark UI. Lock the app to dark so text stays white. -->
+    <key>UIUserInterfaceStyle</key><string>Dark</string>
 </dict></plist>

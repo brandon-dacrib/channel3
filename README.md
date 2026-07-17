@@ -24,15 +24,28 @@ Apple-terms analysis, release checklist, and conditional App Store description i
 
 ## Build locally
 
-Use Xcode 16.4 or newer with the tvOS 18 SDK installed:
+Use Xcode 16.4 or newer with the tvOS 18 SDK installed. Every emulator core is a
+pinned Git submodule under `Vendor/`, so initialize submodules after cloning:
 
 ```bash
+git submodule update --init --recursive
 bash Scripts/ci-build.sh
 ```
 
-The script builds the bundled cores, an unsigned arm64 tvOS device app, the iOS targets,
-and unit tests. A real Apple TV is still required to validate controller behavior,
-audio/video timing, signing, and deployment.
+`ci-build.sh` builds the bundled cores, an unsigned arm64 tvOS device app, the iOS
+targets, and unit tests. For the fastest inner loop, run the shared-package tests
+directly:
+
+```bash
+swift test --package-path Packages/Romm5Shared
+```
+
+A real Apple TV is still required to validate controller behavior, audio/video
+timing, signing, and deployment.
+
+`Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml`; edit the
+spec and regenerate with `xcodegen generate --spec project-ios.yml` rather than
+hand-editing the project.
 
 ## Reproducible CI
 
@@ -41,9 +54,18 @@ explicitly, verifies that exact toolchain before compiling, and has no package o
 The workflow builds only from tracked project, Swift, and C source, including its pinned
 and qualified libretro integrations.
 
-## First real core
+## Libretro cores
 
-`Vendor/Gambatte` is a pinned Git submodule. Run
-`bash Scripts/build-gambatte-core.sh` to build Gambatte modules for arm64 tvOS
-and iOS devices and simulators into `.build/cores`. The tvOS target embeds the
-tvOS module; the iOS outputs are qualified now for a future shared iOS target.
+Every core is built from source out of a `Vendor/` Git submodule pinned to an exact
+commit; the build scripts assert the checked-out SHA and fail on any mismatch. The
+apps never download executable cores at runtime. `Scripts/build-libretro-cores.sh` is
+the table-driven builder that produces the full bundle into `.build/cores`; Gambatte,
+FCEUmm, and BlastEm have dedicated scripts. Per-core provenance — repository, commit,
+license, and artifact names — is recorded in `LibretroCores/*-core.json`, summarized in
+[`LibretroCores/NOTICE.md`](LibretroCores/NOTICE.md), and rolled up in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+Snes9x and Genesis Plus GX were removed over commercial-use prohibitions and replaced
+by bsnes (SNES), BlastEm (Genesis/Mega Drive), and Gearsystem (Master System, Game
+Gear, SG-1000). Nintendo 64 and PSP are deliberately unsupported because their cores
+require GPU hardware rendering the software frontend cannot host.

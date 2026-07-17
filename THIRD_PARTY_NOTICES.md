@@ -4,7 +4,9 @@
 > TestFlight distribution.** This file is a summary, not yet the complete notice set
 > required by the actual binary closure. See
 > [`docs/app-store-license-review.md`](docs/app-store-license-review.md) for exact
-> pinned license links, Apple/GPL analysis, and required remediation.
+> pinned license links, Apple/GPL analysis, and required remediation, and
+> [`docs/compiled-license-closure.md`](docs/compiled-license-closure.md) for the
+> observed nested compiler inputs and their file-level terms.
 
 ## Project license
 
@@ -69,6 +71,11 @@ for any commercial distribution; see the compliance ledger in
 (Arcade), and PicoDrive (Sega CD/32X) cores were evaluated and then removed
 from the bundle over the same concern; those platforms are currently
 unsupported.
+
+The maintainer confirmed on July 17, 2026 that the commercial product will remove
+Snes9x and Genesis Plus GX and evaluate bsnes, BlastEm, and Gearsystem as
+replacements. That decision is not yet implemented in `main`; this summary therefore
+continues to describe the binaries currently embedded by the Release target.
 
 ## User-supplied content
 

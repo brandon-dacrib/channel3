@@ -8,7 +8,10 @@
 > **Commercial license gate (July 17, 2026): STOP SHIP.** The current tvOS bundle
 > embeds Snes9x and Genesis Plus GX, whose terms prohibit commercial use, and its
 > GPL/AGPL components have unresolved Apple EULA, Usage Rules, combined-work, source,
-> and notice issues. The price recommendation below is conditional on completing
+> and notice issues. The maintainer has confirmed that the commercial product will
+> replace those cores with evaluated bsnes, BlastEm, and Gearsystem candidates, but
+> that source change has not yet been made. The price recommendation below is
+> conditional on completing
 > [`app-store-license-review.md`](app-store-license-review.md); publishing source alone
 > does not clear the present binary.
 

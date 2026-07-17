@@ -133,12 +133,15 @@ linked): [Snes9x](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51
 [Opera/FreeDO](https://github.com/libretro/opera-libretro/blob/1edda8a2a6c6b9ae259d5c7cd7d54dcba9ee7e32/libopera/opera_arm.c),
 [MAME 2003-Plus](https://github.com/libretro/mame2003-plus-libretro/blob/2cca4441706b952c2eaf8264713b53fd5452e0bd/LICENSE.md),
 [PicoDrive](https://github.com/libretro/picodrive/blob/f0d4a0118a9733a1f10bce5a4ac772c474f9300d/COPYING),
-[Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/license.txt).
+[Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt).
 Opera, MAME 2003-Plus, and PicoDrive were **dropped from the bundle the same
 day** (their platforms — 3DO, Arcade, Sega CD/32X — are unsupported for now);
-Snes9x and Genesis Plus GX remain bundled under the free-distribution posture
-and stay blocked for any commercial release. Known substitution paths for a
-paid build: bsnes (GPL-3.0) for SNES, BlastEm (GPL-3.0) for Genesis,
-Gearsystem (GPL-3.0) for SMS/GG, current MAME (GPL-2.0+) for Arcade; no
+Snes9x and Genesis Plus GX remain in the current source and stay blocked for
+any commercial release. On July 17 the maintainer confirmed that the commercial
+product will remove them and evaluate bsnes (GPL-3.0-only) for SNES, BlastEm
+(GPL-3.0-or-later) for Genesis, and Gearsystem (GPL-3.0-or-later) for SMS/GG.
+That decision has not yet been implemented. These candidates permit charging but
+retain the separate GPL/App-Store review gate. Current MAME (GPL-2.0+) remains the
+known substitution path for Arcade; no
 differently licensed 3DO or Sega CD/32X core is known. Details in
 [`license.md`](license.md).

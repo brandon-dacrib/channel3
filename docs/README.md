@@ -14,10 +14,12 @@ host, simulator, and licensing findings from the July 2026 EmulatorJS core expan
 Third-party source, core, binary-artifact, build-tool, and notice status is tracked in
 [`license.md`](license.md). The paid App Store decision, exact core-license links,
 Apple/GPL analysis, release checklist, and conditional store description are in
-[`app-store-license-review.md`](app-store-license-review.md). The current 23-core tvOS
-bundle is stop-ship for commercial App Store and external TestFlight distribution.
-Update both records in the same change as any dependency, distribution-model, or core
-decision.
+[`app-store-license-review.md`](app-store-license-review.md). Its observed nested
+compiler-input evidence and pinned file-level links are in
+[`compiled-license-closure.md`](compiled-license-closure.md). The current 23-core
+tvOS bundle is stop-ship for commercial App Store and external TestFlight
+distribution. Update all three records in the same change as any dependency,
+distribution-model, or core decision.
 
 ## How agents should work
 

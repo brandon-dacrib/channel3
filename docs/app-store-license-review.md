@@ -26,7 +26,9 @@ The current build has four independent stop-ship problems:
    non-commercial purposes; Genesis Plus GX says redistributions may not be sold or
    used in a commercial product or activity. A free download with a paid playback
    unlock is still a commercial product/activity. Allocating the price to the shell,
-   support, or convenience is not a safe workaround.
+   support, or convenience is not a safe workaround. The maintainer has now confirmed
+   the product decision to remove and replace both cores; that decision is not yet
+   implemented in `main`, so it does not clear the current archive.
 2. **Apple's mandatory terms conflict with unexcepted GPL/AGPL rights.** Apple's
    current standard EULA and Media Services terms restrict transfer, redistribution,
    sublicensing, and use. A custom EULA must still use a non-transferable license and
@@ -60,6 +62,30 @@ There is an independent branding gate: the AGPL on RomM source/assets does not g
 trademark rights in the RomM name or isotipo. Obtain written permission for the name,
 icon, screenshots, and metadata, or rebrand and remove the mark before submission.
 
+## Confirmed replacement decision
+
+**Decision confirmed July 17, 2026:** the commercial product will remove Snes9x and
+Genesis Plus GX. The intended candidates are bsnes for SNES, BlastEm for Genesis, and
+Gearsystem for Master System/Game Gear. This review does not change source code, so
+the current build scripts, framework embed list, resolver, tests, manifests, and Xcode
+outputs still contain the two blocked cores. The next implementation change must
+replace all of those references and prove that the signed archive contains neither
+blocked binary.
+
+The candidates remove the non-commercial prohibition, but they do **not** yet clear
+App Store distribution:
+
+| Candidate research pin | Commercial charging | Current conclusion |
+| --- | --- | --- |
+| bsnes `591b7e1` — [GPL-3.0-only](https://github.com/libretro/bsnes/blob/591b7e13b6914beffaa01084e4c0b7a5d9cc0673/LICENSE.txt) | Allowed by the license | Its pinned [makefile](https://github.com/libretro/bsnes/blob/591b7e13b6914beffaa01084e4c0b7a5d9cc0673/Makefile) has a `tvos-arm64` path, but the full compiled dependency closure, performance, GPL/App-Store terms, Installation Information, source, and notices remain unapproved. |
+| BlastEm `277e4a6` — [GPL-3.0-or-later declaration](https://github.com/libretro/blastem/blob/277e4a62668597d4f59cadda1cbafb844f981d45/README.md#license), [GPLv3 text](https://github.com/libretro/blastem/blob/277e4a62668597d4f59cadda1cbafb844f981d45/COPYING) | Allowed by the license | The pinned libretro branch has no explicit iOS/tvOS makefile path in the inspected tree. Porting/qualification and the same GPL/App-Store, Installation Information, source, and notice review remain open. |
+| Gearsystem `8f78e50` — [GPL-3.0-or-later source declaration](https://github.com/drhelius/Gearsystem/blob/8f78e5045abc809ee8ff94034ffe8505a66655a3/platforms/libretro/libretro.cpp), [GPLv3 text](https://github.com/drhelius/Gearsystem/blob/8f78e5045abc809ee8ff94034ffe8505a66655a3/LICENSE) | Allowed by the license | Its pinned [libretro makefile](https://github.com/drhelius/Gearsystem/blob/8f78e5045abc809ee8ff94034ffe8505a66655a3/platforms/libretro/Makefile) has a `tvos-arm64` path, but compiled closure and the same GPL/App-Store, Installation Information, source, and notice review remain open. |
+
+These are research snapshots, not adopted submodule pins or approved artifacts. Review
+the exact commits actually integrated. Replacing a non-commercial core with a GPLv3
+core permits charging, but publishing source alone still does not resolve Apple's
+mandatory downstream restrictions identified below.
+
 ## Evidence from the current release target
 
 - `Romm5TV.xcodeproj/project.pbxproj` lists all 23 core frameworks as Release build
@@ -82,23 +108,23 @@ the current Apple bundle. Links target each exact pinned upstream license.
 | romm5 — [AGPL-3.0-only](../LICENSE), [official text](https://www.gnu.org/licenses/agpl-3.0.html) | Yes | Stop pending Apple-terms and combined-work review. Supply exact Corresponding Source and notices. A separately documented App Store license for wholly maintainer-owned code may be possible after provenance review. |
 | RomM 5.0.0 isotipo — [asset source](https://github.com/rommapp/romm/blob/5.0.0/.github/resources/isotipo.png), [project AGPL-3.0-only](https://github.com/rommapp/romm/blob/5.0.0/LICENSE) | Copyright license permits commercial use | Stop pending written trademark/brand permission. The copyright license does not grant rights to present the app name, icon, or metadata as official or endorsed. Bundled asset SHA-256: `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`. |
 | Gambatte `dfc1655` — [GPL-2.0-only](https://github.com/libretro/gambatte-libretro/blob/dfc165599f3f1068c40a0b7ad6fe5f161283d483/COPYING) | Yes | Stop pending GPL/App Store and combination review. Complete source, build scripts, GPL text, copyright, and modification notices are required. |
-| Snes9x `b5cc765` — [custom non-commercial](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51b5a43848877db5aec42/LICENSE) | **No** | Remove from every commercial build or obtain written commercial/App Store permission from all necessary rightsholders. JMA/filter code has additional terms. |
-| FCEUmm `afe65ef` — [GPL-2.0-only](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/Copying) | Yes | Same stop and duties as Gambatte. Preserve the [NTSC filter notice](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/src/ntsc/license.txt) if compiled. |
-| mGBA `6dce57e` — [MPL-2.0](https://github.com/libretro/mgba/blob/6dce57eef127dc4cc292644f38196e0e7c58590c/LICENSE) | Yes | Potential candidate. Make exact MPL-covered source available, tell recipients how to get it, retain notices, and do not restrict rights in the MPL source. Audit compiled third parties. |
-| PUAE `6dec430` — [GPL-2.0-or-later](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/COPYING) | Yes | Stop pending GPL/App Store review. Inventory libchdr, libmpeg2, zstd, and slirp if compiled. |
+| Snes9x `b5cc765` — [custom non-commercial](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51b5a43848877db5aec42/LICENSE) | **No** | Remove from every commercial build or obtain written commercial/App Store permission from all necessary rightsholders. The observed build includes the LGPL-2.1-or-later SNES NTSC filter; JMA and `external/` were not observed. |
+| FCEUmm `afe65ef` — [GPL-2.0-only](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/Copying) | Yes | Same stop and duties as Gambatte. The observed plan compiles the [LGPL-2.1-or-later NTSC filter](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/src/ntsc/license.txt), zlib, and file-level MIT code. |
+| mGBA `6dce57e` — [MPL-2.0](https://github.com/libretro/mgba/blob/6dce57eef127dc4cc292644f38196e0e7c58590c/LICENSE) | Yes | Potential candidate. Make exact MPL-covered source available, tell recipients how to get it, retain notices, and do not restrict rights in the MPL source. The observed `src/third-party` input is inih under BSD-3-Clause. |
+| PUAE `6dec430` — [GPL-2.0-or-later](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/COPYING) | Yes | Stop pending GPL/App Store review. The observed build includes 7-Zip/LZMA, libchdr/dr_flac, libmpeg2, zlib, zstd, and libretro-common; slirp was not observed. |
 | Stella 2014 `4a7da82` — [GPL-2.0-only](https://github.com/libretro/stella2014-libretro/blob/4a7da82595d27b8df7af1ecb467a64b642a41bc9/stella/license.txt) | Yes | Stop pending GPLv2/App Store and combination review. |
 | Atari800 `9d3bcf2` — [GPL-2.0-or-later](https://github.com/libretro/libretro-atari800/blob/9d3bcf283502512052e21c6f1453fbdf7aa3122b/atari800/COPYING) | Yes | Stop pending GPL/App Store review and exact source/notice delivery. |
 | ProSystem `363b6df` — [GPL-2.0-only](https://github.com/libretro/prosystem-libretro/blob/363b6dfbd3e240762e022c2b4897b4fe55722be3/License.txt) | Yes | Stop pending GPLv2/App Store review. Preserve the [BupBoop zlib notice](https://github.com/libretro/prosystem-libretro/blob/363b6dfbd3e240762e022c2b4897b4fe55722be3/bupboop/License.txt) if compiled. |
 | Virtual Jaguar `1882804` — [GPL-3.0-only](https://github.com/libretro/virtualjaguar-libretro/blob/18828045f76a803206ebffc9b8d57842287b7552/LICENSE) | Yes | Stop pending GPLv3 Apple-terms and Installation Information review. |
 | Handy `bc55d46` — [zlib-style](https://github.com/libretro/libretro-handy/blob/bc55d462f0b2d6b073ea93dc552ebd73cec60fd1/lynx/license.txt) | Yes | Potential candidate. Retain the full notice; do not misrepresent origin or claim authorship of altered source. |
-| VICE x64sc `7946cfa` — [GPL-2.0-or-later](https://github.com/libretro/vice-libretro/blob/7946cfa0d3775e958616d4d107de867a4616ae6c/COPYING) | Yes | Stop pending GPL/App Store review. Audit ReSID/ReSIDfp and compiled utility notices. |
+| VICE x64sc `7946cfa` — [GPL-2.0-or-later](https://github.com/libretro/vice-libretro/blob/7946cfa0d3775e958616d4d107de867a4616ae6c/COPYING) | Yes | Stop pending GPL/App Store review. Both ReSID and ReSIDfp GPL-2.0-or-later sources enter the observed build, along with 7-Zip/LZMA, zlib, and libretro-common. |
 | Gearcoleco `95f6ee7` — [GPL-3.0-only](https://github.com/drhelius/Gearcoleco/blob/95f6ee7e7cd71736401813a1afe73fad4d42cf6d/LICENSE) | Yes | Stop pending GPLv3 Apple-terms and Installation Information review. |
-| PrBoom `bd6da91` — [GPL-2.0-or-later](https://github.com/libretro/libretro-prboom/blob/bd6da9131418007839f0aeb5a2feb37f9e220163/COPYING) | Yes | Stop pending GPL/App Store review. Audit FluidLite, libmad, and miniz. No engine license grants Doom WAD rights. |
-| DOSBox Pure `a4a0bab` — [GPL-2.0-or-later](https://github.com/schellingb/dosbox-pure/blob/a4a0bab7f8931433588f2fcad9045c85b277373d/LICENSE) | Yes | Stop pending GPL/App Store review and exact source/notice delivery. |
+| PrBoom `bd6da91` — [GPL-2.0-or-later](https://github.com/libretro/libretro-prboom/blob/bd6da9131418007839f0aeb5a2feb37f9e220163/COPYING) | Yes | Stop pending GPL/App Store review. libmad, miniz, stb_vorbis, and libretro-common enter the observed build; FluidLite was not observed. No engine license grants Doom WAD rights. |
+| DOSBox Pure `a4a0bab` — [GPL-2.0-or-later](https://github.com/schellingb/dosbox-pure/blob/a4a0bab7f8931433588f2fcad9045c85b277373d/LICENSE) | Yes | Stop pending GPL/App Store review and exact source/notice delivery. The observed build includes two BSD-3-Clause MAME-derived sound files and embedded public-domain ZIP code. |
 | Beetle NGP `a50d5ac` — [GPL-2.0-or-later](https://github.com/libretro/beetle-ngp-libretro/blob/a50d5ac288a81f2104ddf43195a4efdd15c72227/COPYING) | Yes | Stop pending GPL/App Store review. |
-| melonDS `c9550d1` — [GPL-3.0-or-later](https://github.com/libretro/melonDS/blob/c9550d18923fe86a5ad9faa159399b55c12b47f1/LICENSE) | Yes | Stop pending GPLv3 Apple/Installation Information review. Audit Dolphin-derived code, FatFs, and Teakra. |
+| melonDS `c9550d1` — [GPL-3.0-or-later](https://github.com/libretro/melonDS/blob/c9550d18923fe86a5ad9faa159399b55c12b47f1/LICENSE) | Yes | Stop pending GPLv3 Apple/Installation Information review. FatFs, Teakra, and libretro-common enter the observed build; the Dolphin-derived tree was not observed. |
 | Beetle PC-FX `650c30e` — [GPL-2.0-or-later](https://github.com/libretro/beetle-pcfx-libretro/blob/650c30ea2203636a1716675854d11c608ed6eacc/COPYING) | Yes | Stop pending GPL/App Store review. Audit libchdr, LZMA, and Tremor. |
-| PCSX-ReARMed `050981b` — [GPL-2.0-or-later](https://github.com/libretro/pcsx_rearmed/blob/050981b6eeb715f142854f57c68086f62921f027/COPYING) | Yes | Stop pending GPL/App Store review. Audit libchdr/LZMA/zlib/zstd and whether lightrec/GNU Lightning enter the Apple build. |
+| PCSX-ReARMed `050981b` — [GPL-2.0-or-later](https://github.com/libretro/pcsx_rearmed/blob/050981b6eeb715f142854f57c68086f62921f027/COPYING) | Yes | Stop pending GPL/App Store review. The observed Apple build disables the dynamic recompiler and includes libchdr/LZMA/zlib/zstd/libretro-common; lightrec and GNU Lightning were not observed. |
 | Genesis Plus GX `fa4dca5` — [custom non-commercial and component licenses](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt) | **No** | Remove from every commercial build or obtain written permission. Complete source does not override its no-sale/no-commercial-product clause. |
 | Beetle PCE Fast `0bc6c86` — [GPL-2.0-or-later](https://github.com/libretro/beetle-pce-fast-libretro/blob/0bc6c86928343ca4202c5b6ef33fa4387c47fc12/COPYING) | Yes | Stop pending GPL/App Store review. Audit libchdr, LZMA, zstd, and Tremor. |
 | Beetle Saturn `6f0cb9d` — [GPL-2.0-or-later](https://github.com/libretro/beetle-saturn-libretro/blob/6f0cb9d1b9689601cd7dbf08e992d232304f50f7/COPYING) | Yes | Stop pending GPL/App Store review. Audit libchdr, LZMA, zstd, and Tremor. |
@@ -111,43 +137,47 @@ the current Apple bundle. Links target each exact pinned upstream license.
 - MAME 2003-Plus — [pinned non-commercial license](https://github.com/libretro/mame2003-plus-libretro/blob/2cca4441706b952c2eaf8264713b53fd5452e0bd/LICENSE.md)
 - PicoDrive — [pinned non-commercial license](https://github.com/libretro/picodrive/blob/f0d4a0118a9733a1f10bce5a4ac772c474f9300d/COPYING)
 
-## Transitive-license closure still required
+## Observed transitive closure and remaining proof
 
-Additional license files below the pinned submodules show that repository-level labels
-are not a release inventory. File presence does not prove compilation. Generate the
-compiler/linker input list for the exact Release archive and resolve at least:
+The current device/simulator logs and dedicated-core make plans resolve many nested
+license questions. The per-core inputs, pinned file-level license links, confirmed
+exclusions, dual-license selections, and notice consequences are in
+[`compiled-license-closure.md`](compiled-license-closure.md).
 
-- libchdr, LZMA, zstd, Tremor, libFLAC, zlib, and NTSC filter families;
-- GNU Lightning/lightrec in PCSX-ReARMed; libmpeg2/slirp in PUAE;
-- FluidLite/libmad/miniz in PrBoom; Dolphin/FatFs/Teakra in melonDS;
-- ReSID/ReSIDfp and utilities in VICE; JMA/optional filters in Snes9x;
-- mGBA's vendored libpng, zlib, inih, and other third-party directories; and
-- Genesis Plus GX's LGPL, BSD, CC0, zlib, LZMA, zstd, Tremor, libFLAC, minimp3,
-  and libchdr materials in addition to its controlling non-commercial license.
-
-Record each compiled path/revision, notice, local change, and obligation. Preserve the
-build-generated file list as release evidence.
+That appendix is not a release-final SBOM. The evidence is ignored build output and
+does not prove every header-only, generated, assembler, linker-only, resource, SDK,
+or dead-stripped input. Device and simulator source lists also differ for some cores.
+Generate and archive clean compiler/linker/resource manifests for the final signed
+archive, then record every input, revision, notice, local change, and obligation.
 
 ## Paths to a commercial release
 
 The 23-core product cannot be cleared merely by publishing source:
 
-1. **Lowest licensing risk:** retain only permissive or weak-copyleft candidates
-   (currently Handy and mGBA), after their compiled dependency audits. Separately
-   license maintainer-owned app code for App Store distribution while keeping source
-   under AGPL if desired. First prove all app code/assets can be dual-licensed.
-2. **Permission path:** obtain explicit commercial/App Store permission or exceptions
+1. **Implement the confirmed core replacements:** remove Snes9x and Genesis Plus GX
+   from every build, embed, resolver, manifest, test, and archive path; evaluate bsnes,
+   BlastEm, and Gearsystem at the exact integrated revisions. This cures the express
+   non-commercial clauses only; their GPLv3 Apple-distribution questions remain.
+2. **Lowest residual licensing risk:** retain only permissive or weak-copyleft
+   candidates (currently Handy and mGBA), after their compiled dependency audits.
+   Separately license maintainer-owned app code for App Store distribution while
+   keeping source under AGPL if desired. First prove all app code/assets can be
+   dual-licensed.
+3. **Permission path:** obtain explicit commercial/App Store permission or exceptions
    from every necessary GPL, AGPL, and non-commercial rightsholder, covering Apple as
    distributor, mandatory Apple terms, signing/security controls, payment, and the
    linkage model. This may be impractical for multi-author cores.
-3. **Different distribution channel/architecture:** use a reviewed channel where users
+4. **Different distribution channel/architecture:** use a reviewed channel where users
    retain all copyleft rights, or independently distributed cores only if Apple's live
    rules and counsel approve that design. Do not download executable cores at runtime
    under the current App Review rules.
 
 ## Release checklist
 
-- [ ] Snes9x and Genesis Plus GX are absent, or signed permissions cover the exact use.
+- [ ] The confirmed Snes9x/Genesis Plus GX removal is implemented across builds,
+      embeds, resolution, manifests, tests, and the signed archive.
+- [ ] bsnes, BlastEm, and Gearsystem are pinned, closure-audited, and qualified—or the
+      affected systems are deliberately unsupported.
 - [ ] Every GPL/AGPL component has an exception/direct license or a written specialist
       conclusion addressing Apple restrictions.
 - [ ] The libretro host/framework combined-work analysis resolves GPL-2.0-only versus

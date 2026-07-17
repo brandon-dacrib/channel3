@@ -7,7 +7,10 @@ commercial App Store and external TestFlight distribution\
 The commercial determination, exact pinned-license matrix, Apple terms analysis,
 source/notice gaps, release checklist, and draft App Store copy are in
 [`app-store-license-review.md`](app-store-license-review.md). Its stop-ship decision
-takes precedence over older "shipping candidate" labels in this ledger.
+takes precedence over older "shipping candidate" labels in this ledger. Observed
+nested compiler inputs, file-level terms, and confirmed exclusions are recorded in
+[`compiled-license-closure.md`](compiled-license-closure.md); that evidence is not a
+substitute for the final signed-archive SBOM.
 
 This ledger tracks third-party code, build tooling, binary artifacts, generated assets, firmware, and reference projects considered by romm5. It is an engineering compliance checklist, not legal advice. A repository label or successful App Store appearance is not a license review.
 
@@ -56,6 +59,13 @@ Twenty-three additional cores were added as pinned `Vendor/` submodules to cover
 
 **Update, later on July 16, 2026:** the maintainer decided to drop 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) support rather than carry their unresolved non-commercial terms. Those three cores were removed from the bundle, the build table, and the `Vendor/` submodules; their rows below are retained as the evaluation record with status downgraded to Reference only. Genesis Plus GX (also non-commercial) remains in the current Release target, but no App Store or external TestFlight distribution posture is approved; it stays blocked for every commercial release.
 
+**Commercial replacement decision, July 17, 2026:** remove Snes9x and Genesis Plus
+GX and evaluate bsnes (SNES), BlastEm (Genesis), and Gearsystem (SMS/GG) as their
+replacements. The decision is documented but not implemented: `main` still embeds the
+blocked cores. The replacement candidates allow charging under GPLv3, but remain
+unapproved for App Store distribution pending the Apple/GPL and complete-closure
+review in [`app-store-license-review.md`](app-store-license-review.md).
+
 | Project / artifact | Planned use | Candidate revision | License finding | Status | Required action before release |
 | --- | --- | --- | --- | --- | --- |
 | [mGBA](https://github.com/libretro/mgba) | GBA core | Manifest commit | MPL-2.0 per `LICENSE` | Shipping candidate | Complete admission record; MPL file-level notice inventory. |
@@ -67,7 +77,11 @@ Twenty-three additional cores were added as pinned `Vendor/` submodules to cover
 | [PicoDrive](https://github.com/libretro/picodrive) | Was: Sega 32X/CD core | Evaluated at commit `f0d4a0118a9733a1f10bce5a4ac772c474f9300d` | Custom MAME-style non-commercial license ([pinned COPYING](https://github.com/libretro/picodrive/blob/f0d4a0118a9733a1f10bce5a4ac772c474f9300d/COPYING)) | Reference only — **removed from build July 16, 2026** | No differently licensed 32X/Sega CD libretro core is known; re-adding requires permission. |
 | [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) | Genesis/SMS/GG core | Manifest commit | Custom non-commercial license per [pinned LICENSE.txt](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt) (no sale, no commercial product) | **Blocked for commercial distribution** | Exclude from any paid product; complete-source duty for modified redistributions applies. Candidate replacements: BlastEm (GPL-3.0, Genesis) and Gearsystem (GPL-3.0, SMS/GG). |
 
-If romm5 adopts paid or otherwise commercial distribution (see `pricing-and-marketing.md`), the Genesis Plus GX and Snes9x terms must be resolved first — by removing those cores from the paid build, obtaining permission, or substituting differently licensed cores (bsnes for SNES; BlastEm/Gearsystem for the Sega 8/16-bit platforms).
+For paid or otherwise commercial distribution (see `pricing-and-marketing.md`), the
+confirmed Snes9x and Genesis Plus GX removal must be implemented before another
+external build. Candidate replacements are bsnes for SNES, BlastEm for Genesis, and
+Gearsystem for SMS/GG. Their GPLv3 terms allow charging but do not themselves resolve
+the separate App Store distribution conflict.
 
 ## Gambatte closure decision
 

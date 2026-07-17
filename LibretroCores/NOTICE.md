@@ -37,8 +37,10 @@ release approval.
   not be sold or used in a commercial product.
 
 Cores whose licenses restrict commercial use (Snes9x, Genesis Plus GX) must
-clear the release rule in [`../docs/license.md`](../docs/license.md) before
-any paid or commercial distribution decision. The Opera (3DO),
+not enter any paid or commercial distribution. The maintainer confirmed on July 17,
+2026 that the commercial product will remove them and evaluate bsnes, BlastEm, and
+Gearsystem as replacements. That decision is not yet implemented; this file describes
+the current bundle. See [`../docs/license.md`](../docs/license.md). The Opera (3DO),
 MAME 2003-Plus (Arcade), and PicoDrive (Sega CD/32X) cores were evaluated,
 built, and then **removed from the bundle on July 16, 2026** because their
 non-commercial license terms are unresolved; their evaluation record remains

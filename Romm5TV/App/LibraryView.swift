@@ -686,14 +686,27 @@ private struct LibraryGameView: View {
     }
 
     private func load() {
-        let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        let systemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
+        try? FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
         do {
-            session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: supportDirectory)
+            session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
             refreshDisplay()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// tvOS only permits persistent writes under `Library/Caches`; Application
+    /// Support and Documents are read-only on device (they silently work on the
+    /// simulator, which is why this only failed on real hardware). Cores are
+    /// handed a system directory here and mednafen faults if it cannot open
+    /// files in it, so the emulator scratch and save points must live in
+    /// Caches. Note: Caches is purgeable under storage pressure — acceptable
+    /// for the system dir and save-state convenience, but battery saves that
+    /// have not synced to RomM must not be stored here.
+    static func emulatorStorageDirectory(named name: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: name, directoryHint: .isDirectory)
     }
 
     private func step(up: Bool = false, down: Bool = false, left: Bool = false, right: Bool = false, primary: Bool = false, secondary: Bool = false, start: Bool = false, select: Bool = false) {
@@ -769,8 +782,7 @@ private struct LibraryGameView: View {
     }
 
     private var savePointURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "SavePoints", directoryHint: .isDirectory)
+        Self.emulatorStorageDirectory(named: "SavePoints")
             .appending(path: "\(core.rawValue)-romm-\(game.id).state", directoryHint: .notDirectory)
     }
 

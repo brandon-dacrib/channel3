@@ -15,6 +15,10 @@
 #define RETRO_ENVIRONMENT_GET_LOG_INTERFACE 27
 #define RETRO_ENVIRONMENT_SET_GEOMETRY 37
 #define RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS (42 | 0x10000)
+// 0RGB1555 is the libretro default when a core never calls SET_PIXEL_FORMAT
+// (e.g. bsnes, which outputs 15-bit pixels and relies on the frontend to
+// convert). Handle it explicitly instead of misreading it as XRGB8888.
+#define RETRO_PIXEL_FORMAT_0RGB1555 0
 #define RETRO_PIXEL_FORMAT_XRGB8888 1
 #define RETRO_PIXEL_FORMAT_RGB565 2
 
@@ -141,8 +145,13 @@ static bool environment(unsigned command, void *data) {
             return true;
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
             if (!data) return false;
-            if (*(const int *)data != RETRO_PIXEL_FORMAT_XRGB8888 && *(const int *)data != RETRO_PIXEL_FORMAT_RGB565) return false;
-            active_session->pixel_format = *(const int *)data;
+            {
+                const int requested = *(const int *)data;
+                if (requested != RETRO_PIXEL_FORMAT_0RGB1555 &&
+                    requested != RETRO_PIXEL_FORMAT_XRGB8888 &&
+                    requested != RETRO_PIXEL_FORMAT_RGB565) return false;
+                active_session->pixel_format = requested;
+            }
             return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             if (data) *(bool *)data = false;
@@ -159,19 +168,19 @@ static bool environment(unsigned command, void *data) {
     }
 }
 
-static void video_refresh(const void *data, unsigned width, unsigned height, size_t pitch) {
-    if (!active_session || !data || width == 0 || height == 0) return;
-    const size_t source_bytes_per_pixel = active_session->pixel_format == RETRO_PIXEL_FORMAT_RGB565 ? sizeof(uint16_t) : sizeof(uint32_t);
-    if (pitch < width * source_bytes_per_pixel) return;
-    const size_t output_pitch = width * sizeof(uint32_t);
-    uint32_t *replacement = realloc(active_session->frame, output_pitch * height);
-    if (!replacement) return;
-    active_session->frame = replacement;
-    if (active_session->pixel_format == RETRO_PIXEL_FORMAT_RGB565) {
-        const uint8_t *source = data;
+void romm5_libretro_convert_frame(unsigned pixel_format,
+                                  const void *source,
+                                  size_t source_pitch,
+                                  unsigned width,
+                                  unsigned height,
+                                  uint32_t *destination) {
+    if (!source || !destination || width == 0 || height == 0) return;
+    const size_t output_pitch = (size_t)width * sizeof(uint32_t);
+    const uint8_t *source_bytes = source;
+    if (pixel_format == RETRO_PIXEL_FORMAT_RGB565) {
         for (unsigned y = 0; y < height; y++) {
-            const uint16_t *source_row = (const uint16_t *)(source + y * pitch);
-            uint32_t *output_row = (uint32_t *)((uint8_t *)active_session->frame + y * output_pitch);
+            const uint16_t *source_row = (const uint16_t *)(source_bytes + y * source_pitch);
+            uint32_t *output_row = (uint32_t *)((uint8_t *)destination + y * output_pitch);
             for (unsigned x = 0; x < width; x++) {
                 const uint16_t pixel = source_row[x];
                 const uint8_t red = (uint8_t)((pixel >> 11) * 255 / 31);
@@ -180,11 +189,38 @@ static void video_refresh(const void *data, unsigned width, unsigned height, siz
                 output_row[x] = ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
             }
         }
-    } else {
+    } else if (pixel_format == RETRO_PIXEL_FORMAT_0RGB1555) {
+        // 0RGB1555: bit 15 unused, then 5 bits each of red, green, blue.
         for (unsigned y = 0; y < height; y++) {
-            memcpy((uint8_t *)active_session->frame + y * output_pitch, (const uint8_t *)data + y * pitch, output_pitch);
+            const uint16_t *source_row = (const uint16_t *)(source_bytes + y * source_pitch);
+            uint32_t *output_row = (uint32_t *)((uint8_t *)destination + y * output_pitch);
+            for (unsigned x = 0; x < width; x++) {
+                const uint16_t pixel = source_row[x];
+                const uint8_t red = (uint8_t)(((pixel >> 10) & 0x1F) * 255 / 31);
+                const uint8_t green = (uint8_t)(((pixel >> 5) & 0x1F) * 255 / 31);
+                const uint8_t blue = (uint8_t)((pixel & 0x1F) * 255 / 31);
+                output_row[x] = ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
+            }
+        }
+    } else {
+        // XRGB8888: already 0x00RRGGBB, copy row by row honoring the stride.
+        for (unsigned y = 0; y < height; y++) {
+            memcpy((uint8_t *)destination + y * output_pitch, source_bytes + y * source_pitch, output_pitch);
         }
     }
+}
+
+static void video_refresh(const void *data, unsigned width, unsigned height, size_t pitch) {
+    if (!active_session || !data || width == 0 || height == 0) return;
+    const bool is_16bit = active_session->pixel_format == RETRO_PIXEL_FORMAT_RGB565 ||
+                          active_session->pixel_format == RETRO_PIXEL_FORMAT_0RGB1555;
+    const size_t source_bytes_per_pixel = is_16bit ? sizeof(uint16_t) : sizeof(uint32_t);
+    if (pitch < width * source_bytes_per_pixel) return;
+    const size_t output_pitch = width * sizeof(uint32_t);
+    uint32_t *replacement = realloc(active_session->frame, output_pitch * height);
+    if (!replacement) return;
+    active_session->frame = replacement;
+    romm5_libretro_convert_frame(active_session->pixel_format, data, pitch, width, height, active_session->frame);
     active_session->width = width;
     active_session->height = height;
     active_session->pitch = output_pitch;

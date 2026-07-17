@@ -7,6 +7,32 @@
 
 typedef struct Romm5LibretroSession Romm5LibretroSession;
 
+/*
+ * Source pixel formats the host understands, matching the libretro
+ * RETRO_PIXEL_FORMAT_* values. 0RGB1555 is the libretro default a core gets
+ * when it never calls RETRO_ENVIRONMENT_SET_PIXEL_FORMAT (e.g. bsnes).
+ */
+typedef enum {
+    ROMM5_PIXEL_FORMAT_0RGB1555 = 0,
+    ROMM5_PIXEL_FORMAT_XRGB8888 = 1,
+    ROMM5_PIXEL_FORMAT_RGB565 = 2
+} Romm5PixelFormat;
+
+/*
+ * Converts one `width`x`height` core frame in `pixel_format` into the host's
+ * canonical 32-bit 0x00RRGGBB layout that `romm5_libretro_frame` returns and
+ * the Swift CGImage path consumes. `source_pitch` is the source stride in
+ * bytes; `destination` must hold `width * height` uint32 pixels (tightly
+ * packed, stride `width * 4`). Exposed so the pixel math is unit-testable
+ * without loading a real core.
+ */
+void romm5_libretro_convert_frame(unsigned pixel_format,
+                                  const void *source,
+                                  size_t source_pitch,
+                                  unsigned width,
+                                  unsigned height,
+                                  uint32_t *destination);
+
 typedef struct {
     bool up;
     bool down;

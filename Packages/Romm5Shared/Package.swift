@@ -21,6 +21,6 @@ let package = Package(
         .target(name: "EmulatorKit", dependencies: ["LibretroHostC"]),
         .testTarget(name: "Romm5DomainTests", dependencies: ["Romm5Domain"]),
         .testTarget(name: "Romm5APITests", dependencies: ["Romm5API", "Romm5Domain"]),
-        .testTarget(name: "EmulatorKitTests", dependencies: ["EmulatorKit"])
+        .testTarget(name: "EmulatorKitTests", dependencies: ["EmulatorKit", "LibretroHostC"])
     ]
 )

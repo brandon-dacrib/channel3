@@ -58,10 +58,21 @@ not have to rediscover. Provenance for each core is in
 
 ## Rendering constraints
 
-- The frontend is software-rendered (XRGB8888/RGB565 → CGImage). Cores that
-  require `SET_HW_RENDER` (OpenGL/Vulkan) cannot work at all:
+- The frontend is software-rendered (0RGB1555/RGB565/XRGB8888 → CGImage). Cores
+  that require `SET_HW_RENDER` (OpenGL/Vulkan) cannot work at all:
   **mupen64plus_next / parallel_n64 (N64) and PPSSPP (PSP) are excluded** and
   their platforms intentionally show the missing-core error.
+- **The host must handle 0RGB1555 — it is the libretro *default*, not an
+  opt-in.** A core that never calls `SET_PIXEL_FORMAT` is declaring 0RGB1555
+  (15-bit). bsnes does exactly this and outputs `uint16` pixels. Build 11
+  shipped a host that only knew RGB565/XRGB8888 and defaulted an unset format to
+  XRGB8888, so every bsnes (SNES) frame was read as 4-byte pixels and came out
+  garbled — a visible regression from the snes9x core it replaced, which had set
+  the format explicitly. The conversion now lives in the unit-testable
+  `romm5_libretro_convert_frame`, and `FrameRenderingTests` pins the output of
+  all three formats plus an end-to-end CGImage render. Adding a new core: if it
+  does not call `SET_PIXEL_FORMAT`, it is 0RGB1555; confirm real frames render
+  in color before shipping.
 
 ## Simulator and release process findings
 

@@ -304,7 +304,18 @@ public final class LibretroSession: ObservableObject {
         let pitch = Int(romm5_libretro_frame_pitch(session))
         guard let pixels = romm5_libretro_frame(session), width > 0, height > 0, pitch >= width * 4 else { return }
         let data = Data(bytes: pixels, count: pitch * height)
-        frame = CGImage(
+        frame = Self.makeFrameImage(pixels: data, width: width, height: height, pitch: pitch)
+        framesRendered = romm5_libretro_frame_count(session)
+    }
+
+    /// Builds the on-screen `CGImage` from the host's canonical 0x00RRGGBB
+    /// frame buffer. Exposed for pixel-level rendering tests: the byte order
+    /// and alpha handling here must stay in lockstep with the C converter, or
+    /// colors come out swapped even when the raw conversion is correct.
+    nonisolated static func makeFrameImage(pixels: Data, width: Int, height: Int, pitch: Int) -> CGImage? {
+        guard width > 0, height > 0, pitch >= width * 4, pixels.count >= pitch * height,
+              let provider = CGDataProvider(data: pixels as CFData) else { return nil }
+        return CGImage(
             width: width,
             height: height,
             bitsPerComponent: 8,
@@ -312,12 +323,11 @@ public final class LibretroSession: ObservableObject {
             bytesPerRow: pitch,
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-            provider: CGDataProvider(data: data as CFData)!,
+            provider: provider,
             decode: nil,
             shouldInterpolate: false,
             intent: .defaultIntent
         )
-        framesRendered = romm5_libretro_frame_count(session)
     }
 
     private func enqueueAudio(_ session: OpaquePointer) {

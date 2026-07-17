@@ -2,7 +2,7 @@ import Combine
 import Foundation
 @preconcurrency import GameController
 
-public enum ControllerBinding: String, CaseIterable, Identifiable, Sendable {
+public enum ControllerBinding: String, CaseIterable, Identifiable, Sendable, Codable {
     case menu
     case options
     case home
@@ -35,6 +35,59 @@ public enum ControllerBinding: String, CaseIterable, Identifiable, Sendable {
         case .leftThumbstickButton: "Left stick click"
         case .rightThumbstickButton: "Right stick click"
         }
+    }
+}
+
+public enum ControllerShortcutAction: String, CaseIterable, Identifiable, Sendable {
+    case exitGame
+    case saveState
+    case loadState
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .exitGame: "Exit game"
+        case .saveState: "Create save point"
+        case .loadState: "Load save point"
+        }
+    }
+}
+
+public struct ControllerShortcut: Equatable, Sendable {
+    public var first: ControllerBinding
+    public var second: ControllerBinding
+
+    public init(first: ControllerBinding, second: ControllerBinding) {
+        self.first = first
+        self.second = second
+    }
+
+    public var label: String { "\(first.label) + \(second.label)" }
+    public var isValid: Bool { first != second }
+
+    func isPressed(in pressedBindings: Set<ControllerBinding>) -> Bool {
+        isValid && pressedBindings.contains(first) && pressedBindings.contains(second)
+    }
+}
+
+/// Turns held two-button chords into one command per press. A shortcut must be
+/// released before it can fire again.
+struct ControllerShortcutDetector {
+    private var activeActions = Set<ControllerShortcutAction>()
+
+    mutating func update(
+        pressedBindings: Set<ControllerBinding>,
+        shortcuts: [ControllerShortcutAction: ControllerShortcut]
+    ) -> [ControllerShortcutAction] {
+        let nowActive = Set(ControllerShortcutAction.allCases.filter {
+            shortcuts[$0]?.isPressed(in: pressedBindings) == true
+        })
+        let triggered = ControllerShortcutAction.allCases.filter {
+            nowActive.contains($0) && !activeActions.contains($0)
+        }
+        activeActions = nowActive
+        return triggered
     }
 }
 
@@ -77,6 +130,7 @@ public final class ControllerInputProvider: ObservableObject {
     @Published public private(set) var controllerName: String?
     @Published public private(set) var startBinding: ControllerBinding
     @Published public private(set) var selectBinding: ControllerBinding
+    @Published public private(set) var shortcuts: [ControllerShortcutAction: ControllerShortcut]
     @Published public private(set) var lastDetectedBinding: ControllerBinding?
     @Published public private(set) var captureTarget: ControllerMappingTarget?
     @Published public private(set) var rawEventCount = 0
@@ -88,13 +142,26 @@ public final class ControllerInputProvider: ObservableObject {
     private var previouslyPressedBinding: ControllerBinding?
     private var startPressLatch = FramePressLatch()
     private var selectPressLatch = FramePressLatch()
+    private var shortcutDetector = ControllerShortcutDetector()
+    private var pendingShortcutActions: [ControllerShortcutAction] = []
+    private var activeShortcutBindings = Set<ControllerBinding>()
 
     private static let startBindingKey = "games.romm.romm5.controller.startBinding"
     private static let selectBindingKey = "games.romm.romm5.controller.selectBinding"
 
+    private static let defaultShortcuts: [ControllerShortcutAction: ControllerShortcut] = [
+        .exitGame: ControllerShortcut(first: .menu, second: .options),
+        .saveState: ControllerShortcut(first: .leftShoulder, second: .rightShoulder),
+        .loadState: ControllerShortcut(first: .leftTrigger, second: .rightTrigger)
+    ]
+
     public init() {
         startBinding = Self.binding(for: Self.startBindingKey, default: .menu)
         selectBinding = Self.binding(for: Self.selectBindingKey, default: .options)
+        shortcuts = Dictionary(uniqueKeysWithValues: ControllerShortcutAction.allCases.map { action in
+            let fallback = Self.defaultShortcuts[action]!
+            return (action, Self.shortcut(for: action, default: fallback))
+        })
         didConnectObserver = NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect,
             object: nil,
@@ -132,6 +199,7 @@ public final class ControllerInputProvider: ObservableObject {
         poll()
         startPressLatch.discardPendingPress()
         selectPressLatch.discardPendingPress()
+        pendingShortcutActions.removeAll(keepingCapacity: true)
     }
 
     /// Returns live controller state with short Start/Select taps stretched to
@@ -141,7 +209,15 @@ public final class ControllerInputProvider: ObservableObject {
         var frameInput = input
         frameInput.start = startPressLatch.consume()
         frameInput.select = selectPressLatch.consume()
+        suppressShortcutBindings(in: &frameInput)
         return frameInput
+    }
+
+    /// Returns gameplay commands once, in the order their chords were detected.
+    public func consumePendingShortcutActions() -> [ControllerShortcutAction] {
+        let actions = pendingShortcutActions
+        pendingShortcutActions.removeAll(keepingCapacity: true)
+        return actions
     }
 
     public func setStartBinding(_ binding: ControllerBinding) {
@@ -155,6 +231,14 @@ public final class ControllerInputProvider: ObservableObject {
         selectBinding = binding
         UserDefaults.standard.set(binding.rawValue, forKey: Self.selectBindingKey)
         selectPressLatch = FramePressLatch()
+        poll()
+    }
+
+    public func setShortcut(_ shortcut: ControllerShortcut, for action: ControllerShortcutAction) {
+        guard shortcut.isValid else { return }
+        shortcuts[action] = shortcut
+        UserDefaults.standard.set(shortcut.first.rawValue, forKey: Self.shortcutKey(for: action, part: "first"))
+        UserDefaults.standard.set(shortcut.second.rawValue, forKey: Self.shortcutKey(for: action, part: "second"))
         poll()
     }
 
@@ -192,6 +276,9 @@ public final class ControllerInputProvider: ObservableObject {
         input = GameInput()
         startPressLatch = FramePressLatch()
         selectPressLatch = FramePressLatch()
+        shortcutDetector = ControllerShortcutDetector()
+        pendingShortcutActions = []
+        activeShortcutBindings = []
         lastDetectedBinding = nil
         lastRawElementName = nil
         captureTarget = nil
@@ -226,7 +313,14 @@ public final class ControllerInputProvider: ObservableObject {
         input.start = startPressed
         input.select = selectPressed
 
-        let pressedBinding = ControllerBinding.allCases.first { isPressed($0, on: gamepad) }
+        let pressedBindings = Set(ControllerBinding.allCases.filter { isPressed($0, on: gamepad) })
+        let triggeredActions = shortcutDetector.update(pressedBindings: pressedBindings, shortcuts: shortcuts)
+        pendingShortcutActions.append(contentsOf: triggeredActions)
+        activeShortcutBindings = Set(shortcuts.values.flatMap { shortcut in
+            shortcut.isPressed(in: pressedBindings) ? [shortcut.first, shortcut.second] : []
+        })
+
+        let pressedBinding = ControllerBinding.allCases.first { pressedBindings.contains($0) }
         if let pressedBinding, pressedBinding != previouslyPressedBinding {
             lastDetectedBinding = pressedBinding
             applyCapture(pressedBinding)
@@ -239,6 +333,33 @@ public final class ControllerInputProvider: ObservableObject {
             return defaultValue
         }
         return binding
+    }
+
+    private static func shortcut(for action: ControllerShortcutAction, default defaultValue: ControllerShortcut) -> ControllerShortcut {
+        let first = binding(for: shortcutKey(for: action, part: "first"), default: defaultValue.first)
+        let second = binding(for: shortcutKey(for: action, part: "second"), default: defaultValue.second)
+        let shortcut = ControllerShortcut(first: first, second: second)
+        return shortcut.isValid ? shortcut : defaultValue
+    }
+
+    private static func shortcutKey(for action: ControllerShortcutAction, part: String) -> String {
+        "games.romm.romm5.controller.shortcut.\(action.rawValue).\(part)"
+    }
+
+    private func suppressShortcutBindings(in frameInput: inout GameInput) {
+        for binding in activeShortcutBindings {
+            switch binding {
+            case .buttonA: frameInput.primary = false
+            case .buttonB: frameInput.secondary = false
+            case .buttonX: frameInput.quaternary = false
+            case .buttonY: frameInput.tertiary = false
+            case .leftShoulder, .leftTrigger: frameInput.leftShoulder = false
+            case .rightShoulder, .rightTrigger: frameInput.rightShoulder = false
+            case .menu, .options, .home, .leftThumbstickButton, .rightThumbstickButton: break
+            }
+            if binding == startBinding { frameInput.start = false }
+            if binding == selectBinding { frameInput.select = false }
+        }
     }
 
     private func isPressed(_ binding: ControllerBinding, on gamepad: GCExtendedGamepad) -> Bool {

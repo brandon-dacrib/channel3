@@ -40,6 +40,9 @@ typedef void (*retro_run_t)(void);
 struct retro_game_info;
 typedef bool (*retro_load_game_t)(const struct retro_game_info *);
 typedef void (*retro_unload_game_t)(void);
+typedef size_t (*retro_serialize_size_t)(void);
+typedef bool (*retro_serialize_t)(void *, size_t);
+typedef bool (*retro_unserialize_t)(const void *, size_t);
 struct retro_game_geometry {
     unsigned base_width;
     unsigned base_height;
@@ -79,6 +82,9 @@ struct Romm5LibretroSession {
     retro_run_t run;
     retro_load_game_t load_game;
     retro_unload_game_t unload_game;
+    retro_serialize_size_t serialize_size;
+    retro_serialize_t serialize;
+    retro_unserialize_t unserialize;
     retro_get_system_av_info_t get_system_av_info;
     uint8_t *rom_data;
     size_t rom_size;
@@ -278,6 +284,9 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
     RESOLVE(run, "retro_run");
     RESOLVE(load_game, "retro_load_game");
     RESOLVE(unload_game, "retro_unload_game");
+    RESOLVE(serialize_size, "retro_serialize_size");
+    RESOLVE(serialize, "retro_serialize");
+    RESOLVE(unserialize, "retro_unserialize");
     RESOLVE(get_system_av_info, "retro_get_system_av_info");
 #undef RESOLVE
     retro_api_version_t api_version = NULL;
@@ -362,6 +371,21 @@ bool romm5_libretro_run(Romm5LibretroSession *session, Romm5LibretroInput input)
 
 void romm5_libretro_reset(Romm5LibretroSession *session) {
     if (session && active_session == session && session->loaded) session->reset();
+}
+
+size_t romm5_libretro_serialize_size(const Romm5LibretroSession *session) {
+    if (!session || active_session != session || !session->loaded) return 0;
+    return session->serialize_size();
+}
+
+bool romm5_libretro_serialize(Romm5LibretroSession *session, void *destination, size_t size) {
+    if (!session || active_session != session || !session->loaded || !destination || size == 0) return false;
+    return session->serialize(destination, size);
+}
+
+bool romm5_libretro_unserialize(Romm5LibretroSession *session, const void *data, size_t size) {
+    if (!session || active_session != session || !session->loaded || !data || size == 0) return false;
+    return session->unserialize(data, size);
 }
 
 const uint32_t *romm5_libretro_frame(const Romm5LibretroSession *session) { return session ? session->frame : NULL; }

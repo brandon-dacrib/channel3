@@ -163,6 +163,20 @@ public enum LibretroSessionError: LocalizedError, Equatable {
     }
 }
 
+public enum LibretroSaveStateError: LocalizedError, Equatable {
+    case unsupported
+    case saveFailed
+    case loadFailed
+
+    public var errorDescription: String? {
+        switch self {
+        case .unsupported: "This emulator core does not support save points."
+        case .saveFailed: "The emulator could not create a save point."
+        case .loadFailed: "The emulator could not load that save point."
+        }
+    }
+}
+
 /// A single, main-actor libretro frontend for a compiled allowlist of modules.
 /// ROM bytes are read locally and remain in process memory; no content or core is downloaded.
 @MainActor
@@ -246,6 +260,28 @@ public final class LibretroSession: ObservableObject {
 
     public func reset() {
         if let session { romm5_libretro_reset(session) }
+    }
+
+    public func saveState() throws -> Data {
+        guard let session else { throw LibretroSaveStateError.saveFailed }
+        let size = romm5_libretro_serialize_size(session)
+        guard size > 0 else { throw LibretroSaveStateError.unsupported }
+        var state = Data(count: size)
+        let saved = state.withUnsafeMutableBytes { bytes in
+            guard let address = bytes.baseAddress else { return false }
+            return romm5_libretro_serialize(session, address, size)
+        }
+        guard saved else { throw LibretroSaveStateError.saveFailed }
+        return state
+    }
+
+    public func loadState(_ state: Data) throws {
+        guard let session, !state.isEmpty else { throw LibretroSaveStateError.loadFailed }
+        let loaded = state.withUnsafeBytes { bytes in
+            guard let address = bytes.baseAddress else { return false }
+            return romm5_libretro_unserialize(session, address, state.count)
+        }
+        guard loaded else { throw LibretroSaveStateError.loadFailed }
     }
 
     public func step(_ input: GameInput = GameInput()) {

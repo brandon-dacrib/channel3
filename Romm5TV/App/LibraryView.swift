@@ -297,12 +297,13 @@ struct LibraryView: View {
                     Text(game.platformName.uppercased())
                         .font(.caption.bold())
                         .tracking(2)
-                        .foregroundStyle(.purple.opacity(0.95))
+                        .foregroundStyle(.white.opacity(0.82))
                     Text(game.displayName)
                         .font(.system(size: 42, weight: .bold, design: .rounded))
                     Label("View Game", systemImage: "play.circle.fill")
                         .font(.headline)
                 }
+                .foregroundStyle(.white)
                 .padding(34)
             }
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
@@ -549,7 +550,7 @@ struct LibraryView: View {
     }
 
     private func launch(_ game: RomMGame) {
-        guard let core = core(for: game.platformSlug) else {
+        guard let core = bundledCore(forRomMPlatformSlug: game.platformSlug) else {
             launchError = LaunchError(message: "No bundled Libretro core is available for \(game.platformName).")
             return
         }
@@ -567,41 +568,42 @@ struct LibraryView: View {
         }
     }
 
-    private func core(for platformSlug: String) -> BundledLibretroCore? {
-        switch platformSlug.lowercased().replacingOccurrences(of: "_", with: "-") {
-        // RomM's EmulatorJS catalogue is the source of truth for these
-        // defaults. Gambatte is the selected GB/GBC core; mGBA is reserved
-        // for Game Boy Advance.
-        case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
-        case "gba", "game-boy-advance": .mgba
-        case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .snes9x
-        case "nes", "nintendo-entertainment-system", "famicom": .fceumm
-        case "3do": .opera
-        case "amiga": .puae
-        case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
-        case "atari-2600": .stella2014
-        case "atari-5200", "atari-800", "atari-800xl": .atari800
-        case "atari-7800": .prosystem
-        case "atari-jaguar": .virtualJaguar
-        case "atari-lynx": .handy
-        case "commodore-64", "c64": .viceX64sc
-        case "colecovision": .gearColeco
-        case "doom": .prboom
-        case "dos", "ms-dos": .dosboxPure
-        case "neo-geo-pocket", "neo-geo-pocket-color": .mednafenNgp
-        case "nintendo-ds", "nds": .melonds
-        case "nintendo-64", "n64": .mupen64plusNext
-        case "pc-fx", "pcfx": .mednafenPcfx
-        case "playstation", "ps1", "psx": .pcsxRearmed
-        case "psp", "playstation-portable": .ppsspp
-        case "sega-32x", "sega-cd", "mega-cd": .picodrive
-        case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis", "master-system", "game-gear": .genesisPlusGX
-        case "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
-        case "sega-saturn", "saturn": .mednafenSaturn
-        case "virtual-boy": .mednafenVb
-        case "wonderswan", "wonderswan-color": .mednafenWswan
-        default: nil
-        }
+}
+
+public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibretroCore? {
+    switch platformSlug.lowercased().replacingOccurrences(of: "_", with: "-") {
+    // RomM's EmulatorJS catalogue is the source of truth for these
+    // defaults. Gambatte is the selected GB/GBC core; mGBA is reserved
+    // for Game Boy Advance.
+    case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
+    case "gba", "game-boy-advance": .mgba
+    case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .snes9x
+    case "nes", "nintendo-entertainment-system", "famicom": .fceumm
+    case "3do": .opera
+    case "amiga": .puae
+    case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
+    case "atari-2600": .stella2014
+    case "atari-5200", "atari-800", "atari-800xl": .atari800
+    case "atari-7800": .prosystem
+    case "atari-jaguar": .virtualJaguar
+    case "atari-lynx": .handy
+    case "commodore-64", "c64": .viceX64sc
+    case "colecovision": .gearColeco
+    case "doom": .prboom
+    case "dos", "ms-dos": .dosboxPure
+    case "neo-geo-pocket", "neo-geo-pocket-color": .mednafenNgp
+    case "nintendo-ds", "nds": .melonds
+    case "nintendo-64", "n64": .mupen64plusNext
+    case "pc-fx", "pcfx": .mednafenPcfx
+    case "playstation", "ps1", "psx": .pcsxRearmed
+    case "psp", "playstation-portable": .ppsspp
+    case "sega-32x", "sega-cd", "mega-cd": .picodrive
+    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis", "master-system", "game-gear": .genesisPlusGX
+    case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
+    case "sega-saturn", "saturn": .mednafenSaturn
+    case "virtual-boy": .mednafenVb
+    case "wonderswan", "wonderswan-color": .mednafenWswan
+    default: nil
     }
 }
 
@@ -616,6 +618,8 @@ private struct LibraryGameView: View {
     @State private var session: LibretroSession?
     @State private var displayedFrame: CGImage?
     @State private var errorMessage: String?
+    @State private var shortcutStatus: String?
+    @State private var shortcutStatusID = UUID()
     @FocusState private var gameIsFocused: Bool
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
@@ -638,6 +642,18 @@ private struct LibraryGameView: View {
             } else {
                 ProgressView("Loading \(game.displayName)…")
             }
+
+            if let shortcutStatus {
+                VStack {
+                    Text(shortcutStatus)
+                        .font(.title3.bold())
+                        .padding(.horizontal, 26)
+                        .padding(.vertical, 16)
+                        .background(.black.opacity(0.78), in: Capsule())
+                    Spacer()
+                }
+                .padding(.top, 54)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gameplay-surface")
@@ -654,13 +670,18 @@ private struct LibraryGameView: View {
         }
         .onDisappear { controllerRouting.endGameplay() }
         .onReceive(clock) { _ in
+            if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
             refreshDisplay(controllerInput.inputForNextFrame())
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
         .onTapGesture { step(primary: true) }
         .onChange(of: controllerRouting.remoteBackCount) { _, _ in onDismiss() }
-        .onExitCommand { onDismiss() }
+        .onExitCommand {
+            if !controllerInput.isSystemBackControlPressed() {
+                onDismiss()
+            }
+        }
     }
 
     private func load() {
@@ -700,6 +721,66 @@ private struct LibraryGameView: View {
     private func refreshDisplay(_ input: GameInput = GameInput()) {
         session?.step(input)
         displayedFrame = session?.frame
+    }
+
+    /// Returns true when gameplay ended and the caller must not step another frame.
+    private func handleShortcutActions(_ actions: [ControllerShortcutAction]) -> Bool {
+        for action in actions {
+            switch action {
+            case .exitGame:
+                onDismiss()
+                return true
+            case .saveState:
+                createSavePoint()
+            case .loadState:
+                loadSavePoint()
+            }
+        }
+        return false
+    }
+
+    private func createSavePoint() {
+        guard let session else { return }
+        do {
+            let state = try session.saveState()
+            let directory = savePointURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try state.write(to: savePointURL, options: .atomic)
+            showShortcutStatus("Save point created")
+        } catch {
+            showShortcutStatus(error.localizedDescription)
+        }
+    }
+
+    private func loadSavePoint() {
+        guard let session else { return }
+        do {
+            guard FileManager.default.fileExists(atPath: savePointURL.path) else {
+                showShortcutStatus("No save point exists for this game")
+                return
+            }
+            try session.loadState(Data(contentsOf: savePointURL))
+            refreshDisplay()
+            showShortcutStatus("Save point loaded")
+        } catch {
+            showShortcutStatus(error.localizedDescription)
+        }
+    }
+
+    private var savePointURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appending(path: "SavePoints", directoryHint: .isDirectory)
+            .appending(path: "\(core.rawValue)-romm-\(game.id).state", directoryHint: .notDirectory)
+    }
+
+    private func showShortcutStatus(_ message: String) {
+        let statusID = UUID()
+        shortcutStatusID = statusID
+        shortcutStatus = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if shortcutStatusID == statusID { shortcutStatus = nil }
+        }
     }
 }
 

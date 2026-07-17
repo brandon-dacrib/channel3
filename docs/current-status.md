@@ -40,6 +40,9 @@ video frames, controller input, and audio submission.
   Search, and Settings sidebar. Home loads Continue Playing, Recently Added, Favorites,
   Platforms, and Collections independently; platform and collection tiles open bounded
   game grids, and search is debounced and server-paginated.
+- Home features the most recently played game; when no play history exists, it falls
+  back to the newest game by descending RomM game ID. Hero lettering is explicitly
+  white over its dark artwork gradient for reliable contrast.
 - Authenticated RomM cover-art loading with an in-memory image cache and permission-aware
   empty/error states. The initial pairing request is intentionally read-only.
 - Shared `EmulatorKit` libretro host, including frame rendering, input polling, and
@@ -73,11 +76,14 @@ video frames, controller input, and audio submission.
 - RomM isotipo app asset with AGPL-3.0-only licensing and provenance recorded in the
   root license and third-party notice files.
 - Controller settings UI for Start and Select bindings, manual selection, button
-  detection, and a raw-input inspector.
+  detection, and a raw-input inspector. Gameplay also supports adjustable two-button
+  shortcuts for exit, creating a persistent save point, and loading that save point;
+  shortcut buttons are suppressed from the core while their chord is held.
 - tvOS input ownership routing through a root `GCEventViewController`: gameplay uses
   direct Game Controller input, while library/settings use normal tvOS focus routing.
 - The Apple TV remote remains the intended back/exit path during gameplay; gamepad B
-  is routed to the emulator rather than used as app navigation.
+  is routed to the emulator rather than used as app navigation. A configurable
+  gamepad chord can also exit gameplay.
 
 ### Controller debugging result
 
@@ -90,13 +96,25 @@ injects it into library, settings, and game views. This is the correct ownership
 for both simulator and real Apple TV use.
 
 The 8BitDo controller's Start control has been observed as the Game Controller `Menu`
-element. The controller's apparent Select/Share-side control has not yet produced a
-raw Game Controller callback in the simulator. macOS's screen-recording response to
-that control is host-only simulator behavior, but a controller mode that does not
-expose an Options/View element may also affect real Apple TV. This remains a hardware
-qualification item, not an app-level mapping decision.
+element. Its Select/Share-side control does not reliably produce a raw callback in the
+simulator, where macOS can consume it for screen recording. Start and Select both work
+on a real Apple TV, so this is treated as simulator-only host behavior rather than a
+hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Controller shortcuts and TurboGrafx-16 slug compatibility (July 16, 2026)
+
+- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest cases and
+  5 Swift Testing checks, including shortcut edge triggering and invalid same-button
+  chord rejection.
+- A complete unsigned Debug build for the generic tvOS Simulator destination passed
+  with all 23 bundled core frameworks embedded, including Mednafen PCE Fast.
+- The signed simulator `BundledCoreSmokeTests` passed both checks: all 23 cores still
+  load and initialize with the added serialization symbols, and the current/legacy
+  TurboGrafx slugs select Mednafen PCE Fast.
+- Current RomM's universal `tg16` slug and the legacy `turbografx16--1` slug now map
+  to the already-qualified Mednafen PCE Fast core.
 
 ### Core expansion (July 16, 2026, evening)
 

@@ -52,6 +52,7 @@ Add entries as `YYYY-MM-DD — decision — owner — affected workstreams`.
 - 2026-07-15 — libretro core build/integration/qualification is an independent agent workstream from the reusable EmulatorKit frontend — product — Emulation, Core Integration, Quality.
 - 2026-07-16 — use RomM's published EmulatorJS catalogue as the platform-to-core compatibility baseline. Core selection remains a typed, build-time allowlist; unqualified cores must fail with a clear missing-core message and are never downloaded at runtime — product — Library, Acquisition, Emulation, Core Integration, Quality.
 - 2026-07-16 — use the Apple TV simulator only for the current implementation and verification loop; maintain a single `games.romm.romm5` install on the designated simulator — product — Quality, Library, Emulation.
+- 2026-07-16 — controller gameplay shortcuts are persisted as two-button chords in app preferences; save points use each core's libretro serialization and are stored by RomM game/core identity under Application Support — Emulation runtime — Controller, Saves, Library, Quality.
 
 ## Integration order
 

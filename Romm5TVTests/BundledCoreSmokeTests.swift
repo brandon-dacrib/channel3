@@ -1,4 +1,5 @@
 import EmulatorKit
+import Romm5TV
 import XCTest
 
 /// Loads every bundled libretro core inside the running tvOS app and probes
@@ -8,6 +9,11 @@ import XCTest
 /// core with real games; this test catches packaging, linkage, target, and
 /// startup regressions for the whole core inventory on every test run.
 final class BundledCoreSmokeTests: XCTestCase {
+    func testCurrentRomMTurboGrafxSlugSelectsPCECore() {
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "tg16"), .mednafenPceFast)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "turbografx16--1"), .mednafenPceFast)
+    }
+
     /// The cores the tvOS app bundles today. The remaining
     /// `BundledLibretroCore` cases are unbundled on purpose: EmulatorJS
     /// alternates for an already-covered platform, cores that require

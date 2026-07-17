@@ -1,17 +1,16 @@
 # Observed Apple core compiler-input license closure
 
 **Review date:** July 17, 2026<br>
-**Application source state:** `9e849028dae1c0bae4be58d940510bab163e44ee`<br>
+**Application source state:** replacement implementation for build 11<br>
 **Result:** useful notice inventory, but **not a release-final binary closure**
 
 This appendix records which nested third-party source families appeared in the
-current, pre-replacement Apple core build evidence. It supplements the commercial
+Apple core build evidence, including the build 11 replacements. It supplements the commercial
 decision in
 [`app-store-license-review.md`](app-store-license-review.md); it does not approve
-the current bundle. The maintainer has decided to remove Snes9x and Genesis Plus GX,
-but `main` still embeds both. Until that implementation lands they prohibit the
-planned paid distribution; afterward, the GPL/AGPL-versus-App-Store and combined-work
-questions will still block release unless separately resolved.
+the current bundle. Snes9x and Genesis Plus GX have been removed. The express
+non-commercial prohibition is therefore resolved in source, while GPL/AGPL versus
+App Store and combined-work questions still block external distribution.
 
 ## Method and limits
 
@@ -19,7 +18,7 @@ questions will still block release unless separately resolved.
   invocations in `.build/corelogs/*-cores.log` and
   `.build/corelogs/*-appletvsimulator.log`. DOSBox Pure's own `Compiling ...`
   records were used because its log suppresses full compiler commands.
-- Gambatte, Snes9x, and FCEUmm were inspected with dry-run make plans using the same
+- Gambatte and FCEUmm were inspected with dry-run make plans using the same
   pinned submodules and tvOS variables as their dedicated build scripts.
 - Device and simulator source lists are not identical for every core. The table uses
   the union of both observed slices and records license families rather than claiming
@@ -44,7 +43,8 @@ licenses and file-level terms confirmed by the observed Apple inputs.
 | Core | Confirmed nested inputs and pinned terms | Important exclusion or action |
 | --- | --- | --- |
 | Gambatte | Compiled libretro-common files carry file-level [MIT terms](https://github.com/libretro/gambatte-libretro/blob/dfc165599f3f1068c40a0b7ad6fe5f161283d483/libgambatte/libretro-common/file/file_path.c). | Reproduce the notices for every compiled libretro-common file; the parent remains GPL-2.0-only. |
-| Snes9x | `filter/snes_ntsc.c` is [LGPL-2.1-or-later](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51b5a43848877db5aec42/filter/snes_ntsc.c). | JMA and `external/` were not observed. The core's controlling non-commercial terms still forbid the paid build; separately resolve LGPL source/relink and Apple-terms duties. |
+| Snes9x (historical; removed) | The old build compiled the LGPL-2.1-or-later SNES NTSC filter. | Not present in build 11; retain this row only as a reintroduction warning. |
+| bsnes | GPL-3.0-only parent; the compiled tree contains SameBoy code under MIT (`bsnes/gb/LICENSE`) and libco identifies ISC terms in its source header. | Package GPL and MIT texts. Reconcile libco/nall and all compiled file-level notices before external release. |
 | FCEUmm | NES NTSC is [LGPL-2.1-or-later](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/src/ntsc/license.txt); its vendored compression code uses the [zlib license](https://github.com/libretro/libretro-fceumm/blob/afe65ef1b4328c0bf2df05fb47a6b31a45bccf47/src/drivers/libretro/deps/zlib/zlib.h); libretro-common files carry MIT notices. | Parent remains GPL-2.0-only. Preserve all component notices and source. |
 | mGBA | `src/third-party/inih/ini.c` is [BSD-3-Clause](https://github.com/libretro/mgba/blob/6dce57eef127dc4cc292644f38196e0e7c58590c/src/third-party/inih/LICENSE.txt). | No libpng, zlib, Discord RPC, or other `src/third-party` compiler input was observed. Include the inih notice in binary materials; parent remains MPL-2.0. |
 | PUAE | 7-Zip/LZMA C files state [public domain](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/7zip/7z.h); libchdr is [BSD-3-Clause](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/libchdr/LICENSE.txt), with dr_flac offered as [public domain or MIT-0](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/libchdr/include/dr_libs/dr_flac.h); libmpeg2 is [GPL-2.0-or-later](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/libmpeg2/src/decode.c); libz is [zlib](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/libz/zlib.h); zstd is [BSD-3-Clause](https://github.com/libretro/libretro-uae/blob/6dec430be96028c4f85dde817c2ae23607d2de3c/deps/zstd/LICENSE); libretro-common files carry MIT notices. | slirp was not observed. Select and document MIT-0 for dr_flac and BSD-3-Clause for zstd rather than relying on public-domain or GPL alternatives. Parent and libmpeg2 are GPL-2.0-or-later. |
@@ -61,7 +61,9 @@ licenses and file-level terms confirmed by the observed Apple inputs.
 | melonDS | FatFs uses a [1-clause BSD-style license](https://github.com/libretro/melonDS/blob/c9550d18923fe86a5ad9faa159399b55c12b47f1/src/fatfs/LICENSE.txt); Teakra is [MIT](https://github.com/libretro/melonDS/blob/c9550d18923fe86a5ad9faa159399b55c12b47f1/src/teakra/LICENSE); libretro-common files carry MIT notices. | `src/dolphin` was not observed. Parent remains GPL-3.0-or-later. FatFs does not require a binary notice, but its notice must remain in distributed source. |
 | Beetle PC-FX | libchdr is [BSD-3-Clause](https://github.com/libretro/beetle-pcfx-libretro/blob/650c30ea2203636a1716675854d11c608ed6eacc/deps/libchdr/LICENSE.txt); LZMA SDK is [public domain](https://github.com/libretro/beetle-pcfx-libretro/blob/650c30ea2203636a1716675854d11c608ed6eacc/deps/lzma-19.00/LICENSE); zlib 1.2.11 is [zlib](https://github.com/libretro/beetle-pcfx-libretro/blob/650c30ea2203636a1716675854d11c608ed6eacc/deps/zlib-1.2.11/zlib.h); Tremor is [BSD-3-Clause](https://github.com/libretro/beetle-pcfx-libretro/blob/650c30ea2203636a1716675854d11c608ed6eacc/mednafen/tremor/COPYING); libretro-common files carry MIT notices. | libchdr also compiles dr_flac code offered as public domain/MIT-0; select MIT-0 and include its notice. Parent remains GPL-2.0-or-later. |
 | PCSX-ReARMed | libchdr is BSD-3-Clause; LZMA SDK is [public domain](https://github.com/libretro/pcsx_rearmed/blob/050981b6eeb715f142854f57c68086f62921f027/deps/libchdr/deps/lzma-24.05/LICENSE); zlib 1.3.1 is [zlib](https://github.com/libretro/pcsx_rearmed/blob/050981b6eeb715f142854f57c68086f62921f027/deps/libchdr/deps/zlib-1.3.1/LICENSE); zstd is [BSD-3-Clause](https://github.com/libretro/pcsx_rearmed/blob/050981b6eeb715f142854f57c68086f62921f027/deps/libchdr/deps/zstd-1.5.6/LICENSE); libretro-common files carry MIT notices. | The device log reports `DYNAREC: 0` and `-DDRC_DISABLE`; neither lightrec nor GNU Lightning was observed. This exclusion must be rechecked for every release configuration. Parent remains GPL-2.0-or-later. |
-| Genesis Plus GX | NTSC filters are [LGPL-2.1-or-later](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/core/ntsc/license.txt); Tremor is [BSD-3-Clause](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/core/sound/tremor/COPYING); libchdr is [BSD-3-Clause](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/libretro/deps/libchdr/LICENSE.txt); LZMA SDK is [public domain](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/libretro/deps/lzma-19.00/LICENSE); zlib is zlib; zstd is [BSD-3-Clause](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/libretro/deps/zstd/LICENSE); libretro-common files carry MIT notices. | minimp3 and the standalone libFLAC tree were not observed, although libchdr's dr_flac code was. None of these permissive choices overrides the core's controlling no-sale/no-commercial-product terms. |
+| Genesis Plus GX (historical; removed) | The old build had LGPL, BSD, zlib, zstd, LZMA, and MIT nested terms under a controlling non-commercial license. | Not present in build 11; retain this row only as a reintroduction warning. |
+| BlastEm | GPL-3.0-or-later parent; bundled zlib is under its zlib notice (`zlib/LICENSE`). The local tvOS shim disables desktop terminal, UI-debug, and render-thread hooks but does not add third-party code. | Package GPL and zlib texts, the exact fork pin, shim, generated-source inputs, and build recipe. Counsel must review GPLv3/Apple and combined-work treatment. |
+| Gearsystem | GPL-3.0-or-later parent; the compiled miniz source includes an MIT notice for RAD Game Tools, Valve, Rich Geldreich, and Tenacious Software. | The automatic filename scan does not discover a license embedded only in `miniz.c`; reproduce that complete notice explicitly before external release. |
 | Beetle PCE Fast | The observed families are libchdr BSD-3-Clause, LZMA public domain, zlib, zstd BSD-3-Clause, Tremor BSD-3-Clause, and libretro-common MIT; the pinned [libchdr license](https://github.com/libretro/beetle-pce-fast-libretro/blob/0bc6c86928343ca4202c5b6ef33fa4387c47fc12/deps/libchdr/LICENSE.txt) anchors that snapshot. | Include every family notice, including dr_flac MIT-0. Parent remains GPL-2.0-or-later. |
 | Beetle Saturn | The observed families are libchdr BSD-3-Clause, LZMA public domain, zlib, zstd BSD-3-Clause, Tremor BSD-3-Clause, and libretro-common MIT; the pinned [libchdr license](https://github.com/libretro/beetle-saturn-libretro/blob/6f0cb9d1b9689601cd7dbf08e992d232304f50f7/deps/libchdr/LICENSE.txt) anchors that snapshot. | Include every family notice, including dr_flac MIT-0. Parent remains GPL-2.0-or-later. |
 | Beetle VB | Compiled libretro-common files carry file-level MIT terms. | Parent remains GPL-2.0-or-later. |

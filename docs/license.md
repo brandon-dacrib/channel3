@@ -1,6 +1,6 @@
 # Third-party licensing ledger
 
-**Status:** living compliance record; current 23-core bundle is **STOP SHIP** for
+**Status:** living compliance record; current 24-core bundle is **STOP SHIP** for
 commercial App Store and external TestFlight distribution\
 **Last reviewed:** July 17, 2026
 
@@ -57,12 +57,11 @@ The official libretro buildbot is a binary distribution service, not a license g
 
 Twenty-three additional cores were added as pinned `Vendor/` submodules to cover every platform in RomM's EmulatorJS catalogue that the software-rendered EmulatorKit frontend can host. Exact commits and artifact names are in the `LibretroCores/*-core.json` manifests; per-core notices are in `LibretroCores/NOTICE.md`. Every row below is a **shipping candidate at most**: no core is release-approved until its full admission record (below) is completed. None of these cores' optional BIOS/firmware files are distributed.
 
-**Update, later on July 16, 2026:** the maintainer decided to drop 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) support rather than carry their unresolved non-commercial terms. Those three cores were removed from the bundle, the build table, and the `Vendor/` submodules; their rows below are retained as the evaluation record with status downgraded to Reference only. Genesis Plus GX (also non-commercial) remains in the current Release target, but no App Store or external TestFlight distribution posture is approved; it stays blocked for every commercial release.
+**Update, later on July 16, 2026:** the maintainer decided to drop 3DO (Opera), Arcade (MAME 2003-Plus), and Sega CD/32X (PicoDrive) support rather than carry their unresolved non-commercial terms. Those three cores were removed from the bundle, the build table, and the `Vendor/` submodules; their rows below are retained as the evaluation record with status downgraded to Reference only.
 
-**Commercial replacement decision, July 17, 2026:** remove Snes9x and Genesis Plus
-GX and evaluate bsnes (SNES), BlastEm (Genesis), and Gearsystem (SMS/GG) as their
-replacements. The decision is documented but not implemented: `main` still embeds the
-blocked cores. The replacement candidates allow charging under GPLv3, but remain
+**Commercial replacement implementation, July 17, 2026:** Snes9x and Genesis Plus
+GX were removed; bsnes (SNES), BlastEm (Genesis), and Gearsystem (SMS/GG) are their
+pinned replacements. The replacements allow charging under GPLv3, but remain
 unapproved for App Store distribution pending the Apple/GPL and complete-closure
 review in [`app-store-license-review.md`](app-store-license-review.md).
 
@@ -72,15 +71,17 @@ review in [`app-store-license-review.md`](app-store-license-review.md).
 | [PUAE](https://github.com/libretro/libretro-uae), [Stella 2014](https://github.com/libretro/stella2014-libretro), [Atari800](https://github.com/libretro/libretro-atari800), [ProSystem](https://github.com/libretro/prosystem-libretro), [VICE](https://github.com/libretro/vice-libretro), [PrBoom](https://github.com/libretro/libretro-prboom), [DOSBox Pure](https://github.com/schellingb/dosbox-pure), [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed), Beetle NGP/PC-FX/PCE-Fast/Saturn/VB/WonderSwan | Platform cores | Manifest commits | GPL-2.0 per each pinned `COPYING`/`LICENSE` | Shipping candidate | Same GPL aggregation/linking review and source-offer duties as the Gambatte closure decision. |
 | [Virtual Jaguar](https://github.com/libretro/virtualjaguar-libretro), [Gearcoleco](https://github.com/drhelius/Gearcoleco), [melonDS](https://github.com/libretro/melonDS) | Platform cores | Manifest commits | GPL-3.0 per each pinned `LICENSE` | Shipping candidate | GPL-3.0 review including App Store anti-tivoization/terms analysis before store release. |
 | [Handy](https://github.com/libretro/libretro-handy) | Atari Lynx core | Manifest commit | zlib-style permissive per source headers | Shipping candidate | Retain header notices in attribution inventory. |
+| [bsnes](https://github.com/libretro/bsnes) | SNES core | `591b7e13b6914beffaa01084e4c0b7a5d9cc0673` | GPL-3.0-only; SameBoy subtree MIT | Shipping candidate | Resolve GPLv3/App Store and combined-work gates; reconcile libco/nall file-level notices. |
+| [BlastEm](https://github.com/highscore-emu/blastem-highscore) | Genesis/Mega Drive core | `bcd8eed619e7eb3443ad52255753c9a0b0d4dba2` | GPL-3.0-or-later; bundled zlib notice | Shipping candidate | Resolve GPLv3/App Store and combined-work gates; ship exact fork, shim, generated inputs, and build recipe. |
+| [Gearsystem](https://github.com/drhelius/Gearsystem) | Master System/Game Gear/SG-1000 core | `8f78e5045abc809ee8ff94034ffe8505a66655a3` | GPL-3.0-or-later; miniz MIT | Shipping candidate | Resolve GPLv3/App Store and combined-work gates; explicitly reproduce miniz's source-header MIT notice. |
 | [Opera](https://github.com/libretro/opera-libretro) | Was: 3DO core | Evaluated at commit `1edda8a2a6c6b9ae259d5c7cd7d54dcba9ee7e32` | Modified LGPL with FreeDO non-commercial notes taking precedence ([pinned source header](https://github.com/libretro/opera-libretro/blob/1edda8a2a6c6b9ae259d5c7cd7d54dcba9ee7e32/libopera/opera_arm.c)) | Reference only — **removed from build July 16, 2026** | Re-adding requires owner approval for the FreeDO terms or a differently licensed 3DO core (none known). |
 | [MAME 2003-Plus](https://github.com/libretro/mame2003-plus-libretro) | Was: Arcade core | Evaluated at commit `2cca4441706b952c2eaf8264713b53fd5452e0bd` | MAME 0.78 non-commercial license ([pinned LICENSE.md](https://github.com/libretro/mame2003-plus-libretro/blob/2cca4441706b952c2eaf8264713b53fd5452e0bd/LICENSE.md)); selling not allowed | Reference only — **removed from build July 16, 2026** | Candidate replacement: current MAME libretro core (GPL-2.0+ since 2016), pending size/performance/ROM-set review. |
 | [PicoDrive](https://github.com/libretro/picodrive) | Was: Sega 32X/CD core | Evaluated at commit `f0d4a0118a9733a1f10bce5a4ac772c474f9300d` | Custom MAME-style non-commercial license ([pinned COPYING](https://github.com/libretro/picodrive/blob/f0d4a0118a9733a1f10bce5a4ac772c474f9300d/COPYING)) | Reference only — **removed from build July 16, 2026** | No differently licensed 32X/Sega CD libretro core is known; re-adding requires permission. |
-| [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) | Genesis/SMS/GG core | Manifest commit | Custom non-commercial license per [pinned LICENSE.txt](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt) (no sale, no commercial product) | **Blocked for commercial distribution** | Exclude from any paid product; complete-source duty for modified redistributions applies. Candidate replacements: BlastEm (GPL-3.0, Genesis) and Gearsystem (GPL-3.0, SMS/GG). |
+| [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) | Was: Genesis/SMS/GG core | Evaluated manifest commit | Custom non-commercial license per [pinned LICENSE.txt](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt) | Reference only — **removed July 17, 2026** | Do not reintroduce without commercial permission. |
 
 For paid or otherwise commercial distribution (see `pricing-and-marketing.md`), the
-confirmed Snes9x and Genesis Plus GX removal must be implemented before another
-external build. Candidate replacements are bsnes for SNES, BlastEm for Genesis, and
-Gearsystem for SMS/GG. Their GPLv3 terms allow charging but do not themselves resolve
+Snes9x and Genesis Plus GX removal is complete in source. Their GPLv3 replacements
+allow charging but do not themselves resolve
 the separate App Store distribution conflict.
 
 ## Gambatte closure decision

@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** July 16, 2026
+**Updated:** July 17, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -51,14 +51,14 @@ video frames, controller input, and audio submission.
   every platform display name is constrained to one line.
 - Shared `EmulatorKit` libretro host, including frame rendering, input polling, and
   audio-frame submission.
-- Gambatte and Snes9x source integrations, with their notices recorded in
+- Gambatte, bsnes, BlastEm, and Gearsystem source integrations, with their notices recorded in
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 - Source-built tvOS cores for the EmulatorJS platforms the software-rendered frontend
   can host (July 16, 2026 expansion, revised the same day): mGBA, PUAE, Stella 2014,
   Atari800, ProSystem, Virtual Jaguar, Handy, VICE x64sc, Gearcoleco, PrBoom,
-  DOSBox Pure, melonDS, PCSX-ReARMed, Genesis Plus GX, and the Beetle
-  NGP/PC-FX/PCE-Fast/Saturn/VB/WonderSwan cores, joining Gambatte, Snes9x, and
-  FCEUmm (23 bundled cores total). Each comes from a pinned `Vendor/` submodule built
+  DOSBox Pure, melonDS, PCSX-ReARMed, and the Beetle
+  NGP/PC-FX/PCE-Fast/Saturn/VB/WonderSwan cores, joining Gambatte, bsnes,
+  BlastEm, Gearsystem, and FCEUmm (24 bundled cores total). Each comes from a pinned `Vendor/` submodule built
   by the table-driven `Scripts/build-libretro-cores.sh`, is embedded as an app
   framework, and is described by a `LibretroCores/*-core.json` manifest.
 - Deliberately unsupported platforms (each shows the explicit missing-core message):
@@ -66,8 +66,8 @@ video frames, controller input, and audio submission.
   CGImage-based frontend cannot host; and 3DO (Opera), Arcade (MAME 2003-Plus), and
   Sega CD/32X (PicoDrive), whose cores were built and qualified but then dropped over
   unresolved non-commercial license terms — see the evaluation record in
-  [`license.md`](license.md). Genesis Plus GX (also non-commercial) remains bundled
-  for Genesis/Master System/Game Gear under the current free-distribution posture.
+  [`license.md`](license.md). Snes9x and Genesis Plus GX were also removed from every
+  build/embed/runtime path; bsnes, BlastEm, and Gearsystem replace their supported systems.
 - The libretro host now registers the single-sample audio callback (forwarding into
   the batch buffer) and advertises frame-dupe support, both required by several of
   the newly bundled cores.
@@ -107,6 +107,26 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Commercial-core replacement (July 17, 2026)
+
+- Removed the Snes9x and Genesis Plus GX submodules, build recipes, manifests,
+  framework outputs, embed entries, runtime enum cases, routing, and smoke-test entries.
+- Pinned bsnes `591b7e13b6914beffaa01084e4c0b7a5d9cc0673`, BlastEm
+  `bcd8eed619e7eb3443ad52255753c9a0b0d4dba2`, and Gearsystem
+  `8f78e5045abc809ee8ff94034ffe8505a66655a3` as GPL replacements.
+- All six replacement artifacts (arm64 tvOS device and arm64 tvOS simulator) built
+  from source and passed `LC_BUILD_VERSION` platform and `retro_init` export checks.
+- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest and 5 Swift
+  Testing checks. A complete generic tvOS Simulator build passed with exactly 24
+  frameworks and a checksum-valid 121-file `Legal/` resource tree.
+- The signed `Romm5TVTests` suite passed all three tests on the booted Apple TV 4K
+  simulator; every one of the 24 frameworks loaded and completed core initialization.
+- Build 11 packages 24 core frameworks. Its archive/TestFlight result is recorded
+  after upload; TestFlight upload is for internal qualification only and does not
+  clear the remaining App Store license gates.
+- The app build now packages discoverable upstream license files, core manifests,
+  exact source pins, and hashes under its `Legal/` resource directory.
 
 ### Controller-mapping visuals (July 16, 2026)
 
@@ -231,7 +251,8 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 - Selecting a real library game now downloads a local session copy and opens a
   generic Libretro gameplay view. Its core resolver uses RomM's EmulatorJS
   catalogue as the baseline. GB/GBC uses the pinned Gambatte core;
-  SNES uses Snes9x. Other mapped EmulatorJS cores deliberately show a clear
+  SNES uses bsnes, Genesis uses BlastEm, and Master System/Game Gear use Gearsystem.
+  Other mapped EmulatorJS cores deliberately show a clear
   missing-core error before a ROM is downloaded until each core has passed the
   project’s source, licensing, tvOS build, and runtime-qualification gates.
 - The current simulator target is Apple TV 4K (3rd generation), tvOS 26.5,
@@ -266,7 +287,8 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   the host to Apple TV clients.
 - Emulator tests cover the deterministic fixture and lifecycle preconditions, not a
   full real-core hardware matrix.
-- TestFlight build 10 exposed missing dSYMs for all 23 bundled core frameworks. This
+- TestFlight build 10 exposed missing dSYMs for all 23 bundled core frameworks. Build
+  11 has 24 core frameworks and the same symbol-publication gate remains. This
   does not block beta distribution, but a production crash inside a core cannot be
   fully symbolicated. The required build, UUID-validation, and archive checks are
   documented in [`core-build-learnings.md`](core-build-learnings.md#next-release-task-generate-matching-core-dsyms).

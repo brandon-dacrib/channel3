@@ -1,0 +1,26 @@
+{
+  "id": "gearsystem",
+  "displayName": "Gearsystem",
+  "systems": [
+    "Sega Master System",
+    "Game Gear",
+    "SG-1000"
+  ],
+  "extensions": [
+    "sms",
+    "gg",
+    "sg"
+  ],
+  "license": "GPL-3.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/drhelius/Gearsystem.git",
+    "commit": "8f78e5045abc809ee8ff94034ffe8505a66655a3"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "gearsystem_libretro_tvos.dylib"
+    }
+  }
+}

@@ -10,7 +10,7 @@ esac
 # dylib|framework executable name (must match BundledLibretroCore)|bundle identifier suffix
 readonly cores=(
   'gambatte_libretro_tvos.dylib|GambatteCore|gambatte'
-  'snes9x_libretro_tvos.dylib|Snes9xCore|snes9x'
+  'bsnes_libretro_tvos.dylib|BsnesCore|bsnes'
   'fceumm_libretro_tvos.dylib|FCEummCore|fceumm'
   'mgba_libretro_tvos.dylib|MGbaCore|mgba'
   'puae_libretro_tvos.dylib|PUAECore|puae'
@@ -27,7 +27,8 @@ readonly cores=(
   'melonds_libretro_tvos.dylib|MelonDSCore|melonds'
   'mednafen_pcfx_libretro_tvos.dylib|MednafenPCFXCore|mednafenpcfx'
   'pcsx_rearmed_libretro_tvos.dylib|PCSXReARMedCore|pcsxrearmed'
-  'genesis_plus_gx_libretro_tvos.dylib|GenesisPlusGXCore|genesisplusgx'
+  'blastem_libretro_tvos.dylib|BlastEmCore|blastem'
+  'gearsystem_libretro_tvos.dylib|GearsystemCore|gearsystem'
   'mednafen_pce_fast_libretro_tvos.dylib|MednafenPCEFastCore|mednafenpcefast'
   'mednafen_saturn_libretro_tvos.dylib|MednafenSaturnCore|mednafensaturn'
   'mednafen_vb_libretro_tvos.dylib|MednafenVBCore|mednafenvb'
@@ -37,14 +38,16 @@ readonly cores=(
 if [[ ! -f "$core_directory/gambatte_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-gambatte-core.sh"
 fi
-if [[ ! -f "$core_directory/snes9x_libretro_tvos.dylib" ]]; then
-  bash "$PROJECT_DIR/Scripts/build-snes9x-core.sh"
-fi
 if [[ ! -f "$core_directory/fceumm_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-fceumm-core.sh"
 fi
-if [[ ! -f "$core_directory/mednafen_wswan_libretro_tvos.dylib" ]]; then
+if [[ ! -f "$core_directory/mednafen_wswan_libretro_tvos.dylib" || \
+      ! -f "$core_directory/bsnes_libretro_tvos.dylib" || \
+      ! -f "$core_directory/gearsystem_libretro_tvos.dylib" ]]; then
   bash "$PROJECT_DIR/Scripts/build-libretro-cores.sh"
+fi
+if [[ ! -f "$core_directory/blastem_libretro_tvos.dylib" ]]; then
+  bash "$PROJECT_DIR/Scripts/build-blastem-core.sh"
 fi
 
 embed_core_framework() {
@@ -91,3 +94,5 @@ done
 # Xcode may have already created the app wrapper before this embedding phase.
 # Clear the wrapper as well so the final signing pass sees a metadata-free app.
 xattr -cr "$TARGET_BUILD_DIR/$WRAPPER_NAME"
+
+bash "$PROJECT_DIR/Scripts/embed-license-notices.sh"

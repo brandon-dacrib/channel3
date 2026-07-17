@@ -118,8 +118,8 @@ Treat this as one pipeline change across all four core build entry points:
 3. Fail the release build when the framework and dSYM UUID sets differ. Compare both
    sides with `dwarfdump --uuid`; checking only that a `.dSYM` directory exists is not
    sufficient.
-4. Archive a signed Release and require 24 matching dSYM bundles: one for `Romm5TV`
-   and one for each of the 23 embedded cores. Verify the archive with
+4. Archive a signed Release and require 25 matching dSYM bundles: one for `Romm5TV`
+   and one for each of the 24 embedded cores. Verify the archive with
    `dwarfdump --verify` before uploading.
 5. Export a later TestFlight build and confirm App Store Connect reports no
    core-framework `Upload Symbols Failed` warnings. Keep the existing per-core smoke
@@ -136,11 +136,9 @@ linked): [Snes9x](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51
 [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX/blob/fa4dca561e08d5be9077419f7b255e1da213ed21/LICENSE.txt).
 Opera, MAME 2003-Plus, and PicoDrive were **dropped from the bundle the same
 day** (their platforms — 3DO, Arcade, Sega CD/32X — are unsupported for now);
-Snes9x and Genesis Plus GX remain in the current source and stay blocked for
-any commercial release. On July 17 the maintainer confirmed that the commercial
-product will remove them and evaluate bsnes (GPL-3.0-only) for SNES, BlastEm
-(GPL-3.0-or-later) for Genesis, and Gearsystem (GPL-3.0-or-later) for SMS/GG.
-That decision has not yet been implemented. These candidates permit charging but
+Snes9x and Genesis Plus GX were removed from the build on July 17 and replaced by
+bsnes (GPL-3.0-only) for SNES, BlastEm (GPL-3.0-or-later) for Genesis, and
+Gearsystem (GPL-3.0-or-later) for SMS/GG. These replacements permit charging but
 retain the separate GPL/App-Store review gate. Current MAME (GPL-2.0+) remains the
 known substitution path for Arcade; no
 differently licensed 3DO or Sega CD/32X core is known. Details in

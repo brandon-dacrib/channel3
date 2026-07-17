@@ -2,13 +2,14 @@
 # Builds the additional EmulatorJS default cores from pinned Vendor submodules
 # for tvOS device and simulator into .build/cores. Usage:
 #   bash Scripts/build-libretro-cores.sh [core-id ...]
-# With no arguments every core in the table is built. Gambatte, Snes9x, and
-# FCEUmm keep their original dedicated scripts.
+# With no arguments every core in the table is built. Gambatte, FCEUmm, and
+# BlastEm keep dedicated scripts.
 set -uo pipefail
 
 readonly core_output_dir="${CORE_OUTPUT_DIR:-$PWD/.build/cores}"
 readonly log_dir="${CORE_LOG_DIR:-$PWD/.build/corelogs}"
-readonly jobs="$(sysctl -n hw.ncpu)"
+jobs="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+readonly jobs
 readonly tvos_sdk="$(xcrun --sdk appletvos --show-sdk-path)"
 readonly tvos_simulator_sdk="$(xcrun --sdk appletvsimulator --show-sdk-path)"
 
@@ -31,7 +32,8 @@ readonly core_table=(
   'melonds|MelonDS|.|Makefile|c9550d18923fe86a5ad9faa159399b55c12b47f1||'
   'mednafen_pcfx|BeetlePCFX|.|Makefile|650c30ea2203636a1716675854d11c608ed6eacc||'
   'pcsx_rearmed|PCSXReARMed|.|Makefile.libretro|050981b6eeb715f142854f57c68086f62921f027||'
-  'genesis_plus_gx|GenesisPlusGX|.|Makefile.libretro|fa4dca561e08d5be9077419f7b255e1da213ed21||'
+  'bsnes|Bsnes|.|Makefile|591b7e13b6914beffaa01084e4c0b7a5d9cc0673||-Wno-invalid-specialization'
+  'gearsystem|Gearsystem|platforms/libretro|Makefile|8f78e5045abc809ee8ff94034ffe8505a66655a3||'
   'mednafen_pce_fast|BeetlePCEFast|.|Makefile|0bc6c86928343ca4202c5b6ef33fa4387c47fc12||-Dfdopen=fdopen'
   'mednafen_saturn|BeetleSaturn|.|Makefile|6f0cb9d1b9689601cd7dbf08e992d232304f50f7||'
   'mednafen_vb|BeetleVB|.|Makefile|38e7a0ec9ac7079ca1c1e3dd9aaf5b56f527efca||'
@@ -57,8 +59,8 @@ build_slice() {
   clean_vendor_objects "$vendor"
   local make_args=(-C "Vendor/$vendor/$makedir" -f "$makefile" platform=tvos-arm64 -j "$jobs"
     IOSSDK="$sdk"
-    CC="cc -target $target -isysroot $sdk $cc_extra"
-    CXX="c++ -target $target -isysroot $sdk $cc_extra")
+    CC="cc -target $target -isysroot $sdk -g $cc_extra"
+    CXX="c++ -target $target -isysroot $sdk -g $cc_extra")
   [[ -n "$extra" ]] && make_args+=("$extra")
   if ! make "${make_args[@]}" >"$log" 2>&1; then
     echo "FAIL $id build ($log)"

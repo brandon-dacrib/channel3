@@ -1,0 +1,24 @@
+{
+  "id": "blastem",
+  "displayName": "BlastEm",
+  "systems": [
+    "Sega Genesis/Mega Drive"
+  ],
+  "extensions": [
+    "md",
+    "bin",
+    "gen"
+  ],
+  "license": "GPL-3.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/highscore-emu/blastem-highscore.git",
+    "commit": "bcd8eed619e7eb3443ad52255753c9a0b0d4dba2"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "blastem_libretro_tvos.dylib"
+    }
+  }
+}

@@ -1,7 +1,9 @@
 # Third-party notices
 
 > **Release status (July 17, 2026): STOP SHIP for paid App Store and external
-> TestFlight distribution.** This file is a summary, not yet the complete notice set
+> TestFlight distribution.** The express non-commercial cores have been removed,
+> but Apple/GPL/AGPL, combined-work, exact-source, and trademark gates remain. This
+> file is a summary, not yet the complete notice set
 > required by the actual binary closure. See
 > [`docs/app-store-license-review.md`](docs/app-store-license-review.md) for exact
 > pinned license links, Apple/GPL analysis, and required remediation, and
@@ -37,13 +39,15 @@ GPL-2.0-only; the complete upstream license is retained in
 `Vendor/Gambatte/COPYING`. The bundled module is built from this pinned source
 for each Apple device and simulator platform.
 
-## Snes9x libretro core
+## SNES, Genesis, Master System, and Game Gear replacements
 
-The current tvOS Release target embeds Snes9x from pinned source
-commit `b5cc7651f9fc02189cb51b5a43848877db5aec42`. Its upstream license includes
-non-commercial restrictions; therefore it is not release-approved and must not
-be included in a commercial distribution. The complete upstream notice is
-retained in `Vendor/Snes9x/LICENSE`.
+The commercial build uses bsnes commit
+`591b7e13b6914beffaa01084e4c0b7a5d9cc0673` (GPL-3.0-only) for SNES,
+BlastEm commit `bcd8eed619e7eb3443ad52255753c9a0b0d4dba2`
+(GPL-3.0-or-later) for Genesis/Mega Drive, and Gearsystem commit
+`8f78e5045abc809ee8ff94034ffe8505a66655a3` (GPL-3.0-or-later) for
+Master System, Game Gear, and SG-1000. Snes9x and Genesis Plus GX are no
+longer submodules, build inputs, embedded frameworks, or runtime choices.
 
 ## FCEUmm libretro core
 
@@ -62,20 +66,18 @@ the license notices are summarized in
 mGBA (MPL-2.0); PUAE, Stella 2014, Atari800, ProSystem, VICE x64sc, PrBoom,
 DOSBox Pure, PCSX-ReARMed, and the Beetle/Mednafen NGP, PC-FX, PCE Fast,
 Saturn, VB, and WonderSwan cores (GPL-2.0); Virtual Jaguar, Gearcoleco, and
-melonDS (GPL-3.0); Handy (zlib-style).
+melonDS, bsnes, BlastEm, and Gearsystem (GPL-3.0 family); Handy (zlib-style).
 
-The Genesis Plus GX (Sega Genesis/Master System/Game Gear) core carries
-non-commercial license terms. Like Snes9x above, it is not release-approved
-for any commercial distribution; see the compliance ledger in
-[`docs/license.md`](docs/license.md). The Opera (3DO), MAME 2003-Plus
+Snes9x and Genesis Plus GX were removed from the commercial build because their
+licenses prohibit commercial use. The Opera (3DO), MAME 2003-Plus
 (Arcade), and PicoDrive (Sega CD/32X) cores were evaluated and then removed
 from the bundle over the same concern; those platforms are currently
 unsupported.
 
-The maintainer confirmed on July 17, 2026 that the commercial product will remove
-Snes9x and Genesis Plus GX and evaluate bsnes, BlastEm, and Gearsystem as
-replacements. That decision is not yet implemented in `main`; this summary therefore
-continues to describe the binaries currently embedded by the Release target.
+At build time `Scripts/embed-license-notices.sh` also places every discoverable
+`LICENSE`, `COPYING`, `NOTICE`, and `AUTHORS` file from the 24 bundled source trees,
+their provenance manifests, and hashes inside `Legal/` in the app bundle. File-level
+and generated-input notice closure still requires final review.
 
 ## User-supplied content
 

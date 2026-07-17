@@ -31,9 +31,9 @@ xcodebuild -project Romm5TV.xcodeproj -scheme Romm5TV -configuration Debug \
 # Build libretro cores from pinned submodules into .build/cores
 # (needs `git submodule update --init --recursive` first)
 bash Scripts/build-gambatte-core.sh   # GB/GBC
-bash Scripts/build-snes9x-core.sh     # SNES
 bash Scripts/build-fceumm-core.sh     # NES
-bash Scripts/build-libretro-cores.sh  # all other cores (table-driven); pass core ids to build a subset
+bash Scripts/build-blastem-core.sh    # Genesis/Mega Drive
+bash Scripts/build-libretro-cores.sh  # all other cores, including bsnes and Gearsystem
 ```
 
 `Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml` — edit the spec and regenerate (`xcodegen generate --spec project-ios.yml`) rather than hand-editing that project.
@@ -59,7 +59,7 @@ Two app targets share one local Swift package:
 
 ### Libretro cores
 
-Every core is a git submodule under `Vendor/` pinned to an exact commit — the build scripts assert the checked-out SHA and fail otherwise. `Scripts/build-libretro-cores.sh` is a table-driven builder for all cores beyond the original three (per-core make args and compiler flags live in its table). Xcode pre-build phases (`Scripts/embed-libretro-cores.sh`, `Scripts/embed-ios-libretro-cores.sh`) build any missing cores and embed them as frameworks. Per-core provenance manifests live in `LibretroCores/*-core.json`. Deliberately unsupported platforms: N64 and PSP (cores need GL/Vulkan hardware rendering the software frontend can't host) and 3DO, Arcade, Sega CD/32X (cores dropped over non-commercial license terms — see `docs/license.md` before re-adding). See `docs/core-build-learnings.md` before touching core builds.
+Every core is a git submodule under `Vendor/` pinned to an exact commit — the build scripts assert the checked-out SHA and fail otherwise. `Scripts/build-libretro-cores.sh` is the table-driven builder; BlastEm, Gambatte, and FCEUmm have dedicated scripts. Xcode build phases build any missing cores, embed the framework allowlist, and package legal notices/provenance. Per-core provenance manifests live in `LibretroCores/*-core.json`. Snes9x and Genesis Plus GX were removed over commercial-use prohibitions; do not reintroduce them. Deliberately unsupported platforms: N64 and PSP (cores need GL/Vulkan hardware rendering the software frontend can't host) and 3DO, Arcade, Sega CD/32X (cores dropped over non-commercial license terms — see `docs/license.md` before re-adding). See `docs/core-build-learnings.md` before touching core builds.
 
 ### Licensing ledger
 

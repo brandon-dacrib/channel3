@@ -577,7 +577,7 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
     // for Game Boy Advance.
     case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
     case "gba", "game-boy-advance": .mgba
-    case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .snes9x
+    case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .bsnes
     case "nes", "nintendo-entertainment-system", "famicom": .fceumm
     case "3do": .opera
     case "amiga": .puae
@@ -598,7 +598,8 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
     case "playstation", "ps1", "psx": .pcsxRearmed
     case "psp", "playstation-portable": .ppsspp
     case "sega-32x", "sega-cd", "mega-cd": .picodrive
-    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis", "master-system", "game-gear": .genesisPlusGX
+    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis": .blastem
+    case "master-system", "sega-master-system", "game-gear", "sega-game-gear", "sg-1000", "sg1000": .gearsystem
     case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
     case "sega-saturn", "saturn": .mednafenSaturn
     case "virtual-boy": .mednafenVb

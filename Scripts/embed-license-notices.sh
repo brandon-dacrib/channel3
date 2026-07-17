@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Copies the complete discoverable license files and exact source pins for the
+# bundled binary closure into the app. This supplements, rather than replaces,
+# the reviewed THIRD_PARTY_NOTICES summary.
+set -euo pipefail
+
+readonly legal_path="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/Legal"
+readonly licenses_path="$legal_path/ThirdPartyLicenses"
+readonly manifests_path="$legal_path/CoreManifests"
+readonly bundled_vendors=(
+  Gambatte Bsnes FCEUmm MGBA PUAE Stella2014 Atari800 ProSystem
+  VirtualJaguar Handy VICE Gearcoleco PrBoom DOSBoxPure BeetleNGP
+  MelonDS BeetlePCFX PCSXReARMed BlastEm Gearsystem BeetlePCEFast
+  BeetleSaturn BeetleVB BeetleWSwan
+)
+
+test -n "$TARGET_BUILD_DIR"
+test -n "$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+rm -rf "$legal_path"
+mkdir -p "$licenses_path" "$manifests_path"
+
+cp -X "$PROJECT_DIR/LICENSE" "$legal_path/romm5-AGPL-3.0.txt"
+cp -X "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$legal_path/THIRD_PARTY_NOTICES.md"
+cp -X "$PROJECT_DIR"/LibretroCores/*-core.json "$manifests_path/"
+
+for vendor_name in "${bundled_vendors[@]}"; do
+  vendor_path="$PROJECT_DIR/Vendor/$vendor_name"
+  test -d "$vendor_path"
+  while IFS= read -r -d '' notice_path; do
+    relative_path="${notice_path#"$vendor_path/"}"
+    destination="$licenses_path/$vendor_name/$relative_path"
+    mkdir -p "$(dirname "$destination")"
+    cp -X "$notice_path" "$destination"
+  done < <(find "$vendor_path" -type f \( \
+    -iname 'COPYING*' -o -iname 'LICENSE*' -o -iname 'LICENCE*' -o \
+    -iname 'NOTICE*' -o -iname 'AUTHORS*' \) -print0)
+done
+
+{
+  echo "romm5 commit: $(git -C "$PROJECT_DIR" rev-parse HEAD)"
+  echo "build number: ${CURRENT_PROJECT_VERSION:-unknown}"
+  echo
+  git -C "$PROJECT_DIR" submodule status --recursive
+} > "$legal_path/SOURCE_PROVENANCE.txt"
+
+find "$legal_path" -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 shasum -a 256 \
+  > "$legal_path/SHA256SUMS"

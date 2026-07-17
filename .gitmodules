@@ -1,6 +1,3 @@
-[submodule "Vendor/Snes9x"]
-	path = Vendor/Snes9x
-	url = https://github.com/snes9xgit/snes9x.git
 [submodule "Vendor/Gambatte"]
 	path = Vendor/Gambatte
 	url = https://github.com/libretro/gambatte-libretro.git
@@ -52,9 +49,6 @@
 [submodule "Vendor/PCSXReARMed"]
 	path = Vendor/PCSXReARMed
 	url = https://github.com/libretro/pcsx_rearmed.git
-[submodule "Vendor/GenesisPlusGX"]
-	path = Vendor/GenesisPlusGX
-	url = https://github.com/libretro/Genesis-Plus-GX.git
 [submodule "Vendor/BeetlePCEFast"]
 	path = Vendor/BeetlePCEFast
 	url = https://github.com/libretro/beetle-pce-fast-libretro.git
@@ -67,3 +61,12 @@
 [submodule "Vendor/BeetleWSwan"]
 	path = Vendor/BeetleWSwan
 	url = https://github.com/libretro/beetle-wswan-libretro.git
+[submodule "Vendor/Bsnes"]
+	path = Vendor/Bsnes
+	url = https://github.com/libretro/bsnes.git
+[submodule "Vendor/Gearsystem"]
+	path = Vendor/Gearsystem
+	url = https://github.com/drhelius/Gearsystem.git
+[submodule "Vendor/BlastEm"]
+	path = Vendor/BlastEm
+	url = https://github.com/highscore-emu/blastem-highscore.git

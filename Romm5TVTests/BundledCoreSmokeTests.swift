@@ -14,6 +14,13 @@ final class BundledCoreSmokeTests: XCTestCase {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "turbografx16--1"), .mednafenPceFast)
     }
 
+    func testCommerciallyRestrictedCoresAreReplaced() {
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "snes"), .bsnes)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "genesis"), .blastem)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "master-system"), .gearsystem)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "game-gear"), .gearsystem)
+    }
+
     /// The cores the tvOS app bundles today. The remaining
     /// `BundledLibretroCore` cases are unbundled on purpose: EmulatorJS
     /// alternates for an already-covered platform, cores that require
@@ -21,10 +28,10 @@ final class BundledCoreSmokeTests: XCTestCase {
     /// or cores dropped for non-commercial license terms (Opera,
     /// MAME 2003-Plus, PicoDrive).
     private static let bundledCores: [BundledLibretroCore] = [
-        .gambatte, .snes9x, .fceumm, .mgba, .puae,
+        .gambatte, .bsnes, .fceumm, .mgba, .puae,
         .stella2014, .atari800, .prosystem, .virtualJaguar, .handy,
         .viceX64sc, .gearColeco, .prboom, .dosboxPure, .mednafenNgp,
-        .melonds, .mednafenPcfx, .pcsxRearmed, .genesisPlusGX,
+        .melonds, .mednafenPcfx, .pcsxRearmed, .blastem, .gearsystem,
         .mednafenPceFast, .mednafenSaturn, .mednafenVb, .mednafenWswan
     ]
 

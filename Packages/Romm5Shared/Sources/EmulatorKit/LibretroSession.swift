@@ -20,8 +20,9 @@ public struct GameInput: Sendable {
 }
 
 public enum BundledLibretroCore: String, CaseIterable, Sendable {
-    case snes9x
     case bsnes
+    case blastem
+    case gearsystem
     case fceumm
     case nestopia
     case gambatte
@@ -50,7 +51,6 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
     case pcsxRearmed
     case ppsspp
     case picodrive
-    case genesisPlusGX
     case mednafenPceFast
     case mednafenSaturn
     case yabause
@@ -59,8 +59,9 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
 
     public var frameworkName: String {
         switch self {
-        case .snes9x: "Snes9xCore"
         case .bsnes: "BsnesCore"
+        case .blastem: "BlastEmCore"
+        case .gearsystem: "GearsystemCore"
         case .fceumm: "FCEummCore"
         case .nestopia: "NestopiaCore"
         case .gambatte: "GambatteCore"
@@ -89,7 +90,6 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         case .pcsxRearmed: "PCSXReARMedCore"
         case .ppsspp: "PPSSPPCore"
         case .picodrive: "PicoDriveCore"
-        case .genesisPlusGX: "GenesisPlusGXCore"
         case .mednafenPceFast: "MednafenPCEFastCore"
         case .mednafenSaturn: "MednafenSaturnCore"
         case .yabause: "YabauseCore"
@@ -100,8 +100,9 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .snes9x: "Snes9x"
         case .bsnes: "bsnes"
+        case .blastem: "BlastEm"
+        case .gearsystem: "Gearsystem"
         case .fceumm: "FCEUmm"
         case .nestopia: "Nestopia"
         case .gambatte: "Gambatte"
@@ -130,7 +131,6 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         case .pcsxRearmed: "PCSX-ReARMed"
         case .ppsspp: "PPSSPP"
         case .picodrive: "PicoDrive"
-        case .genesisPlusGX: "Genesis Plus GX"
         case .mednafenPceFast: "Mednafen PCE"
         case .mednafenSaturn: "Mednafen Saturn"
         case .yabause: "Yabause"

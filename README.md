@@ -15,9 +15,9 @@ The server connection discovery design and verified DHCP/TLS behavior are docume
 romm5 is licensed under `AGPL-3.0-only`; see [`LICENSE`](LICENSE). The app
 uses the RomM isotipo from RomM's tagged `5.0.0` source with attribution and
 provenance recorded in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-That notice also records the separate Gambatte and Snes9x terms.
+That notice also records the separate terms for every bundled emulator core.
 
-The current 23-core tvOS bundle is **not cleared for paid App Store or external
+The current 24-core tvOS bundle is **not cleared for paid App Store or external
 TestFlight distribution**. See the commercial determination, exact license links,
 Apple-terms analysis, release checklist, and conditional App Store description in
 [`docs/app-store-license-review.md`](docs/app-store-license-review.md).

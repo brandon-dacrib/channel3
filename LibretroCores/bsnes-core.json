@@ -1,0 +1,26 @@
+{
+  "id": "bsnes",
+  "displayName": "bsnes",
+  "systems": [
+    "Super Nintendo Entertainment System",
+    "Super Famicom"
+  ],
+  "extensions": [
+    "sfc",
+    "smc",
+    "fig",
+    "swc"
+  ],
+  "license": "GPL-3.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/bsnes.git",
+    "commit": "591b7e13b6914beffaa01084e4c0b7a5d9cc0673"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "bsnes_libretro_tvos.dylib"
+    }
+  }
+}

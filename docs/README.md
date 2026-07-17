@@ -16,7 +16,9 @@ Third-party source, core, binary-artifact, build-tool, and notice status is trac
 Apple/GPL analysis, release checklist, and conditional store description are in
 [`app-store-license-review.md`](app-store-license-review.md). Its observed nested
 compiler-input evidence and pinned file-level links are in
-[`compiled-license-closure.md`](compiled-license-closure.md). The current 23-core
+[`compiled-license-closure.md`](compiled-license-closure.md), and the post-replacement
+gate register/counsel questions are in
+[`app-store-release-gates.md`](app-store-release-gates.md). The current 24-core
 tvOS bundle is stop-ship for commercial App Store and external TestFlight
 distribution. Update all three records in the same change as any dependency,
 distribution-model, or core decision.

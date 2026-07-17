@@ -226,7 +226,10 @@ public final class LibretroSession: ObservableObject {
         try self.init(bundledCoreURL: executableURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
     }
 
-    private init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL) throws {
+    /// Opens a libretro module directly from a filesystem path. `init(core:…)`
+    /// derives that path from the signed app bundle; this seam also lets tests
+    /// drive a purpose-built fixture core that the app never ships.
+    init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL) throws {
         var error = Array<CChar>(repeating: 0, count: 1_024)
         let created = coreURL.withUnsafeFileSystemRepresentation { corePath in
             systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
@@ -282,6 +285,36 @@ public final class LibretroSession: ObservableObject {
             return romm5_libretro_unserialize(session, address, state.count)
         }
         guard loaded else { throw LibretroSaveStateError.loadFailed }
+    }
+
+    /// Cartridge battery-backed SRAM (`RETRO_MEMORY_SAVE_RAM`) — the game's
+    /// persistent in-cartridge save, distinct from a full save-state snapshot.
+    /// Returns `nil` when the core has no battery-backed memory (size 0). The
+    /// bytes cross the EmulatorKit boundary as data; the app layer owns all
+    /// RomM `/api/saves` I/O per the coordination rules.
+    public func batterySave() -> Data? {
+        guard let session else { return nil }
+        let size = romm5_libretro_save_ram_size(session)
+        guard size > 0 else { return nil }
+        var data = Data(count: size)
+        let copied = data.withUnsafeMutableBytes { bytes in
+            guard let address = bytes.baseAddress else { return false }
+            return romm5_libretro_copy_save_ram(session, address, size)
+        }
+        return copied ? data : nil
+    }
+
+    /// Restores previously captured battery SRAM into the running core. Returns
+    /// `false` when there is no session, the core has no battery, or `data`'s
+    /// length does not match the core's SRAM size — a mismatch means the save
+    /// does not belong to this game/core, and is rejected rather than truncated.
+    @discardableResult
+    public func loadBatterySave(_ data: Data) -> Bool {
+        guard let session, !data.isEmpty else { return false }
+        return data.withUnsafeBytes { bytes in
+            guard let address = bytes.baseAddress else { return false }
+            return romm5_libretro_load_save_ram(session, address, data.count)
+        }
     }
 
     public func step(_ input: GameInput = GameInput()) {

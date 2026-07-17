@@ -206,6 +206,74 @@ public struct RomMGamePage: Equatable, Sendable, Decodable {
     public let offset: Int
 }
 
+/// A battery/SRAM save record from RomM's `/api/saves`. RomM keys saves on the
+/// parent ROM (`rom_id`, i.e. `RomMGame.id`), not the individual rom-file id.
+/// Only the fields this app relies on are modeled; newer server fields (slot,
+/// device syncs) are ignored, and fields absent on older RomM 5.x builds decode
+/// as nil/empty rather than failing the whole response.
+public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
+    public let id: Int
+    public let romID: Int
+    public let fileName: String
+    public let fileSizeBytes: Int
+    public let downloadPath: String?
+    /// Free-form emulator tag RomM stores alongside the save. For cross-device
+    /// round-trips with the RomM web app this should match RomM's EmulatorJS
+    /// core name, but the server does not enforce any particular value.
+    public let emulator: String?
+    /// Present on RomM builds that hash save contents; used for conflict
+    /// detection. Nil when the server does not report it.
+    public let contentHash: String?
+    public let createdAt: String
+    public let updatedAt: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, emulator
+        case romID = "rom_id"
+        case fileName = "file_name"
+        case fileSizeBytes = "file_size_bytes"
+        case downloadPath = "download_path"
+        case contentHash = "content_hash"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        romID = try container.decode(Int.self, forKey: .romID)
+        fileName = try container.decodeIfPresent(String.self, forKey: .fileName) ?? ""
+        fileSizeBytes = try container.decodeIfPresent(Int.self, forKey: .fileSizeBytes) ?? 0
+        downloadPath = try container.decodeIfPresent(String.self, forKey: .downloadPath)
+        emulator = try container.decodeIfPresent(String.self, forKey: .emulator)
+        contentHash = try container.decodeIfPresent(String.self, forKey: .contentHash)
+        createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+    }
+
+    public init(
+        id: Int,
+        romID: Int,
+        fileName: String,
+        fileSizeBytes: Int,
+        downloadPath: String?,
+        emulator: String?,
+        contentHash: String?,
+        createdAt: String,
+        updatedAt: String
+    ) {
+        self.id = id
+        self.romID = romID
+        self.fileName = fileName
+        self.fileSizeBytes = fileSizeBytes
+        self.downloadPath = downloadPath
+        self.emulator = emulator
+        self.contentHash = contentHash
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
 public struct RomMGameQuery: Equatable, Sendable {
     public var searchTerm: String?
     public var platformIDs: [Int]
@@ -246,6 +314,26 @@ public protocol RomMLibraryServing: Sendable {
     func games(origin: ServerOrigin, accessToken: String, query: RomMGameQuery) async throws -> RomMGamePage
     func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
+}
+
+public protocol RomMSaveSyncing: Sendable {
+    /// Lists the battery saves RomM holds for a parent ROM (`RomMGame.id`).
+    func listSaves(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMSave]
+    /// Downloads the raw bytes of a save via `/api/saves/{id}/content`.
+    func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int) async throws -> Data
+    /// Uploads battery-save bytes for a ROM. `emulator` is the free-form tag
+    /// stored alongside the save; `overwrite` replaces an existing matching
+    /// save server-side instead of creating a duplicate. Returns the created
+    /// or updated save record.
+    func uploadSave(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data,
+        overwrite: Bool
+    ) async throws -> RomMSave
 }
 
 public protocol DNSSearchDomainProviding: Sendable {
@@ -640,6 +728,77 @@ extension RomMServerClient: RomMLibraryServing {
     }
 }
 
+extension RomMServerClient: RomMSaveSyncing {
+    public func listSaves(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMSave] {
+        try await authorizedJSON(
+            [RomMSave].self,
+            url: origin.apiURL(path: "saves", queryItems: [URLQueryItem(name: "rom_id", value: String(romID))]),
+            accessToken: accessToken
+        )
+    }
+
+    public func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int) async throws -> Data {
+        let (data, response) = try await send(
+            origin.apiURL(path: "saves/\(saveID)/content"),
+            method: "GET",
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        return data
+    }
+
+    public func uploadSave(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data,
+        overwrite: Bool
+    ) async throws -> RomMSave {
+        // RomM takes rom_id/emulator/overwrite as query params; only the file
+        // itself rides in the multipart body, under the field name `saveFile`.
+        var queryItems = [
+            URLQueryItem(name: "rom_id", value: String(romID)),
+            URLQueryItem(name: "overwrite", value: String(overwrite)),
+        ]
+        if let emulator = emulator?.nilIfBlank {
+            queryItems.append(URLQueryItem(name: "emulator", value: emulator))
+        }
+        let boundary = "romm5.\(UUID().uuidString)"
+        let (responseData, response) = try await send(
+            origin.apiURL(path: "saves", queryItems: queryItems),
+            method: "POST",
+            body: Self.multipartBody(boundary: boundary, fieldName: "saveFile", fileName: fileName, fileData: data),
+            contentType: "multipart/form-data; boundary=\(boundary)",
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: responseData) }
+        guard let save = try? JSONDecoder().decode(RomMSave.self, from: responseData) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return save
+    }
+
+    /// Builds a single-file `multipart/form-data` body. The filename is quoted
+    /// into the Content-Disposition header; RomM derives the stored save name
+    /// from it, so it should be the ROM's base name plus the save extension.
+    static func multipartBody(boundary: String, fieldName: String, fileName: String, fileData: Data) -> Data {
+        var body = Data()
+        let escapedName = fileName.replacingOccurrences(of: "\"", with: "%22")
+        body.appendString("--\(boundary)\r\n")
+        body.appendString("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(escapedName)\"\r\n")
+        body.appendString("Content-Type: application/octet-stream\r\n\r\n")
+        body.append(fileData)
+        body.appendString("\r\n--\(boundary)--\r\n")
+        return body
+    }
+}
+
+private extension Data {
+    mutating func appendString(_ string: String) { append(Data(string.utf8)) }
+}
+
 private extension RomMServerClient {
     func authorizedJSON<Value: Decodable>(
         _ type: Value.Type,
@@ -662,6 +821,7 @@ private extension RomMServerClient {
         _ url: URL,
         method: String,
         body: Data? = nil,
+        contentType: String? = nil,
         accessToken: String? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url)
@@ -669,7 +829,11 @@ private extension RomMServerClient {
         request.httpBody = body
         request.timeoutInterval = requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        } else if body != nil {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         if let accessToken { request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization") }
         do {
             return try await transport.data(for: request)

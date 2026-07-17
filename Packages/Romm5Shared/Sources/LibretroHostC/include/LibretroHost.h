@@ -76,6 +76,17 @@ void romm5_libretro_reset(Romm5LibretroSession *session);
 size_t romm5_libretro_serialize_size(const Romm5LibretroSession *session);
 bool romm5_libretro_serialize(Romm5LibretroSession *session, void *destination, size_t size);
 bool romm5_libretro_unserialize(Romm5LibretroSession *session, const void *data, size_t size);
+
+/*
+ * Cartridge battery-backed SRAM (RETRO_MEMORY_SAVE_RAM) — where a game's
+ * persistent in-cartridge save lives, distinct from a full serialize snapshot.
+ * A core with no battery reports size 0. Copy/load require `size` to match the
+ * core's reported SRAM size exactly: a mismatch means the save does not belong
+ * to this game/core, and a partial write would corrupt it.
+ */
+size_t romm5_libretro_save_ram_size(const Romm5LibretroSession *session);
+bool romm5_libretro_copy_save_ram(Romm5LibretroSession *session, void *destination, size_t size);
+bool romm5_libretro_load_save_ram(Romm5LibretroSession *session, const void *data, size_t size);
 const uint32_t *romm5_libretro_frame(const Romm5LibretroSession *session);
 unsigned romm5_libretro_frame_width(const Romm5LibretroSession *session);
 unsigned romm5_libretro_frame_height(const Romm5LibretroSession *session);

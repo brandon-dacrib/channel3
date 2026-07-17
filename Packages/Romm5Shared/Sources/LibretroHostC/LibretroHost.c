@@ -21,6 +21,8 @@
 #define RETRO_PIXEL_FORMAT_0RGB1555 0
 #define RETRO_PIXEL_FORMAT_XRGB8888 1
 #define RETRO_PIXEL_FORMAT_RGB565 2
+// Cartridge battery-backed SRAM: persistent in-game saves, not a full snapshot.
+#define RETRO_MEMORY_SAVE_RAM 0
 
 typedef bool (*retro_environment_t)(unsigned, void *);
 typedef void (*retro_video_refresh_t)(const void *, unsigned, unsigned, size_t);
@@ -47,6 +49,8 @@ typedef void (*retro_unload_game_t)(void);
 typedef size_t (*retro_serialize_size_t)(void);
 typedef bool (*retro_serialize_t)(void *, size_t);
 typedef bool (*retro_unserialize_t)(const void *, size_t);
+typedef void *(*retro_get_memory_data_t)(unsigned);
+typedef size_t (*retro_get_memory_size_t)(unsigned);
 struct retro_game_geometry {
     unsigned base_width;
     unsigned base_height;
@@ -89,6 +93,8 @@ struct Romm5LibretroSession {
     retro_serialize_size_t serialize_size;
     retro_serialize_t serialize;
     retro_unserialize_t unserialize;
+    retro_get_memory_data_t get_memory_data;
+    retro_get_memory_size_t get_memory_size;
     retro_get_system_av_info_t get_system_av_info;
     uint8_t *rom_data;
     size_t rom_size;
@@ -323,6 +329,8 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
     RESOLVE(serialize_size, "retro_serialize_size");
     RESOLVE(serialize, "retro_serialize");
     RESOLVE(unserialize, "retro_unserialize");
+    RESOLVE(get_memory_data, "retro_get_memory_data");
+    RESOLVE(get_memory_size, "retro_get_memory_size");
     RESOLVE(get_system_av_info, "retro_get_system_av_info");
 #undef RESOLVE
     retro_api_version_t api_version = NULL;
@@ -422,6 +430,29 @@ bool romm5_libretro_serialize(Romm5LibretroSession *session, void *destination, 
 bool romm5_libretro_unserialize(Romm5LibretroSession *session, const void *data, size_t size) {
     if (!session || active_session != session || !session->loaded || !data || size == 0) return false;
     return session->unserialize(data, size);
+}
+
+size_t romm5_libretro_save_ram_size(const Romm5LibretroSession *session) {
+    if (!session || active_session != session || !session->loaded) return 0;
+    return session->get_memory_size(RETRO_MEMORY_SAVE_RAM);
+}
+
+bool romm5_libretro_copy_save_ram(Romm5LibretroSession *session, void *destination, size_t size) {
+    if (!session || active_session != session || !session->loaded || !destination || size == 0) return false;
+    if (session->get_memory_size(RETRO_MEMORY_SAVE_RAM) != size) return false;
+    const void *source = session->get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    if (!source) return false;
+    memcpy(destination, source, size);
+    return true;
+}
+
+bool romm5_libretro_load_save_ram(Romm5LibretroSession *session, const void *data, size_t size) {
+    if (!session || active_session != session || !session->loaded || !data || size == 0) return false;
+    if (session->get_memory_size(RETRO_MEMORY_SAVE_RAM) != size) return false;
+    void *destination = session->get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    if (!destination) return false;
+    memcpy(destination, data, size);
+    return true;
 }
 
 const uint32_t *romm5_libretro_frame(const Romm5LibretroSession *session) { return session ? session->frame : NULL; }

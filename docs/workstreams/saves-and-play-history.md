@@ -48,16 +48,28 @@ Nothing in this workstream is implemented yet. What exists and what's missing:
   emulator scratch and save-state convenience, but per the safety boundary
   above, unsynced battery saves must not be left there as their only copy. See
   the `tvos-writable-storage` learning and [`../core-build-learnings.md`].
-- **The host exposes save STATES but not battery SRAM.**
-  `LibretroSession.saveState()/loadState()` wrap `retro_serialize`/
-  `retro_unserialize` (full snapshots). There is **no** access to
-  `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` / `retro_get_memory_size`,
-  which is where cartridge battery saves live. Battery-save sync needs this
-  added to `LibretroHostC` first.
-- **The API client has no save endpoints.** `RomMServerClient` implements
-  heartbeat, device auth, platforms, collections, roms, rom-file content, and
-  artwork only. RomM 5 exposes `/api/saves` and `/api/states` (per-rom, keyed by
-  `rom_id`, optionally tagged with an `emulator`), which are not called yet.
+- **The host now exposes battery SRAM (step 1 done).** In addition to save
+  STATES (`saveState()/loadState()` over `retro_serialize`/`retro_unserialize`),
+  `LibretroHostC` now wraps `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` /
+  `retro_get_memory_size` via `romm5_libretro_save_ram_size` /
+  `_copy_save_ram` / `_load_save_ram`, surfaced on `LibretroSession` as
+  `batterySave() -> Data?` and `loadBatterySave(_:) -> Bool`. Cores with no
+  battery report size 0 → `batterySave()` returns nil; a mismatched-size restore
+  is rejected rather than truncated. A round-trip is covered by
+  `EmulatorKitTests/BatterySaveTests`, which drives the real host against a
+  minimal in-tree fixture core (`Sources/TestCoreC/TestLibretroCore.c`, a
+  test-only dynamic-library product located at runtime via `dladdr`).
+- **The API client now has battery-save endpoints (step 2 done).**
+  `RomMServerClient` conforms to `RomMSaveSyncing`: `listSaves(romID:)`
+  (`GET /api/saves?rom_id=`), `downloadSave(saveID:)`
+  (`GET /api/saves/{id}/content`), and `uploadSave(romID:emulator:fileName:data:overwrite:)`
+  (`POST /api/saves` — `rom_id`/`emulator`/`overwrite` are **query** params;
+  only the file rides the multipart body under field `saveFile`). Modeled by
+  `RomMSave`, which decodes newer server fields (`content_hash`, `slot`,
+  `download_path`) leniently so older RomM 5.x builds still parse.
+  `/api/states` (save-state) sync remains deferred. Shapes were drafted from
+  RomM `master` source, **not yet confirmed against a live server** — see the
+  resolved/remaining questions below.
 - **Layering constraint (binding, from `../coordination.md`).** EmulatorKit and
   cores must not import RomM networking. The app layer coordinates ROM
   acquisition, saves, and launch. So SRAM bytes cross the boundary as data:
@@ -68,18 +80,22 @@ Nothing in this workstream is implemented yet. What exists and what's missing:
 Agreed scope: battery saves first (save states deferred). Build in this order so
 each step is independently testable:
 
-1. **Expose SRAM from the host.** Add `romm5_libretro_save_ram()` /
-   `romm5_libretro_save_ram_size()` (and a write-back for restore) over
-   `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` /
-   `retro_get_memory_size(...)` in `LibretroHostC`, surfaced on
-   `LibretroSession` as `batterySave() -> Data?` and
-   `loadBatterySave(_:)`. Cores with no battery back size 0 → treat as
-   "no save." Add an `EmulatorKitTests` check that a core reporting SRAM
-   round-trips bytes through write→read.
-2. **Add RomM save endpoints to the client.** `listSaves(romId:)`,
-   `downloadSave(...)`, and `uploadSave(romId:emulator:fileName:data:)`
-   (multipart) on `RomMServerClient`, with fixtures pinned from a real RomM 5
-   server (start-now task 1). Bearer token stays in the app/keychain layer.
+1. **Expose SRAM from the host. — DONE (build 15, July 17, 2026).** Added
+   `romm5_libretro_save_ram_size` / `_copy_save_ram` / `_load_save_ram` over
+   `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` / `retro_get_memory_size(...)`
+   in `LibretroHostC`, surfaced on `LibretroSession` as `batterySave() -> Data?`
+   and `loadBatterySave(_:) -> Bool`. Cores with no battery report size 0 →
+   `batterySave()` returns nil; restore requires an exact SRAM-size match.
+   Round-trip verified by `EmulatorKitTests/BatterySaveTests` against an in-tree
+   fixture core. `swift test --package-path Packages/Romm5Shared` green.
+2. **Add RomM save endpoints to the client. — DONE (drafted from source).**
+   `listSaves(romID:)`, `downloadSave(saveID:)`, and
+   `uploadSave(romID:emulator:fileName:data:overwrite:)` added to
+   `RomMServerClient` (`RomMSaveSyncing`), covered by `Romm5APITests` with
+   stubbed transports. Bearer token stays in the app/keychain layer. Shapes came
+   from RomM `master` (`backend/endpoints/saves.py`), not a live capture —
+   confirm request/response against the target server before the completion
+   gate (start-now task 1 still owed as a live-fixture check).
 3. **Pull-before-play.** In the launch path (`LibraryView` /
    `ServerConnectionCoordinator`), before creating the session, fetch the latest
    remote save for the rom, compare against the local Caches copy by
@@ -97,11 +113,28 @@ each step is independently testable:
 Deferred to a later increment: save-state (`/api/states`) sync and play-history
 reporting.
 
-### Open questions to resolve before step 2
+### Open questions — resolved from RomM source, pending live confirmation
 
-- Exact `/api/saves` request/response shape and multipart field names in RomM 5
-  (pin fixtures from a live server; do not guess).
-- What `emulator` tag RomM expects, and whether it must match RomM's EmulatorJS
-  core names or is free-form (affects cross-device round-trip with the web app).
-- Whether battery saves should key on the parent rom id or the rom-file id
-  (mirror the `ROMs-v2` cache-namespace correction already made for downloads).
+Answered by reading RomM `master` (`backend/endpoints/saves.py`,
+`backend/endpoints/responses/assets.py`); verify against the target server:
+
+- **Request/response shape (resolved).** `POST /api/saves` takes
+  `rom_id`/`emulator`/`slot`/`overwrite` (+ device-sync params) as **query**
+  params and only `saveFile` (required) / `screenshotFile` (optional) as
+  multipart file fields. `SaveSchema` fields are modeled by `RomMSave`.
+- **`emulator` tag (resolved).** Free-form `str | None`; the server enforces
+  nothing. For cross-device round-trips with the RomM web app it should still
+  match RomM's EmulatorJS core name — decide the app's mapping when wiring
+  step 4 (push-on-exit).
+- **Keying (resolved).** Saves key on the **parent `rom_id`** (= `RomMGame.id`),
+  not the rom-file id. `POST`/`GET` both take `rom_id`. (The `ROMs-v2`
+  correction was about the download cache namespace — a separate concern.)
+
+Still to confirm before the completion gate:
+
+- Live capture of a real `/api/saves` upload + list round-trip on the target
+  RomM 5.x server (the drafted shapes assume `master`; older 5.x may differ).
+- Device-bound sync surface (`device_id`, `session_id`, `slot`, `overwrite`
+  semantics, `/downloaded` + `/track`/`/untrack`) — present on `master` and
+  aligned with this workstream's "device-bound sync negotiation" scope, but not
+  yet exercised by the client. Decide how much of it step 3–6 depend on.

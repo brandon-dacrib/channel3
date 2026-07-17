@@ -271,6 +271,139 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm.local")))
         XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm")))
     }
+
+    func testListsSavesForARom() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [
+          {
+            "id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+            "download_path":"/api/saves/7/content","emulator":"gambatte",
+            "content_hash":"abc123","created_at":"2026-07-16T00:00:00Z",
+            "updated_at":"2026-07-17T00:00:00Z"
+          }
+        ]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let saves = try await client.listSaves(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 42
+        )
+
+        XCTAssertEqual(saves.count, 1)
+        let save = try XCTUnwrap(saves.first)
+        XCTAssertEqual(save.id, 7)
+        XCTAssertEqual(save.romID, 42)
+        XCTAssertEqual(save.fileName, "Zelda.srm")
+        XCTAssertEqual(save.emulator, "gambatte")
+        XCTAssertEqual(save.contentHash, "abc123")
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves?rom_id=42")
+        XCTAssertEqual(request?.httpMethod, "GET")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDecodesSavesMissingNewerServerFields() async throws {
+        // Older RomM 5.x builds omit content_hash/download_path/emulator; the
+        // save must still decode rather than failing the whole response.
+        let transport = StubTransport(statusCode: 200, body: """
+        [{"id":1,"rom_id":9,"file_name":"Old.sav","file_size_bytes":512,
+          "created_at":"2026-07-16T00:00:00Z","updated_at":"2026-07-16T00:00:00Z"}]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let saves = try await client.listSaves(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 9
+        )
+        let save = try XCTUnwrap(saves.first)
+
+        XCTAssertNil(save.contentHash)
+        XCTAssertNil(save.downloadPath)
+        XCTAssertNil(save.emulator)
+        XCTAssertEqual(save.fileName, "Old.sav")
+    }
+
+    func testDownloadsSaveContentByID() async throws {
+        let transport = StubTransport(statusCode: 200, body: "battery-bytes")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.downloadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            saveID: 7
+        )
+
+        XCTAssertEqual(data, Data("battery-bytes".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves/7/content")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testUploadsSaveAsMultipartWithQueryParams() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+         "emulator":"gambatte","created_at":"2026-07-17T00:00:00Z",
+         "updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let save = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 42,
+            emulator: "gambatte",
+            fileName: "Zelda.srm",
+            data: Data("battery-bytes".utf8),
+            overwrite: true
+        )
+
+        XCTAssertEqual(save.id, 7)
+        let request = await transport.lastRequest
+        // rom_id / emulator / overwrite ride as query params, not form fields.
+        let url = try XCTUnwrap(request?.url)
+        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(components.path, "/api/saves")
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["rom_id"], "42")
+        XCTAssertEqual(query["emulator"], "gambatte")
+        XCTAssertEqual(query["overwrite"], "true")
+        XCTAssertEqual(request?.httpMethod, "POST")
+
+        // The body is multipart/form-data carrying the file under `saveFile`.
+        let contentType = try XCTUnwrap(request?.value(forHTTPHeaderField: "Content-Type"))
+        XCTAssertTrue(contentType.hasPrefix("multipart/form-data; boundary="))
+        let body = try XCTUnwrap(request?.httpBody)
+        let text = String(decoding: body, as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"saveFile\"; filename=\"Zelda.srm\""))
+        XCTAssertTrue(text.contains("battery-bytes"))
+    }
+
+    func testUploadOmitsEmulatorQueryWhenBlank() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":1,"rom_id":5,"file_name":"a.sav","file_size_bytes":1,
+         "created_at":"2026-07-17T00:00:00Z","updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        _ = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 5,
+            emulator: "  ",
+            fileName: "a.sav",
+            data: Data([0x00]),
+            overwrite: false
+        )
+
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        let names = Set((components.queryItems ?? []).map(\.name))
+        XCTAssertFalse(names.contains("emulator"))
+        XCTAssertTrue(names.contains("rom_id"))
+    }
 }
 
 private actor StubValidator: RomMServerValidating {

@@ -108,6 +108,28 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### 0RGB1555 video and on-device storage fixes (July 17, 2026)
+
+- **Build 13 — SNES video regression.** bsnes (the SNES core that replaced Snes9x
+  in build 11) never calls `SET_PIXEL_FORMAT`, so it emits the libretro default
+  0RGB1555 16-bit format. `LibretroHostC` only handled RGB565/XRGB8888 and
+  misread the unset format as 4-byte XRGB8888, garbling every SNES frame. Added
+  0RGB1555 support, extracted the conversion into the unit-testable
+  `romm5_libretro_convert_frame`, and added `EmulatorKitTests/FrameRenderingTests`
+  (all three formats plus an end-to-end CGImage render). `swift test` passes
+  (18 XCTest + 10 Swift Testing).
+- **Build 14 — on-device crash / save permission error.** On real Apple TV only
+  `Library/Caches` is writable; `Application Support`/`Documents` fault on device
+  but silently work on the simulator. Gameplay handed the libretro system
+  directory (and wrote save points) under Application Support, so mednafen cores
+  (TG16/PC-FX/Saturn/VB/NGP/WonderSwan) faulted opening system-directory files
+  and save points failed with a permission error. Routed both through the app's
+  Caches container (`LibraryView.emulatorStorageDirectory`) with the directory
+  created. Simulator Debug build passes; **on-device confirmation pending.**
+- Both builds archived and uploaded to TestFlight. Battery-save durability
+  (SRAM → RomM) is the agreed next feature — see
+  [`workstreams/saves-and-play-history.md`](workstreams/saves-and-play-history.md).
+
 ### Commercial-core replacement (July 17, 2026)
 
 - Removed the Snes9x and Genesis Plus GX submodules, build recipes, manifests,

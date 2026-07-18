@@ -155,7 +155,12 @@ simulator passed all 6 app/core tests and all 3 enabled UI tests; the explicitly
 opt-in live DHCP discovery UI test remained skipped. A clean simulator also exposed
 and verified the Debug-only pairing fixture's Keychain independence; production
 pairing continues to keep its installation identifier and approved token in Keychain.
-The signed archive and internal TestFlight result are recorded below after upload.
+The generic tvOS Release build succeeded, then the signed Release archive was created
+from pushed commit `76936b4` with all 24 bundled core frameworks. App Store Connect
+accepted build 22 for internal TestFlight processing. Xcode reported the existing
+missing-dSYM warning for every externally built core framework; it did not block the
+upload, but crash symbolication inside those cores remains limited. External
+TestFlight and App Store distribution remain prohibited by the existing release gates.
 
 ### Platform browsing and play-history fix, build 21 (July 17, 2026)
 

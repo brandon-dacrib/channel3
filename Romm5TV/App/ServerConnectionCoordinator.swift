@@ -361,9 +361,34 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// artifact. The bearer token never leaves the coordinator.
     struct PreparedBatterySave: Sendable {
         var stagedData: Data?
+        /// True when the staged bytes came from RomM; false when they came from
+        /// an unsynced local copy (or nothing was staged). Drives the
+        /// launch-time confirmation message.
+        var stagedFromRemote: Bool
         var emulatorTag: String
         var localStagingURL: URL
     }
+
+    /// User-visible battery-save durability, surfaced as a transient banner.
+    enum BatterySyncStatus: Equatable {
+        case syncing(String)
+        case synced(String)
+        case pending(String)
+
+        var message: String {
+            switch self {
+            case let .syncing(name): "Syncing \(name) save…"
+            case let .synced(name): "\(name) save synced to RomM"
+            case let .pending(name): "\(name) save couldn't reach RomM — will retry"
+            }
+        }
+
+        var isSyncing: Bool { if case .syncing = self { return true }; return false }
+        var isPending: Bool { if case .pending = self { return true }; return false }
+    }
+
+    @Published private(set) var batterySyncStatus: BatterySyncStatus?
+    private var batterySyncStatusTask: Task<Void, Never>?
 
     /// Pull-before-play: pick and download the latest remote battery save for a
     /// ROM and decide which bytes to stage into the core. A local staging file
@@ -376,7 +401,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         let localData = try? Data(contentsOf: localURL)
 
         guard let session, let origin = sessionOrigin else {
-            return PreparedBatterySave(stagedData: localData, emulatorTag: emulatorTag, localStagingURL: localURL)
+            return PreparedBatterySave(stagedData: localData, stagedFromRemote: false, emulatorTag: emulatorTag, localStagingURL: localURL)
         }
 
         let remoteSaves = (try? await saveService.listSaves(
@@ -398,7 +423,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
 
         let staged = BatterySaveSync.bytesToStage(localStaged: localData, remote: remoteData)
-        return PreparedBatterySave(stagedData: staged, emulatorTag: emulatorTag, localStagingURL: localURL)
+        let fromRemote = localData == nil && remoteData != nil
+        return PreparedBatterySave(stagedData: staged, stagedFromRemote: fromRemote, emulatorTag: emulatorTag, localStagingURL: localURL)
     }
 
     /// Push-on-exit: if the core's SRAM changed since launch, write it to the
@@ -407,14 +433,18 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// removed; otherwise it stays for the next foreground retry. Fire-and-forget
     /// so gameplay teardown is not blocked — the coordinator outlives the view,
     /// so the upload survives dismissal.
-    func commitBatterySave(_ current: Data?, forRomID romID: Int, fileName: String, plan: PreparedBatterySave) {
+    func commitBatterySave(_ current: Data?, forRomID romID: Int, gameName: String, fileName: String, plan: PreparedBatterySave) {
         guard BatterySaveSync.needsUpload(current: current, stagedAtLaunch: plan.stagedData), let current else { return }
 
         let localURL = plan.localStagingURL
         try? FileManager.default.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? current.write(to: localURL, options: .atomic)
 
-        guard let session, let origin = sessionOrigin else { return } // stays pending locally
+        guard let session, let origin = sessionOrigin else {
+            setBatterySyncStatus(.pending(gameName)) // saved locally; not paired to upload
+            return
+        }
+        setBatterySyncStatus(.syncing(gameName))
         let service = saveService
         let token = session.accessToken
         let tag = plan.emulatorTag
@@ -430,9 +460,24 @@ final class ServerConnectionCoordinator: ObservableObject {
                     overwrite: true
                 )
                 try? FileManager.default.removeItem(at: localURL)
+                setBatterySyncStatus(.synced(gameName))
             } catch {
                 // Upload failed: keep the staged copy for a later retry.
+                setBatterySyncStatus(.pending(gameName))
             }
+        }
+    }
+
+    /// Publishes a battery-sync status and auto-clears terminal states after a
+    /// few seconds. The in-progress `syncing` state persists until resolved.
+    private func setBatterySyncStatus(_ status: BatterySyncStatus) {
+        batterySyncStatus = status
+        batterySyncStatusTask?.cancel()
+        guard !status.isSyncing else { return }
+        batterySyncStatusTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, !Task.isCancelled else { return }
+            if self.batterySyncStatus == status { self.batterySyncStatus = nil }
         }
     }
 

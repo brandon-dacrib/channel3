@@ -107,8 +107,13 @@ each step is independently testable:
    artifact and surface "sync pending."
 5. **Conflict = keep both.** If the remote changed since the recorded version,
    never overwrite — preserve both and expose a recovery choice.
-6. **Durability UI + retry.** Show pending/durable/failed status and retry at the
-   next foreground opportunity.
+6. **Durability UI + retry. — PARTIAL.** A transient banner in `LibraryView`
+   surfaces `ServerConnectionCoordinator.batterySyncStatus`
+   (syncing/synced/pending), and the gameplay view shows a launch-time
+   confirmation ("Save loaded from RomM" / "Restored unsynced save") when a save
+   is staged. Still owed: automatic retry of a pending save at the next
+   foreground opportunity (today it only retries on the next launch of that
+   game, via local-staging precedence in pull-before-play).
 
 Deferred to a later increment: save-state (`/api/states`) sync and play-history
 reporting.

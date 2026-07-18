@@ -93,7 +93,33 @@ struct LibraryView: View {
                 .zIndex(1)
             }
         }
+        .overlay(alignment: .top) { batterySyncBanner }
+        .animation(.easeInOut(duration: 0.25), value: connection.batterySyncStatus)
         .task { await connection.discoverIfNeeded() }
+    }
+
+    /// Transient battery-save durability banner. Only shown in the library
+    /// (not over gameplay), so returning from a game surfaces the sync result.
+    @ViewBuilder private var batterySyncBanner: some View {
+        if activeGame == nil, let status = connection.batterySyncStatus {
+            HStack(spacing: 14) {
+                if status.isSyncing {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: status.isPending ? "exclamationmark.icloud.fill" : "checkmark.icloud.fill")
+                        .foregroundStyle(status.isPending ? .yellow : .green)
+                }
+                Text(status.message)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 18)
+            .background(.black.opacity(0.82), in: Capsule())
+            .padding(.top, 48)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .zIndex(2)
+        }
     }
 
     private var libraryBackground: some View {
@@ -715,6 +741,7 @@ private struct LibraryGameView: View {
             let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
             if let staged = plan.stagedData {
                 created.loadBatterySave(staged)
+                showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
             }
             batteryPlan = plan
             session = created
@@ -730,6 +757,7 @@ private struct LibraryGameView: View {
             connection.commitBatterySave(
                 session.batterySave(),
                 forRomID: game.id,
+                gameName: game.displayName,
                 fileName: batterySaveFileName,
                 plan: plan
             )

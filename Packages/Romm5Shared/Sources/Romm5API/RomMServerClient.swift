@@ -274,6 +274,71 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
     }
 }
 
+/// The common shape shared by RomM save and state records that pull-selection
+/// needs, so the "which one to pull" rule is written once for both.
+public protocol RomMAssetRecord {
+    var updatedAt: String { get }
+    var emulator: String? { get }
+}
+
+extension RomMSave: RomMAssetRecord {}
+
+/// A save-state (full serialized snapshot) record from RomM's `/api/states`.
+/// Structurally the same as a save; kept distinct because states are a
+/// different asset (core-specific snapshots, not the game's own battery memory).
+public struct RomMState: Identifiable, Equatable, Sendable, Decodable, RomMAssetRecord {
+    public let id: Int
+    public let romID: Int
+    public let fileName: String
+    public let fileSizeBytes: Int
+    public let downloadPath: String?
+    public let emulator: String?
+    public let createdAt: String
+    public let updatedAt: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, emulator
+        case romID = "rom_id"
+        case fileName = "file_name"
+        case fileSizeBytes = "file_size_bytes"
+        case downloadPath = "download_path"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        romID = try container.decode(Int.self, forKey: .romID)
+        fileName = try container.decodeIfPresent(String.self, forKey: .fileName) ?? ""
+        fileSizeBytes = try container.decodeIfPresent(Int.self, forKey: .fileSizeBytes) ?? 0
+        downloadPath = try container.decodeIfPresent(String.self, forKey: .downloadPath)
+        emulator = try container.decodeIfPresent(String.self, forKey: .emulator)
+        createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+    }
+
+    public init(
+        id: Int,
+        romID: Int,
+        fileName: String,
+        fileSizeBytes: Int,
+        downloadPath: String?,
+        emulator: String?,
+        createdAt: String,
+        updatedAt: String
+    ) {
+        self.id = id
+        self.romID = romID
+        self.fileName = fileName
+        self.fileSizeBytes = fileSizeBytes
+        self.downloadPath = downloadPath
+        self.emulator = emulator
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
 public struct RomMGameQuery: Equatable, Sendable {
     public var searchTerm: String?
     public var platformIDs: [Int]
@@ -320,10 +385,11 @@ public protocol RomMLibraryServing: Sendable {
 /// from the coordinator's I/O so the choices (which remote save to pull, which
 /// bytes to stage, whether to re-upload) are deterministic and unit-testable.
 public enum BatterySaveSync {
-    /// The remote save to pull for a ROM: prefer one tagged with this emulator,
-    /// else the most recently updated. Returns nil when the ROM has no saves.
-    public static func remoteToPull(from saves: [RomMSave], emulatorTag: String) -> RomMSave? {
-        let byRecency = saves.sorted { $0.updatedAt > $1.updatedAt }
+    /// The remote asset to pull for a ROM: prefer one tagged with this emulator,
+    /// else the most recently updated. Returns nil when there are none. Works for
+    /// both saves and states — for states this is the "resume from latest" pick.
+    public static func remoteToPull<T: RomMAssetRecord>(from assets: [T], emulatorTag: String) -> T? {
+        let byRecency = assets.sorted { $0.updatedAt > $1.updatedAt }
         return byRecency.first { $0.emulator == emulatorTag } ?? byRecency.first
     }
 
@@ -360,6 +426,24 @@ public protocol RomMSaveSyncing: Sendable {
         data: Data,
         overwrite: Bool
     ) async throws -> RomMSave
+}
+
+public protocol RomMStateSyncing: Sendable {
+    /// Lists the save-state snapshots RomM holds for a parent ROM.
+    func listStates(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMState]
+    /// Downloads the raw snapshot bytes of a state via `/api/states/{id}/content`.
+    func downloadState(origin: ServerOrigin, accessToken: String, stateID: Int) async throws -> Data
+    /// Uploads a new save-state snapshot for a ROM. Unlike battery saves, states
+    /// accumulate on the server (each save point is a new snapshot), so there is
+    /// no overwrite flag. Returns the created state record.
+    func uploadState(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data
+    ) async throws -> RomMState
 }
 
 public protocol DNSSearchDomainProviding: Sendable {
@@ -818,6 +902,55 @@ extension RomMServerClient: RomMSaveSyncing {
         body.append(fileData)
         body.appendString("\r\n--\(boundary)--\r\n")
         return body
+    }
+}
+
+extension RomMServerClient: RomMStateSyncing {
+    public func listStates(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMState] {
+        try await authorizedJSON(
+            [RomMState].self,
+            url: origin.apiURL(path: "states", queryItems: [URLQueryItem(name: "rom_id", value: String(romID))]),
+            accessToken: accessToken
+        )
+    }
+
+    public func downloadState(origin: ServerOrigin, accessToken: String, stateID: Int) async throws -> Data {
+        let (data, response) = try await send(
+            origin.apiURL(path: "states/\(stateID)/content"),
+            method: "GET",
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        return data
+    }
+
+    public func uploadState(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data
+    ) async throws -> RomMState {
+        // Mirrors uploadSave: rom_id/emulator ride as query params; the snapshot
+        // rides the multipart body under `stateFile`. No overwrite — states pile up.
+        var queryItems = [URLQueryItem(name: "rom_id", value: String(romID))]
+        if let emulator = emulator?.nilIfBlank {
+            queryItems.append(URLQueryItem(name: "emulator", value: emulator))
+        }
+        let boundary = "romm5.\(UUID().uuidString)"
+        let (responseData, response) = try await send(
+            origin.apiURL(path: "states", queryItems: queryItems),
+            method: "POST",
+            body: Self.multipartBody(boundary: boundary, fieldName: "stateFile", fileName: fileName, fileData: data),
+            contentType: "multipart/form-data; boundary=\(boundary)",
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: responseData) }
+        guard let state = try? JSONDecoder().decode(RomMState.self, from: responseData) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return state
     }
 }
 

@@ -94,14 +94,14 @@ struct LibraryView: View {
             }
         }
         .overlay(alignment: .top) { batterySyncBanner }
-        .animation(.easeInOut(duration: 0.25), value: connection.batterySyncStatus)
+        .animation(.easeInOut(duration: 0.25), value: connection.assetSyncStatus)
         .task { await connection.discoverIfNeeded() }
     }
 
     /// Transient battery-save durability banner. Only shown in the library
     /// (not over gameplay), so returning from a game surfaces the sync result.
     @ViewBuilder private var batterySyncBanner: some View {
-        if activeGame == nil, let status = connection.batterySyncStatus {
+        if activeGame == nil, let status = connection.assetSyncStatus {
             HStack(spacing: 14) {
                 if status.isSyncing {
                     ProgressView().tint(.white)
@@ -743,6 +743,24 @@ private struct LibraryGameView: View {
                 created.loadBatterySave(staged)
                 showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
             }
+            // Resume-before-play: load the latest remote save state so launching
+            // picks up where you (or the web player) left off. Applied after the
+            // battery save so the full snapshot wins, and before the session is
+            // published so the game resumes rather than boots then jumps. The
+            // core is primed with one frame first — libretro cores generally
+            // reject an unserialize before they have run.
+            if let stateData = await connection.prepareStateResume(forRomID: game.id, emulatorTag: emulatorTag) {
+                // RomM/EmulatorJS store states in a RetroArch RASTATE container;
+                // unwrap the raw serialize blob our host understands.
+                let rawState = RetroArchState.rawSerializedState(from: stateData)
+                created.step()
+                do {
+                    try created.loadState(rawState)
+                    showShortcutStatus("Resumed from RomM")
+                } catch {
+                    showShortcutStatus("Couldn't load RomM state (\(rawState.count) B)")
+                }
+            }
             batteryPlan = plan
             session = created
             refreshDisplay()
@@ -829,11 +847,35 @@ private struct LibraryGameView: View {
             let directory = savePointURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try state.write(to: savePointURL, options: .atomic)
-            showShortcutStatus("Save point created")
+            // Sync the snapshot to RomM so it resumes on other devices and the
+            // web player. Wrap it in a RASTATE container so EmulatorJS can load
+            // it. The local file just written is the retry artifact.
+            connection.commitState(
+                RetroArchState.container(wrappingSerializedState: state),
+                forRomID: game.id,
+                emulatorTag: emulatorTag,
+                gameName: game.displayName,
+                fileName: stateFileName
+            )
+            showShortcutStatus("Save point created — syncing to RomM")
         } catch {
             showShortcutStatus(error.localizedDescription)
         }
     }
+
+    /// The name RomM stores an uploaded state under: the ROM's base name plus a
+    /// timestamp, matching RomM's own `<name> [<timestamp>].state` convention.
+    private var stateFileName: String {
+        let base = (game.fileName as NSString).deletingPathExtension
+        return "\(base) [\(Self.stateTimestampFormatter.string(from: Date()))].state"
+    }
+
+    private static let stateTimestampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return formatter
+    }()
 
     private func loadSavePoint() {
         guard let session else { return }

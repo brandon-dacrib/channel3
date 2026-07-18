@@ -425,7 +425,7 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "gambatte")?.id, 3)
         // No tag match falls back to the most recently updated overall.
         XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "bsnes")?.id, 1)
-        XCTAssertNil(BatterySaveSync.remoteToPull(from: [], emulatorTag: "gambatte"))
+        XCTAssertNil(BatterySaveSync.remoteToPull(from: [RomMSave](), emulatorTag: "gambatte"))
     }
 
     func testBytesToStagePrefersUnsyncedLocalCopy() {
@@ -444,6 +444,89 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertFalse(BatterySaveSync.needsUpload(current: nil, stagedAtLaunch: staged))
         // A fresh save where nothing was staged at launch must upload.
         XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("new".utf8), stagedAtLaunch: nil))
+    }
+
+    // MARK: - Save-state (/api/states) sync
+
+    func testListsStatesForARom() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [
+          {"id":9,"rom_id":2,"file_name":"Super Mario Bros. (World) [x].state",
+           "file_size_bytes":13760,"download_path":"/api/states/9/content",
+           "emulator":"fceumm","created_at":"2026-07-18T00:20:08Z",
+           "updated_at":"2026-07-18T00:20:08Z"}
+        ]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let states = try await client.listStates(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 2
+        )
+
+        XCTAssertEqual(states.count, 1)
+        XCTAssertEqual(states.first?.id, 9)
+        XCTAssertEqual(states.first?.emulator, "fceumm")
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/states?rom_id=2")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDownloadsStateContentByID() async throws {
+        let transport = StubTransport(statusCode: 200, body: "snapshot-bytes")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.downloadState(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            stateID: 9
+        )
+
+        XCTAssertEqual(data, Data("snapshot-bytes".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/states/9/content")
+    }
+
+    func testUploadsStateAsMultipartUnderStateFile() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":9,"rom_id":2,"file_name":"smb.state","file_size_bytes":13760,
+         "emulator":"fceumm","created_at":"2026-07-18T00:20:08Z",
+         "updated_at":"2026-07-18T00:20:08Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let state = try await client.uploadState(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 2,
+            emulator: "fceumm",
+            fileName: "smb.state",
+            data: Data("snapshot-bytes".utf8)
+        )
+
+        XCTAssertEqual(state.id, 9)
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        XCTAssertEqual(components.path, "/api/states")
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["rom_id"], "2")
+        XCTAssertEqual(query["emulator"], "fceumm")
+        // States have no overwrite flag — they accumulate server-side.
+        XCTAssertNil(query["overwrite"])
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let body = try XCTUnwrap(request?.httpBody)
+        let text = String(decoding: body, as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"stateFile\"; filename=\"smb.state\""))
+        XCTAssertTrue(text.contains("snapshot-bytes"))
+    }
+
+    func testRemoteToPullSelectsLatestStateByTag() {
+        let states = [
+            RomMState(id: 1, romID: 2, fileName: "a", fileSizeBytes: 1, downloadPath: nil, emulator: "fceumm", createdAt: "2026-07-18T00:10:00Z", updatedAt: "2026-07-18T00:10:00Z"),
+            RomMState(id: 2, romID: 2, fileName: "b", fileSizeBytes: 1, downloadPath: nil, emulator: "fceumm", createdAt: "2026-07-18T00:20:00Z", updatedAt: "2026-07-18T00:20:00Z"),
+        ]
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: states, emulatorTag: "fceumm")?.id, 2)
     }
 }
 

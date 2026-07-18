@@ -69,6 +69,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     private let deviceAuthorizer: any RomMDeviceAuthorizing
     private let libraryService: any RomMLibraryServing
     private let saveService: any RomMSaveSyncing
+    private let stateService: any RomMStateSyncing
     private let defaults: UserDefaults
     private let credentialStore: KeychainCredentialStore
     private let automaticDiscoveryEnabled: Bool
@@ -95,6 +96,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         deviceAuthorizer: any RomMDeviceAuthorizing = RomMServerClient(),
         libraryService: any RomMLibraryServing = RomMServerClient(),
         saveService: any RomMSaveSyncing = RomMServerClient(),
+        stateService: any RomMStateSyncing = RomMServerClient(),
         defaults: UserDefaults = .standard,
         credentialStore: KeychainCredentialStore = KeychainCredentialStore(),
         automaticDiscoveryEnabled: Bool = true
@@ -104,6 +106,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         self.deviceAuthorizer = deviceAuthorizer
         self.libraryService = libraryService
         self.saveService = saveService
+        self.stateService = stateService
         self.defaults = defaults
         self.credentialStore = credentialStore
         self.automaticDiscoveryEnabled = automaticDiscoveryEnabled
@@ -369,17 +372,19 @@ final class ServerConnectionCoordinator: ObservableObject {
         var localStagingURL: URL
     }
 
-    /// User-visible battery-save durability, surfaced as a transient banner.
-    enum BatterySyncStatus: Equatable {
+    /// User-visible save durability (battery saves and states), surfaced as a
+    /// transient banner. The associated string is the subject, e.g.
+    /// "Super Mario Bros. state" or "Zelda save".
+    enum AssetSyncStatus: Equatable {
         case syncing(String)
         case synced(String)
         case pending(String)
 
         var message: String {
             switch self {
-            case let .syncing(name): "Syncing \(name) save…"
-            case let .synced(name): "\(name) save synced to RomM"
-            case let .pending(name): "\(name) save couldn't reach RomM — will retry"
+            case let .syncing(subject): "Syncing \(subject)…"
+            case let .synced(subject): "\(subject) synced to RomM"
+            case let .pending(subject): "\(subject) couldn't reach RomM — will retry"
             }
         }
 
@@ -387,8 +392,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         var isPending: Bool { if case .pending = self { return true }; return false }
     }
 
-    @Published private(set) var batterySyncStatus: BatterySyncStatus?
-    private var batterySyncStatusTask: Task<Void, Never>?
+    @Published private(set) var assetSyncStatus: AssetSyncStatus?
+    private var assetSyncStatusTask: Task<Void, Never>?
 
     /// Pull-before-play: pick and download the latest remote battery save for a
     /// ROM and decide which bytes to stage into the core. A local staging file
@@ -441,10 +446,10 @@ final class ServerConnectionCoordinator: ObservableObject {
         try? current.write(to: localURL, options: .atomic)
 
         guard let session, let origin = sessionOrigin else {
-            setBatterySyncStatus(.pending(gameName)) // saved locally; not paired to upload
+            setAssetSyncStatus(.pending("\(gameName) save")) // saved locally; not paired to upload
             return
         }
-        setBatterySyncStatus(.syncing(gameName))
+        setAssetSyncStatus(.syncing("\(gameName) save"))
         let service = saveService
         let token = session.accessToken
         let tag = plan.emulatorTag
@@ -460,24 +465,68 @@ final class ServerConnectionCoordinator: ObservableObject {
                     overwrite: true
                 )
                 try? FileManager.default.removeItem(at: localURL)
-                setBatterySyncStatus(.synced(gameName))
+                setAssetSyncStatus(.synced("\(gameName) save"))
             } catch {
                 // Upload failed: keep the staged copy for a later retry.
-                setBatterySyncStatus(.pending(gameName))
+                setAssetSyncStatus(.pending("\(gameName) save"))
             }
         }
     }
 
-    /// Publishes a battery-sync status and auto-clears terminal states after a
-    /// few seconds. The in-progress `syncing` state persists until resolved.
-    private func setBatterySyncStatus(_ status: BatterySyncStatus) {
-        batterySyncStatus = status
-        batterySyncStatusTask?.cancel()
+    /// Resume-before-play for save STATES: fetch the latest remote snapshot for a
+    /// ROM (preferring this emulator's tag) and return its bytes to load into the
+    /// core, so launching a game resumes where it was left off — on this device
+    /// or in the RomM web player. Returns nil when there is no state to resume.
+    func prepareStateResume(forRomID romID: Int, emulatorTag: String) async -> Data? {
+        guard let session, let origin = sessionOrigin else { return nil }
+        let states = (try? await stateService.listStates(
+            origin: origin,
+            accessToken: session.accessToken,
+            romID: romID
+        )) ?? []
+        guard let latest = BatterySaveSync.remoteToPull(from: states, emulatorTag: emulatorTag) else { return nil }
+        return try? await stateService.downloadState(
+            origin: origin,
+            accessToken: session.accessToken,
+            stateID: latest.id
+        )
+    }
+
+    /// Uploads a save-state snapshot to RomM (each save point is a new state, so
+    /// there is no overwrite). Fire-and-forget; the local save-point file already
+    /// written by the caller is the retry artifact if this fails.
+    func commitState(_ data: Data, forRomID romID: Int, emulatorTag: String, gameName: String, fileName: String) {
+        guard let session, let origin = sessionOrigin, !data.isEmpty else { return }
+        setAssetSyncStatus(.syncing("\(gameName) state"))
+        let service = stateService
+        let token = session.accessToken
+        Task {
+            do {
+                _ = try await service.uploadState(
+                    origin: origin,
+                    accessToken: token,
+                    romID: romID,
+                    emulator: emulatorTag,
+                    fileName: fileName,
+                    data: data
+                )
+                setAssetSyncStatus(.synced("\(gameName) state"))
+            } catch {
+                setAssetSyncStatus(.pending("\(gameName) state"))
+            }
+        }
+    }
+
+    /// Publishes a sync status and auto-clears terminal states after a few
+    /// seconds. The in-progress `syncing` state persists until resolved.
+    private func setAssetSyncStatus(_ status: AssetSyncStatus) {
+        assetSyncStatus = status
+        assetSyncStatusTask?.cancel()
         guard !status.isSyncing else { return }
-        batterySyncStatusTask = Task { [weak self] in
+        assetSyncStatusTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
             guard let self, !Task.isCancelled else { return }
-            if self.batterySyncStatus == status { self.batterySyncStatus = nil }
+            if self.assetSyncStatus == status { self.assetSyncStatus = nil }
         }
     }
 

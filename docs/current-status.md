@@ -108,6 +108,31 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Multi-controller input and controller-settings cleanup, build 20 (July 17, 2026)
+
+Controller settings now keeps the Raw Input Inspector and Player 1 gameplay
+shortcuts while removing the Start/Select mapping cards and Apple TV navigation
+test card. The connection summary identifies up to four controllers as P1–P4.
+
+The input provider assigns extended controllers in connection order, maintains
+independent input and short-press latches for each player, and promotes remaining
+controllers when one disconnects. Gameplay passes all assigned snapshots through
+EmulatorKit to four enabled libretro joypad ports. Save, load, and exit shortcuts
+remain Player 1-only so another player cannot accidentally mutate or end the
+session. Actual multiplayer availability still depends on the selected core and
+game.
+
+The shared-package suite passes, including a new end-to-end fixture test proving
+that distinct P1–P4 button states reach libretro ports 0–3. A complete unsigned
+Debug build for the generic tvOS Simulator destination also succeeds. Physical
+Apple TV qualification with multiple controllers remains required, including
+disconnect/reassignment behavior and representative two- and four-player games.
+
+The repository completion rule now requires every fix to be documented, tested,
+assigned a new build number, committed, pushed, and uploaded for internal
+TestFlight qualification unless the user explicitly opts out. External
+distribution remains blocked by the existing release gates.
+
 ### Save-state relaunch durability fix, build 19 (July 17, 2026)
 
 Launch-time save-state selection now compares the local save point's modification

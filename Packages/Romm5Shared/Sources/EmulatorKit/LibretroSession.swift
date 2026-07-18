@@ -351,15 +351,27 @@ public final class LibretroSession: ObservableObject {
     }
 
     public func step(_ input: GameInput = GameInput()) {
+        step([input])
+    }
+
+    /// Advances one frame with one input snapshot per libretro player port.
+    /// Only the first four snapshots are used, matching the conventional
+    /// controller capacity on Apple platforms and in the C host bridge.
+    public func step(_ inputs: [GameInput]) {
         guard let session else { return }
-        let coreInput = Romm5LibretroInput(
-            up: input.up, down: input.down, left: input.left, right: input.right,
-            primary: input.primary, secondary: input.secondary,
-            tertiary: input.tertiary, quaternary: input.quaternary,
-            left_shoulder: input.leftShoulder, right_shoulder: input.rightShoulder,
-            start: input.start, select: input.select
-        )
-        guard romm5_libretro_run(session, coreInput) else { return }
+        let coreInputs = inputs.prefix(4).map { input in
+            Romm5LibretroInput(
+                up: input.up, down: input.down, left: input.left, right: input.right,
+                primary: input.primary, secondary: input.secondary,
+                tertiary: input.tertiary, quaternary: input.quaternary,
+                left_shoulder: input.leftShoulder, right_shoulder: input.rightShoulder,
+                start: input.start, select: input.select
+            )
+        }
+        let didRun = coreInputs.withUnsafeBufferPointer { buffer in
+            romm5_libretro_run_inputs(session, buffer.baseAddress, buffer.count)
+        }
+        guard didRun else { return }
         publishFrame(session)
         enqueueAudio(session)
     }

@@ -11,6 +11,9 @@ algorithm, TLS/SNI findings, fallbacks, verification evidence, and troubleshooti
 [`core-build-learnings.md`](core-build-learnings.md) records the non-obvious build,
 host, simulator, and licensing findings from the July 2026 EmulatorJS core expansion.
 
+[`release-workflow.md`](release-workflow.md) is the required fix-completion loop:
+document, test, bump, commit, push, and upload an internal TestFlight build.
+
 Third-party source, core, binary-artifact, build-tool, and notice status is tracked in
 [`license.md`](license.md). The paid App Store decision, exact core-license links,
 Apple/GPL analysis, release checklist, and conditional store description are in

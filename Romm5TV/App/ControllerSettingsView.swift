@@ -8,8 +8,6 @@ struct ControllerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
-    @State private var startBinding = ControllerBinding.menu
-    @State private var selectBinding = ControllerBinding.options
     private let inputClock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -19,10 +17,8 @@ struct ControllerSettingsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 42) {
                     header
-                    gameControlsSection
                     rawInputSection
                     shortcutsSection
-                    navigationSection
                 }
                 .frame(maxWidth: 1500, alignment: .leading)
                 .padding(.horizontal, 80)
@@ -32,29 +28,10 @@ struct ControllerSettingsView: View {
         }
         .navigationTitle("")
         .onAppear {
-            startBinding = controllerInput.startBinding
-            selectBinding = controllerInput.selectBinding
             controllerRouting.endGameplay()
         }
         .onDisappear { controllerRouting.endGameplay() }
         .onReceive(inputClock) { _ in controllerInput.poll() }
-        .onChange(of: startBinding) { _, binding in
-            controllerInput.setStartBinding(binding)
-        }
-        .onChange(of: selectBinding) { _, binding in
-            controllerInput.setSelectBinding(binding)
-        }
-        .onChange(of: controllerInput.startBinding) { _, binding in
-            startBinding = binding
-        }
-        .onChange(of: controllerInput.selectBinding) { _, binding in
-            selectBinding = binding
-        }
-        .onChange(of: controllerInput.captureTarget) { _, target in
-            if target == nil {
-                controllerRouting.endGameplay()
-            }
-        }
         .onChange(of: controllerRouting.remoteBackCount) { _, _ in dismiss() }
         .onExitCommand {
             if !controllerInput.isSystemBackControlPressed() {
@@ -85,9 +62,9 @@ struct ControllerSettingsView: View {
                 .background(.purple.opacity(0.2), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Controller Mapping")
+                Text("Controller Settings")
                     .font(.system(size: 52, weight: .bold, design: .rounded))
-                Text("Choose how your controller behaves in games.")
+                Text("Inspect controller input and customize gameplay shortcuts.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
@@ -95,12 +72,12 @@ struct ControllerSettingsView: View {
             Spacer(minLength: 40)
 
             HStack(spacing: 13) {
-                Image(systemName: controllerInput.controllerName == nil ? "gamecontroller" : "checkmark.circle.fill")
-                    .foregroundStyle(controllerInput.controllerName == nil ? Color.white.opacity(0.55) : Color.purple)
+                Image(systemName: controllerInput.controllerNames.isEmpty ? "gamecontroller" : "checkmark.circle.fill")
+                    .foregroundStyle(controllerInput.controllerNames.isEmpty ? Color.white.opacity(0.55) : Color.purple)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(controllerInput.controllerName == nil ? "No controller" : "Connected")
+                    Text(controllerInput.controllerNames.isEmpty ? "No controller" : "\(controllerInput.controllerNames.count) connected")
                         .font(.headline)
-                    Text(controllerInput.controllerName ?? "Connect a gamepad")
+                    Text(controllerInput.controllerNames.isEmpty ? "Connect a gamepad" : connectedControllerSummary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -109,32 +86,6 @@ struct ControllerSettingsView: View {
             .padding(.horizontal, 22)
             .padding(.vertical, 16)
             .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-    }
-
-    private var gameControlsSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            sectionHeading(
-                "Game controls",
-                subtitle: "Map the two console buttons that vary most between controllers. Changes are saved automatically on this Apple TV."
-            )
-
-            HStack(alignment: .top, spacing: 28) {
-                mappingCard(
-                    title: "Start",
-                    subtitle: "Pause or begin gameplay",
-                    icon: "play.fill",
-                    selection: $startBinding,
-                    target: .start
-                )
-                mappingCard(
-                    title: "Select",
-                    subtitle: "Secondary console action",
-                    icon: "rectangle.on.rectangle",
-                    selection: $selectBinding,
-                    target: .select
-                )
-            }
         }
     }
 
@@ -172,18 +123,6 @@ struct ControllerSettingsView: View {
                 )
             }
 
-            if let captureTarget = controllerInput.captureTarget {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Listening for \(captureTarget.label)… press the physical button you want to use.")
-                        .font(.headline)
-                }
-                .foregroundStyle(.yellow)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.yellow.opacity(0.11), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
         }
         .focusable()
         .accessibilityLabel("Raw Input Inspector")
@@ -194,7 +133,7 @@ struct ControllerSettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             sectionHeading(
                 "Gameplay shortcuts",
-                subtitle: "Choose a two-button combination for each action. Shortcut buttons are held back from the game while the combination is pressed."
+                subtitle: "Choose Player 1’s two-button combination for each action. Shortcut buttons are held back from the game while the combination is pressed."
             )
 
             sectionCard(spacing: 0) {
@@ -208,31 +147,10 @@ struct ControllerSettingsView: View {
         }
     }
 
-    private var navigationSection: some View {
-        sectionCard {
-            HStack(spacing: 24) {
-                Image(systemName: "appletvremote.gen4.fill")
-                    .font(.system(size: 36, weight: .semibold))
-                    .foregroundStyle(.orange)
-                    .frame(width: 68, height: 68)
-                    .background(.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Apple TV navigation")
-                        .font(.title2.bold())
-                    Text("Use your Exit Game shortcut or the Apple TV remote’s Back button to return to the library.")
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 40)
-
-                Button("Test Remote Back") {
-                    dismiss()
-                }
-                .buttonStyle(.bordered)
-                .accessibilityHint("Returns to the library to test the Apple TV remote Back action")
-            }
-        }
+    private var connectedControllerSummary: String {
+        controllerInput.controllerNames.enumerated()
+            .map { "P\($0.offset + 1) \($0.element)" }
+            .joined(separator: " • ")
     }
 
     private func sectionHeading(_ title: String, subtitle: String) -> some View {
@@ -243,67 +161,6 @@ struct ControllerSettingsView: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 1_250, alignment: .leading)
-        }
-    }
-
-    private func mappingCard(
-        title: String,
-        subtitle: String,
-        icon: String,
-        selection: Binding<ControllerBinding>,
-        target: ControllerMappingTarget
-    ) -> some View {
-        let isListening = controllerInput.captureTarget == target
-
-        return VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 18) {
-                Image(systemName: icon)
-                    .font(.system(size: 27, weight: .bold))
-                    .foregroundStyle(.purple)
-                    .frame(width: 56, height: 56)
-                    .background(.purple.opacity(0.17), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.title2.bold())
-                    Text(subtitle)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 9) {
-                Text("ASSIGNED BUTTON")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                    .tracking(1.2)
-                Picker(title, selection: selection) {
-                    ForEach(ControllerBinding.allCases) { binding in
-                        Text(binding.label).tag(binding)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Button {
-                controllerInput.beginCapture(for: target)
-                controllerRouting.beginGameplay()
-            } label: {
-                Label(
-                    isListening ? "Press a button…" : "Detect \(title) Button",
-                    systemImage: isListening ? "dot.radiowaves.left.and.right" : "scope"
-                )
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(isListening ? .orange : .purple)
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(isListening ? .orange.opacity(0.75) : .white.opacity(0.08), lineWidth: isListening ? 2 : 1)
         }
     }
 

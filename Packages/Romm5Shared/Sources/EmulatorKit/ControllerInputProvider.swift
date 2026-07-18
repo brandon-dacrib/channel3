@@ -122,12 +122,15 @@ struct FramePressLatch {
     }
 }
 
-/// Maps the first connected extended game controller to the common emulator input.
-/// The provider is platform-neutral across the app's iOS, tvOS, and macOS targets.
+/// Maps up to four connected extended game controllers to libretro player ports.
+/// Connection order determines player order; remaining players move up when a
+/// controller disconnects. The provider is shared by iOS, tvOS, and macOS.
 @MainActor
 public final class ControllerInputProvider: ObservableObject {
     @Published public private(set) var input = GameInput()
+    @Published public private(set) var inputs = [GameInput]()
     @Published public private(set) var controllerName: String?
+    @Published public private(set) var controllerNames = [String]()
     @Published public private(set) var startBinding: ControllerBinding
     @Published public private(set) var selectBinding: ControllerBinding
     @Published public private(set) var shortcuts: [ControllerShortcutAction: ControllerShortcut]
@@ -136,12 +139,21 @@ public final class ControllerInputProvider: ObservableObject {
     @Published public private(set) var rawEventCount = 0
     @Published public private(set) var lastRawElementName: String?
 
-    private nonisolated(unsafe) var controller: GCController?
+    private final class PlayerControllerState {
+        let controller: GCController
+        var input = GameInput()
+        var startPressLatch = FramePressLatch()
+        var selectPressLatch = FramePressLatch()
+        var previouslyPressedBinding: ControllerBinding?
+
+        init(controller: GCController) {
+            self.controller = controller
+        }
+    }
+
+    private var players = [PlayerControllerState]()
     private nonisolated(unsafe) var didConnectObserver: NSObjectProtocol?
     private nonisolated(unsafe) var didDisconnectObserver: NSObjectProtocol?
-    private var previouslyPressedBinding: ControllerBinding?
-    private var startPressLatch = FramePressLatch()
-    private var selectPressLatch = FramePressLatch()
     private var shortcutDetector = ControllerShortcutDetector()
     private var pendingShortcutActions: [ControllerShortcutAction] = []
     private var activeShortcutBindings = Set<ControllerBinding>()
@@ -178,9 +190,7 @@ public final class ControllerInputProvider: ObservableObject {
             guard let controller = notification.object as? GCController else { return }
             MainActor.assumeIsolated { self?.remove(controller) }
         }
-        if let controller = GCController.controllers().first(where: { $0.extendedGamepad != nil }) {
-            adopt(controller)
-        }
+        GCController.controllers().forEach(adopt)
     }
 
     deinit {
@@ -190,27 +200,43 @@ public final class ControllerInputProvider: ObservableObject {
 
     /// Poll once per emulation frame so held buttons and analog directions stay active.
     public func poll() {
-        if let gamepad = controller?.extendedGamepad { read(gamepad) }
+        for (index, player) in players.enumerated() {
+            if let gamepad = player.controller.extendedGamepad {
+                read(gamepad, into: player, handlesShortcuts: index == 0)
+            }
+        }
+        publishPlayerState()
     }
 
     /// Drops menu-screen edges while retaining the current held state before
     /// the first gameplay frame.
     public func prepareForGameplay() {
         poll()
-        startPressLatch.discardPendingPress()
-        selectPressLatch.discardPendingPress()
+        for player in players {
+            player.startPressLatch.discardPendingPress()
+            player.selectPressLatch.discardPendingPress()
+        }
         pendingShortcutActions.removeAll(keepingCapacity: true)
     }
 
     /// Returns live controller state with short Start/Select taps stretched to
     /// one emulation frame so they cannot fall between the 60 Hz timer ticks.
     public func inputForNextFrame() -> GameInput {
+        inputsForNextFrame().first ?? GameInput()
+    }
+
+    /// Returns one input snapshot per connected controller, ordered by player.
+    /// Libretro supports four conventional joypad ports, so additional
+    /// controllers remain connected to the system but are not assigned here.
+    public func inputsForNextFrame() -> [GameInput] {
         poll()
-        var frameInput = input
-        frameInput.start = startPressLatch.consume()
-        frameInput.select = selectPressLatch.consume()
-        suppressShortcutBindings(in: &frameInput)
-        return frameInput
+        return players.enumerated().map { index, player in
+            var frameInput = player.input
+            frameInput.start = player.startPressLatch.consume()
+            frameInput.select = player.selectPressLatch.consume()
+            if index == 0 { suppressShortcutBindings(in: &frameInput) }
+            return frameInput
+        }
     }
 
     /// Returns gameplay commands once, in the order their chords were detected.
@@ -223,14 +249,14 @@ public final class ControllerInputProvider: ObservableObject {
     public func setStartBinding(_ binding: ControllerBinding) {
         startBinding = binding
         UserDefaults.standard.set(binding.rawValue, forKey: Self.startBindingKey)
-        startPressLatch = FramePressLatch()
+        players.forEach { $0.startPressLatch = FramePressLatch() }
         poll()
     }
 
     public func setSelectBinding(_ binding: ControllerBinding) {
         selectBinding = binding
         UserDefaults.standard.set(binding.rawValue, forKey: Self.selectBindingKey)
-        selectPressLatch = FramePressLatch()
+        players.forEach { $0.selectPressLatch = FramePressLatch() }
         poll()
     }
 
@@ -244,7 +270,7 @@ public final class ControllerInputProvider: ObservableObject {
 
     public func beginCapture(for target: ControllerMappingTarget) {
         captureTarget = target
-        previouslyPressedBinding = nil
+        players.forEach { $0.previouslyPressedBinding = nil }
     }
 
     public func cancelCapture() {
@@ -254,78 +280,80 @@ public final class ControllerInputProvider: ObservableObject {
     /// tvOS treats some controller controls as Back. Keep those events inside a
     /// running game so only the Apple TV remote performs navigation.
     public func isSystemBackControlPressed() -> Bool {
-        guard let gamepad = controller?.extendedGamepad else { return false }
-        return gamepad.buttonB.isPressed
-            || gamepad.buttonMenu.isPressed
-            || (gamepad.buttonOptions?.isPressed ?? false)
+        players.contains { player in
+            guard let gamepad = player.controller.extendedGamepad else { return false }
+            return gamepad.buttonB.isPressed
+                || gamepad.buttonMenu.isPressed
+                || (gamepad.buttonOptions?.isPressed ?? false)
+        }
     }
 
     private func adopt(_ controller: GCController) {
-        guard self.controller == nil, let gamepad = controller.extendedGamepad else { return }
-        self.controller = controller
-        controllerName = controller.vendorName ?? "Game Controller"
-        installRawEventHandler(on: gamepad)
-        read(gamepad)
+        guard players.count < 4,
+              !players.contains(where: { $0.controller === controller }),
+              let gamepad = controller.extendedGamepad else { return }
+        let player = PlayerControllerState(controller: controller)
+        players.append(player)
+        installRawEventHandler(on: gamepad, controller: controller)
+        read(gamepad, into: player, handlesShortcuts: players.count == 1)
+        publishPlayerState()
     }
 
     private func remove(_ controller: GCController) {
-        guard controller == self.controller else { return }
-        self.controller = nil
+        guard let index = players.firstIndex(where: { $0.controller === controller }) else { return }
+        players.remove(at: index)
         controller.extendedGamepad?.valueChangedHandler = nil
-        controllerName = nil
-        input = GameInput()
-        startPressLatch = FramePressLatch()
-        selectPressLatch = FramePressLatch()
         shortcutDetector = ControllerShortcutDetector()
         pendingShortcutActions = []
         activeShortcutBindings = []
         lastDetectedBinding = nil
         lastRawElementName = nil
         captureTarget = nil
-        previouslyPressedBinding = nil
-        if let replacement = GCController.controllers().first(where: { $0 != controller && $0.extendedGamepad != nil }) {
-            adopt(replacement)
-        }
+        players.forEach { $0.previouslyPressedBinding = nil }
+        GCController.controllers().forEach(adopt)
+        poll()
     }
 
-    private func read(_ gamepad: GCExtendedGamepad) {
+    private func read(_ gamepad: GCExtendedGamepad, into player: PlayerControllerState, handlesShortcuts: Bool) {
         let threshold: Float = 0.35
         let dpad = gamepad.dpad
         let stick = gamepad.leftThumbstick
 
-        input.up = dpad.up.isPressed || stick.yAxis.value > threshold
-        input.down = dpad.down.isPressed || stick.yAxis.value < -threshold
-        input.left = dpad.left.isPressed || stick.xAxis.value < -threshold
-        input.right = dpad.right.isPressed || stick.xAxis.value > threshold
+        player.input.up = dpad.up.isPressed || stick.yAxis.value > threshold
+        player.input.down = dpad.down.isPressed || stick.yAxis.value < -threshold
+        player.input.left = dpad.left.isPressed || stick.xAxis.value < -threshold
+        player.input.right = dpad.right.isPressed || stick.xAxis.value > threshold
 
         // Preserve the controller's labeled face buttons so the physical A,
         // B, X, and Y controls match the emulator's on-screen labels.
-        input.primary = gamepad.buttonA.isPressed
-        input.secondary = gamepad.buttonB.isPressed
-        input.quaternary = gamepad.buttonX.isPressed
-        input.tertiary = gamepad.buttonY.isPressed
-        input.leftShoulder = gamepad.leftShoulder.isPressed || gamepad.leftTrigger.isPressed
-        input.rightShoulder = gamepad.rightShoulder.isPressed || gamepad.rightTrigger.isPressed
+        player.input.primary = gamepad.buttonA.isPressed
+        player.input.secondary = gamepad.buttonB.isPressed
+        player.input.quaternary = gamepad.buttonX.isPressed
+        player.input.tertiary = gamepad.buttonY.isPressed
+        player.input.leftShoulder = gamepad.leftShoulder.isPressed || gamepad.leftTrigger.isPressed
+        player.input.rightShoulder = gamepad.rightShoulder.isPressed || gamepad.rightTrigger.isPressed
         let startPressed = isPressed(startBinding, on: gamepad)
         let selectPressed = isPressed(selectBinding, on: gamepad)
-        startPressLatch.update(isPressed: startPressed)
-        selectPressLatch.update(isPressed: selectPressed)
-        input.start = startPressed
-        input.select = selectPressed
+        player.startPressLatch.update(isPressed: startPressed)
+        player.selectPressLatch.update(isPressed: selectPressed)
+        player.input.start = startPressed
+        player.input.select = selectPressed
 
         let pressedBindings = Set(ControllerBinding.allCases.filter { isPressed($0, on: gamepad) })
-        let triggeredActions = shortcutDetector.update(pressedBindings: pressedBindings, shortcuts: shortcuts)
-        pendingShortcutActions.append(contentsOf: triggeredActions)
-        activeShortcutBindings = Set(shortcuts.values.flatMap { shortcut in
-            shortcut.isPressed(in: pressedBindings) ? [shortcut.first, shortcut.second] : []
-        })
+        if handlesShortcuts {
+            let triggeredActions = shortcutDetector.update(pressedBindings: pressedBindings, shortcuts: shortcuts)
+            pendingShortcutActions.append(contentsOf: triggeredActions)
+            activeShortcutBindings = Set(shortcuts.values.flatMap { shortcut in
+                shortcut.isPressed(in: pressedBindings) ? [shortcut.first, shortcut.second] : []
+            })
+        }
 
         let pressedBinding = ControllerBinding.allCases.first { pressedBindings.contains($0) }
-        if let pressedBinding, pressedBinding != previouslyPressedBinding {
+        if let pressedBinding, pressedBinding != player.previouslyPressedBinding {
             lastDetectedBinding = pressedBinding
             applyCapture(pressedBinding)
         }
-        previouslyPressedBinding = pressedBinding
+        player.previouslyPressedBinding = pressedBinding
     }
 
     private static func binding(for key: String, default defaultValue: ControllerBinding) -> ControllerBinding {
@@ -380,7 +408,7 @@ public final class ControllerInputProvider: ObservableObject {
         }
     }
 
-    private func installRawEventHandler(on gamepad: GCExtendedGamepad) {
+    private func installRawEventHandler(on gamepad: GCExtendedGamepad, controller: GCController) {
         gamepad.valueChangedHandler = { [weak self] gamepad, element in
             let name = element.unmappedLocalizedName ?? element.localizedName ?? String(describing: element)
             let binding = Self.binding(for: element, on: gamepad)
@@ -389,8 +417,12 @@ public final class ControllerInputProvider: ObservableObject {
             // have returned to false on the live profile.
             let isPressed = (element as? GCControllerButtonInput)?.isPressed
             DispatchQueue.main.async {
-                self?.recordRawEvent(name: name, binding: binding, isPressed: isPressed)
-                self?.read(gamepad)
+                guard let self,
+                      let index = self.players.firstIndex(where: { $0.controller === controller }) else { return }
+                let player = self.players[index]
+                self.recordRawEvent(name: name, binding: binding, isPressed: isPressed, player: player)
+                self.read(gamepad, into: player, handlesShortcuts: index == 0)
+                self.publishPlayerState()
             }
         }
     }
@@ -412,21 +444,33 @@ public final class ControllerInputProvider: ObservableObject {
         return nil
     }
 
-    private func recordRawEvent(name: String, binding: ControllerBinding?, isPressed: Bool?) {
+    private func recordRawEvent(
+        name: String,
+        binding: ControllerBinding?,
+        isPressed: Bool?,
+        player: PlayerControllerState
+    ) {
         rawEventCount &+= 1
         lastRawElementName = name
         if let binding, let isPressed {
             if binding == startBinding {
-                startPressLatch.update(isPressed: isPressed)
+                player.startPressLatch.update(isPressed: isPressed)
             }
             if binding == selectBinding {
-                selectPressLatch.update(isPressed: isPressed)
+                player.selectPressLatch.update(isPressed: isPressed)
             }
         }
         if let binding, isPressed == true {
             lastDetectedBinding = binding
             applyCapture(binding)
         }
+    }
+
+    private func publishPlayerState() {
+        inputs = players.map(\.input)
+        input = inputs.first ?? GameInput()
+        controllerNames = players.map { $0.controller.vendorName ?? "Game Controller" }
+        controllerName = controllerNames.first
     }
 
     private func applyCapture(_ binding: ControllerBinding) {

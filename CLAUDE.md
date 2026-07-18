@@ -36,6 +36,13 @@ bash Scripts/build-blastem-core.sh    # Genesis/Mega Drive
 bash Scripts/build-libretro-cores.sh  # all other cores, including bsnes and Gearsystem
 ```
 
+## Fix completion
+
+Unless the user explicitly opts out for a particular change, every fix must
+complete the documentation, regression test, build-number bump, commit, push,
+and internal TestFlight upload checklist in `docs/release-workflow.md`. External
+TestFlight and App Store distribution remain blocked by the release gates.
+
 `Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml` — edit the spec and regenerate (`xcodegen generate --spec project-ios.yml`) rather than hand-editing that project.
 
 ## Architecture

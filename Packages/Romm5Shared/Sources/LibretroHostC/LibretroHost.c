@@ -108,7 +108,7 @@ struct Romm5LibretroSession {
     size_t audio_samples;
     size_t audio_capacity;
     double audio_sample_rate;
-    Romm5LibretroInput input;
+    Romm5LibretroInput inputs[4];
     bool loaded;
     char system_directory[1024];
 };
@@ -260,20 +260,21 @@ static void input_poll(void) {}
 
 static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
     (void)index;
-    if (!active_session || port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
+    if (!active_session || port >= 4 || device != RETRO_DEVICE_JOYPAD) return 0;
+    const Romm5LibretroInput *input = &active_session->inputs[port];
     switch (id) {
-        case 0: return active_session->input.secondary; // Game Boy B
-        case 1: return active_session->input.tertiary; // SNES Y
-        case 2: return active_session->input.select;
-        case 3: return active_session->input.start;
-        case 4: return active_session->input.up;
-        case 5: return active_session->input.down;
-        case 6: return active_session->input.left;
-        case 7: return active_session->input.right;
-        case 8: return active_session->input.primary; // Game Boy A
-        case 9: return active_session->input.quaternary; // SNES X
-        case 10: return active_session->input.left_shoulder;
-        case 11: return active_session->input.right_shoulder;
+        case 0: return input->secondary; // Game Boy B
+        case 1: return input->tertiary; // SNES Y
+        case 2: return input->select;
+        case 3: return input->start;
+        case 4: return input->up;
+        case 5: return input->down;
+        case 6: return input->left;
+        case 7: return input->right;
+        case 8: return input->primary; // Game Boy A
+        case 9: return input->quaternary; // SNES X
+        case 10: return input->left_shoulder;
+        case 11: return input->right_shoulder;
         default: return 0;
     }
 }
@@ -347,7 +348,9 @@ Romm5LibretroSession *romm5_libretro_create(const char *core_path,
     session->set_input_poll(input_poll);
     session->set_input_state(input_state);
     session->init();
-    session->set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    for (unsigned port = 0; port < 4; port++) {
+        session->set_controller_port_device(port, RETRO_DEVICE_JOYPAD);
+    }
     return session;
 
 failed:
@@ -422,8 +425,18 @@ read_failed:
 }
 
 bool romm5_libretro_run(Romm5LibretroSession *session, Romm5LibretroInput input) {
+    return romm5_libretro_run_inputs(session, &input, 1);
+}
+
+bool romm5_libretro_run_inputs(Romm5LibretroSession *session,
+                               const Romm5LibretroInput *inputs,
+                               size_t input_count) {
     if (!session || active_session != session || !session->loaded) return false;
-    session->input = input;
+    memset(session->inputs, 0, sizeof(session->inputs));
+    if (inputs && input_count > 0) {
+        const size_t count = input_count < 4 ? input_count : 4;
+        memcpy(session->inputs, inputs, count * sizeof(*inputs));
+    }
     session->run();
     return session->frame != NULL;
 }

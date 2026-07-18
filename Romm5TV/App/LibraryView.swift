@@ -703,7 +703,7 @@ private struct LibraryGameView: View {
         .onDisappear { controllerRouting.endGameplay() }
         .onReceive(clock) { _ in
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
-            refreshDisplay(controllerInput.inputForNextFrame())
+            refreshDisplay(controllerInput.inputsForNextFrame())
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
@@ -833,6 +833,11 @@ private struct LibraryGameView: View {
 
     private func refreshDisplay(_ input: GameInput = GameInput()) {
         session?.step(input)
+        displayedFrame = session?.frame
+    }
+
+    private func refreshDisplay(_ inputs: [GameInput]) {
+        session?.step(inputs)
         displayedFrame = session?.frame
     }
 

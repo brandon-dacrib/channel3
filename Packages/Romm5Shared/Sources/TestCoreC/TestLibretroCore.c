@@ -53,6 +53,8 @@ struct retro_game_info {
 static uint8_t sram[TEST_CORE_SRAM_SIZE];
 
 static retro_environment_t environment_cb;
+static retro_input_poll_t input_poll_cb;
+static retro_input_state_t input_state_cb;
 
 void romm5_test_core_marker(void) {}
 
@@ -66,8 +68,8 @@ void retro_set_environment(retro_environment_t cb) {
 void retro_set_video_refresh(retro_video_refresh_t cb) { (void)cb; }
 void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
 void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { (void)cb; }
-void retro_set_input_poll(retro_input_poll_t cb) { (void)cb; }
-void retro_set_input_state(retro_input_state_t cb) { (void)cb; }
+void retro_set_input_poll(retro_input_poll_t cb) { input_poll_cb = cb; }
+void retro_set_input_state(retro_input_state_t cb) { input_state_cb = cb; }
 
 void retro_init(void) {
     // Seed a recognizable pattern so a "read without any write" still yields
@@ -77,7 +79,19 @@ void retro_init(void) {
 void retro_deinit(void) {}
 void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }
 void retro_reset(void) {}
-void retro_run(void) {}
+void retro_run(void) {
+    if (input_poll_cb) input_poll_cb();
+    if (!input_state_cb) return;
+    // Expose a compact snapshot in SRAM so host tests can prove that each
+    // libretro player port receives its own controller input.
+    for (unsigned port = 0; port < 4; port++) {
+        uint8_t value = 0;
+        if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 8)) value |= 1; // A
+        if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 3)) value |= 2; // Start
+        if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 4)) value |= 4; // Up
+        sram[port] = value;
+    }
+}
 
 bool retro_load_game(const struct retro_game_info *game) { (void)game; return true; }
 void retro_unload_game(void) {}

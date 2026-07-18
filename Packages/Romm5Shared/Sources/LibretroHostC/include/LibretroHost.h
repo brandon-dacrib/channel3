@@ -86,6 +86,9 @@ bool romm5_libretro_load_rom(Romm5LibretroSession *session,
                              char *error,
                              size_t error_length);
 bool romm5_libretro_run(Romm5LibretroSession *session, Romm5LibretroInput input);
+bool romm5_libretro_run_inputs(Romm5LibretroSession *session,
+                               const Romm5LibretroInput *inputs,
+                               size_t input_count);
 void romm5_libretro_reset(Romm5LibretroSession *session);
 size_t romm5_libretro_serialize_size(const Romm5LibretroSession *session);
 bool romm5_libretro_serialize(Romm5LibretroSession *session, void *destination, size_t size);

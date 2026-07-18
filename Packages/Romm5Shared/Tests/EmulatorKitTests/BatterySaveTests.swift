@@ -62,4 +62,23 @@ struct BatterySaveTests {
         #expect(!session.loadBatterySave(Data(count: size + 1)))
         #expect(!session.loadBatterySave(Data()))
     }
+
+    @Test func playerInputsReachDistinctLibretroPorts() throws {
+        let session = try makeSession()
+        var playerOne = GameInput()
+        playerOne.primary = true
+        var playerTwo = GameInput()
+        playerTwo.start = true
+        var playerThree = GameInput()
+        playerThree.up = true
+        var playerFour = GameInput()
+        playerFour.primary = true
+        playerFour.start = true
+        playerFour.up = true
+
+        session.step([playerOne, playerTwo, playerThree, playerFour])
+
+        let snapshot = try #require(session.batterySave())
+        #expect(Array(snapshot.prefix(4)) == [1, 2, 4, 7])
+    }
 }

@@ -108,6 +108,67 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Battery-save (SRAM) → RomM sync, build 15 (July 17, 2026)
+
+First working slice of the saves workstream — the full pull→play→push loop plus
+a durability indicator. See
+[`workstreams/saves-and-play-history.md`](workstreams/saves-and-play-history.md).
+
+**Implemented:**
+- **Host SRAM access.** `LibretroHostC` now resolves
+  `retro_get_memory_data`/`retro_get_memory_size` and exposes
+  `romm5_libretro_save_ram_size`/`_copy_save_ram`/`_load_save_ram`
+  (`RETRO_MEMORY_SAVE_RAM`), surfaced on `LibretroSession` as
+  `batterySave() -> Data?` / `loadBatterySave(_:)`. Copy/load require an exact
+  SRAM-size match; a core with no battery reports size 0 → `nil`.
+- **RomM save endpoints.** `RomMServerClient` conforms to `RomMSaveSyncing`:
+  `listSaves(romID:)`, `downloadSave(saveID:)`,
+  `uploadSave(romID:emulator:fileName:data:overwrite:)`. The bearer token stays
+  in the app/keychain layer.
+- **App loop.** `ServerConnectionCoordinator.prepareBatterySave` (pull-before-play)
+  and `commitBatterySave` (push-on-exit) with a local staging file as the
+  pending-retry artifact; `LibraryView` shows a `batterySyncStatus` banner and
+  the gameplay view confirms a staged save on launch.
+
+**Verified:**
+- `swift test --package-path Packages/Romm5Shared` green: real SRAM
+  write→read round-trip through the host against an in-tree fixture core
+  (`EmulatorKitTests/BatterySaveTests`), the `/api/saves` list/download/upload
+  request shapes (`Romm5APITests`), and the `BatterySaveSync` pull/push decision
+  rules.
+- Signed Debug simulator run on Apple TV 4K (3rd gen): app paired (restored
+  session), NES library (98 games) loaded, launched a game — **pull-before-play
+  `GET /api/saves?rom_id=` fired (HTTP 200, empty list)**, gameplay rendered, input
+  worked, and exit/back-to-library was stable. Confirmed via CFNetwork logs and
+  screenshots.
+
+**Not yet verified (needs real Apple TV):**
+- **Push-on-exit upload with real SRAM** and the durability banner. The sim test
+  used Adventure Island, which is password-based (no battery), and the tvOS
+  simulator keyboard's Menu/exit key is consumed as a game button during
+  gameplay (the direct `GCEventViewController` input path), so a clean exit
+  couldn't be driven headlessly. Test on device with a battery game (e.g. NES
+  Zelda/Final Fantasy/Kirby via FCEUmm): save in-game → exit → expect
+  "… save synced to RomM"; relaunch → expect "Save loaded from RomM".
+- **Cross-device round-trip with RomM's web player.** The save's `emulator` tag
+  is currently `core.rawValue` (e.g. `fceumm`, `gambatte`), which may not match
+  RomM's EmulatorJS core naming; interop is unconfirmed.
+
+**Learnings (API contract, drafted from RomM `master` source — not a live
+capture, confirm against the target server):**
+- `POST /api/saves` takes `rom_id`/`emulator`/`slot`/`overwrite` (+ device-sync
+  params) as **query** parameters; the multipart body carries only `saveFile`
+  (required) and `screenshotFile` (optional). `GET /api/saves?rom_id=` lists;
+  `GET /api/saves/{id}/content` returns the raw bytes.
+- Saves key on the **parent `rom_id`** (= `RomMGame.id`), not the rom-file id.
+- The `emulator` tag is a free-form string; RomM enforces nothing.
+- Re-confirmed: simulator builds must be **signed** (not `CODE_SIGNING_ALLOWED=NO`)
+  or pairing fails with Keychain `-34018`; and removed-core `.framework`
+  directories linger in DerivedData and must be deleted before `simctl install`.
+
+Romm5TV build 15 archived Release and uploaded to TestFlight (same expected
+core-framework dSYM warnings as prior builds).
+
 ### 0RGB1555 video and on-device storage fixes (July 17, 2026)
 
 - **Build 13 — SNES video regression.** bsnes (the SNES core that replaced Snes9x
@@ -300,9 +361,11 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   fixture-tested, but an approval has not yet been completed against the user's real
   account. Local-login/OIDC approval, granted-scope behavior, token revocation, and
   real-library artwork should be exercised next on the live install.
-- The native shell currently stops at list/card browsing. ROM details, network
-  acquisition, save synchronization, play-history writes, and tvOS session-file cleanup
-  are not implemented yet.
+- The native shell currently stops at list/card browsing for details. ROM network
+  acquisition and gameplay work; **battery-save (SRAM) sync now has a first working
+  slice** (pull-before-play, push-on-exit, durability banner — build 15, pending
+  device validation). Save-state (`/api/states`) sync, play-history writes, and
+  tvOS session-file cleanup are still not implemented.
 - Hostname discovery depends on the LAN resolving `romm` through a DHCP-provided DNS
   search domain or publishing `romm.local` through mDNS. A Docker
   `container_name: romm` alone is only a Docker-network name and does not advertise

@@ -133,6 +133,13 @@ assigned a new build number, committed, pushed, and uploaded for internal
 TestFlight qualification unless the user explicitly opts out. External
 distribution remains blocked by the existing release gates.
 
+Build 20 was archived as a signed tvOS Release from pushed commit `f1befab` with
+all 24 bundled core frameworks and uploaded successfully to App Store Connect
+for internal TestFlight processing. App Store Connect accepted the package and
+reported the existing missing-dSYM warning for each externally built core
+framework; these warnings do not block processing but still limit crash
+symbolication inside the cores.
+
 ### Save-state relaunch durability fix, build 19 (July 17, 2026)
 
 Launch-time save-state selection now compares the local save point's modification

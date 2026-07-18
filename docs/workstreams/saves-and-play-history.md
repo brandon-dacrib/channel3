@@ -37,9 +37,12 @@ ROM files are disposable on tvOS; unsynced battery saves are not. A failed uploa
 - tvOS pending durability is visible and retried at the next foreground opportunity.
 - Play history excludes paused time and tolerates failed network completion.
 
-## Current state (as of build 14, July 17, 2026)
+## Current state (as of build 22, July 18, 2026)
 
-Nothing in this workstream is implemented yet. What exists and what's missing:
+The end-to-end workstream is implemented for the tvOS client: SRAM is pulled before
+play and pushed on exit, device-wide negotiation uses a stable `autosave` slot,
+conflicts preserve both branches, sync status is visible, and complete play sessions
+retry after offline exits. Live multi-device qualification remains required.
 
 - **Local storage is now writable on device.** Build 14 fixed the on-device
   crash by moving the libretro system directory and save points into
@@ -67,7 +70,7 @@ Nothing in this workstream is implemented yet. What exists and what's missing:
   only the file rides the multipart body under field `saveFile`). Modeled by
   `RomMSave`, which decodes newer server fields (`content_hash`, `slot`,
   `download_path`) leniently so older RomM 5.x builds still parse.
-  `/api/states` (save-state) sync remains deferred. Shapes were drafted from
+  `/api/states` save-state sync is also implemented. Shapes were drafted from
   RomM `master` source, **not yet confirmed against a live server** — see the
   resolved/remaining questions below.
 - **Layering constraint (binding, from `../coordination.md`).** EmulatorKit and
@@ -96,24 +99,21 @@ each step is independently testable:
    from RomM `master` (`backend/endpoints/saves.py`), not a live capture —
    confirm request/response against the target server before the completion
    gate (start-now task 1 still owed as a live-fixture check).
-3. **Pull-before-play.** In the launch path (`LibraryView` /
-   `ServerConnectionCoordinator`), before creating the session, fetch the latest
-   remote save for the rom, compare against the local Caches copy by
-   hash/mtime, and stage the chosen bytes via `loadBatterySave`. Record the
-   known remote version for conflict detection.
-4. **Push-on-exit.** On teardown, read `batterySave()`, write it atomically to
-   the local staging path (temp write → hash → atomic replace), then upload to
-   RomM. Only mark durable once RomM accepts; otherwise keep the smallest retry
-   artifact and surface "sync pending."
-5. **Conflict = keep both.** If the remote changed since the recorded version,
-   never overwrite — preserve both and expose a recovery choice.
-6. **Durability UI + retry. — PARTIAL.** A transient banner in `LibraryView`
+3. **Pull-before-play. — DONE (build 22).** The app inventories all local SRAM,
+   negotiates device-wide, executes every returned `autosave` download, confirms it,
+   and stages the selected game's bytes before its first frame.
+4. **Push-on-exit. — DONE (build 22).** Teardown writes SRAM atomically, computes
+   its SHA-256 hash, negotiates, and uploads a device/session-bound slotted save.
+   The local retry artifact remains until a later successful negotiation.
+5. **Conflict = keep both. — DONE (build 22).** The local branch is copied to an
+   on-device conflict file and uploaded to RomM as an archival null-slot save before
+   the newer branch becomes the shared `autosave`; neither side is silently lost.
+6. **Durability UI + retry. — DONE for the current lifecycle.** A transient banner in `LibraryView`
    surfaces `ServerConnectionCoordinator.batterySyncStatus`
    (syncing/synced/pending), and the gameplay view shows a launch-time
    confirmation ("Save loaded from RomM" / "Restored unsynced save") when a save
-   is staged. Still owed: automatic retry of a pending save at the next
-   foreground opportunity (today it only retries on the next launch of that
-   game, via local-staging precedence in pull-before-play).
+   is staged. Pending saves retry during the next device-wide negotiation, including
+   when another game launches.
 
 ### Save-state (snapshot) sync — DONE, and now the primary save path
 
@@ -145,7 +145,12 @@ save point loading in the web player — the wrap is unit-tested byte-exact but
 not yet loaded by EmulatorJS), and a "start fresh" option since launch currently
 auto-resumes the latest state.
 
-Deferred to a later increment: play-history reporting.
+### Play-history reporting — DONE (build 22)
+
+Successful gameplay records immediate `last_played` for responsive heroes, then queues
+a `/api/play-sessions` entry at exit with start/end timestamps and active duration.
+Background time and the resume-choice prompt are excluded. The queue is stored in
+UserDefaults, uploaded in batches of at most 100, and retained across network failure.
 
 ### Open questions — resolved from RomM source, pending live confirmation
 
@@ -168,7 +173,6 @@ Still to confirm before the completion gate:
 
 - Live capture of a real `/api/saves` upload + list round-trip on the target
   RomM 5.x server (the drafted shapes assume `master`; older 5.x may differ).
-- Device-bound sync surface (`device_id`, `session_id`, `slot`, `overwrite`
-  semantics, `/downloaded` + `/track`/`/untrack`) — present on `master` and
-  aligned with this workstream's "device-bound sync negotiation" scope, but not
-  yet exercised by the client. Decide how much of it step 3–6 depend on.
+- Device-bound sync and screenshot behavior still need live qualification against the
+  deployed RomM server/version and a second client, despite transport and coordinator
+  regression coverage against the current upstream contract.

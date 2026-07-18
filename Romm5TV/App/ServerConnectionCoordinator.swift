@@ -89,12 +89,15 @@ final class ServerConnectionCoordinator: ObservableObject {
     private let libraryService: any RomMLibraryServing
     private let saveService: any RomMSaveSyncing
     private let stateService: any RomMStateSyncing
+    private let deviceSyncService: any RomMDeviceSaveSyncing
+    private let playSessionService: any RomMPlaySessionSyncing
     private let defaults: UserDefaults
     private let credentialStore: KeychainCredentialStore
     private let automaticDiscoveryEnabled: Bool
     private let addressKey = "romm.server.origin"
     private let installIdentifierKey = "romm.install.identifier"
     private let credentialsKey = "romm.device.credentials"
+    private let queuedPlaySessionsKey = "romm.play-sessions.pending"
     private var session: RomMAuthenticatedSession?
     private var sessionOrigin: ServerOrigin?
     private var pollingTask: Task<Void, Never>?
@@ -116,6 +119,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         libraryService: any RomMLibraryServing = RomMServerClient(),
         saveService: any RomMSaveSyncing = RomMServerClient(),
         stateService: any RomMStateSyncing = RomMServerClient(),
+        deviceSyncService: any RomMDeviceSaveSyncing = RomMServerClient(),
+        playSessionService: any RomMPlaySessionSyncing = RomMServerClient(),
         defaults: UserDefaults = .standard,
         credentialStore: KeychainCredentialStore = KeychainCredentialStore(),
         automaticDiscoveryEnabled: Bool = true
@@ -126,6 +131,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         self.libraryService = libraryService
         self.saveService = saveService
         self.stateService = stateService
+        self.deviceSyncService = deviceSyncService
+        self.playSessionService = playSessionService
         self.defaults = defaults
         self.credentialStore = credentialStore
         self.automaticDiscoveryEnabled = automaticDiscoveryEnabled
@@ -345,6 +352,152 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
     }
 
+    func recordPlaySession(romID: Int, startedAt: Date, endedAt: Date, activeDuration: TimeInterval) {
+        guard activeDuration > 0 else { return }
+        let validEnd = max(endedAt, startedAt.addingTimeInterval(1))
+        var queued = queuedPlaySessions()
+        queued.append(RomMPlaySession(
+            romID: romID,
+            startTime: startedAt,
+            endTime: validEnd,
+            durationMS: Int((activeDuration * 1_000).rounded())
+        ))
+        storeQueuedPlaySessions(queued)
+        Task { await flushPlaySessions() }
+    }
+
+    private func queuedPlaySessions() -> [RomMPlaySession] {
+        guard let data = defaults.data(forKey: queuedPlaySessionsKey) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([RomMPlaySession].self, from: data)) ?? []
+    }
+
+    private func storeQueuedPlaySessions(_ sessions: [RomMPlaySession]) {
+        if sessions.isEmpty {
+            defaults.removeObject(forKey: queuedPlaySessionsKey)
+            return
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(sessions) { defaults.set(data, forKey: queuedPlaySessionsKey) }
+    }
+
+    private func flushPlaySessions() async {
+        guard let session, let origin = sessionOrigin,
+              session.scopes.contains("roms.user.write") else { return }
+        let pending = queuedPlaySessions()
+        guard !pending.isEmpty else { return }
+        let batch = Array(pending.prefix(100))
+        do {
+            try await playSessionService.uploadPlaySessions(
+                origin: origin, accessToken: session.accessToken,
+                deviceID: session.deviceID, sessions: batch
+            )
+            storeQueuedPlaySessions(Array(pending.dropFirst(batch.count)))
+            if pending.count > batch.count { await flushPlaySessions() }
+        } catch {
+            // UserDefaults retains the idempotent payload for the next launch.
+        }
+    }
+
+    func isFavorite(_ game: RomMGame) -> Bool {
+        collections.first(where: \.isFavorite)?.romIDs.contains(game.id) == true
+            || favorites.contains(where: { $0.id == game.id })
+    }
+
+    func toggleFavorite(_ game: RomMGame) {
+        guard let session, let origin = sessionOrigin else { return }
+        guard session.scopes.contains("collections.write") else {
+            setAssetSyncStatus(.collectionPermissionRequired)
+            return
+        }
+        let shouldRemove = isFavorite(game)
+        let service = libraryService
+        Task {
+            do {
+                var favoriteCollection = collections.first(where: \.isFavorite)
+                if favoriteCollection == nil {
+                    favoriteCollection = try await service.createFavoritesCollection(
+                        origin: origin,
+                        accessToken: session.accessToken
+                    )
+                }
+                guard let favoriteCollection else { return }
+                let updated = if shouldRemove {
+                    try await service.removeROM(
+                        origin: origin, accessToken: session.accessToken,
+                        romID: game.id, fromCollectionID: favoriteCollection.id
+                    )
+                } else {
+                    try await service.addROM(
+                        origin: origin, accessToken: session.accessToken,
+                        romID: game.id, toCollectionID: favoriteCollection.id
+                    )
+                }
+                if let index = collections.firstIndex(where: { $0.id == updated.id }) {
+                    collections[index] = updated
+                } else {
+                    collections.append(updated)
+                }
+                favorites.removeAll { $0.id == game.id }
+                if !shouldRemove { favorites.insert(game, at: 0) }
+                setAssetSyncStatus(.synced(shouldRemove ? "Favorite removed" : "Favorite added"))
+            } catch {
+                setAssetSyncStatus(.pending("Favorite change", error.localizedDescription))
+            }
+        }
+    }
+
+    func updateStatus(_ status: RomMGameStatus, for game: RomMGame) {
+        updateProperties(.init(status: status), for: game, success: "Status updated")
+    }
+
+    func setNowPlaying(_ enabled: Bool, for game: RomMGame) {
+        updateProperties(.init(nowPlaying: enabled), for: game, success: enabled ? "Added to Now Playing" : "Removed from Now Playing")
+    }
+
+    func setBacklogged(_ enabled: Bool, for game: RomMGame) {
+        updateProperties(.init(backlogged: enabled), for: game, success: enabled ? "Added to Backlog" : "Removed from Backlog")
+    }
+
+    func removeFromContinuePlaying(_ game: RomMGame) {
+        guard let session, let origin = sessionOrigin else { return }
+        guard session.scopes.contains("roms.user.write") else {
+            setAssetSyncStatus(.playHistoryPermissionRequired)
+            return
+        }
+        continuePlaying.removeAll { $0.id == game.id }
+        Task {
+            do {
+                try await libraryService.removeLastPlayed(origin: origin, accessToken: session.accessToken, romID: game.id)
+                setAssetSyncStatus(.synced("Continue Playing updated"))
+            } catch {
+                setAssetSyncStatus(.pending("Continue Playing change", error.localizedDescription))
+            }
+        }
+    }
+
+    private func updateProperties(_ properties: RomMGameUserProperties, for game: RomMGame, success: String) {
+        guard let session, let origin = sessionOrigin else { return }
+        guard session.scopes.contains("roms.user.write") else {
+            setAssetSyncStatus(.playHistoryPermissionRequired)
+            return
+        }
+        Task {
+            do {
+                try await libraryService.updateUserProperties(
+                    origin: origin, accessToken: session.accessToken,
+                    romID: game.id, properties: properties
+                )
+                setAssetSyncStatus(.synced(success))
+                await loadLibrary()
+            } catch {
+                setAssetSyncStatus(.pending("Game status", error.localizedDescription))
+            }
+        }
+    }
+
     func artwork(path: String?) async -> UIImage? {
         guard let path, let session, let origin = sessionOrigin else { return nil }
         if let cached = artworkCache.object(forKey: path as NSString) { return cached }
@@ -441,6 +594,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         case pending(String, String)
         case permissionRequired(String)
         case playHistoryPermissionRequired
+        case collectionPermissionRequired
+        case saveConflictPreserved(String)
 
         var message: String {
             switch self {
@@ -449,13 +604,15 @@ final class ServerConnectionCoordinator: ObservableObject {
             case let .pending(subject, detail): "\(subject) saved locally — \(detail)"
             case let .permissionRequired(subject): "\(subject) saved locally — pair again to grant RomM save access"
             case .playHistoryPermissionRequired: "Play history wasn't sent — pair again to grant RomM history access"
+            case .collectionPermissionRequired: "Favorite wasn't changed — pair again to grant collection access"
+            case let .saveConflictPreserved(subject): "\(subject) had changes on two devices — both copies were preserved"
             }
         }
 
         var isSyncing: Bool { if case .syncing = self { return true }; return false }
         var isPending: Bool {
             switch self {
-            case .pending, .permissionRequired, .playHistoryPermissionRequired: true
+            case .pending, .permissionRequired, .playHistoryPermissionRequired, .collectionPermissionRequired, .saveConflictPreserved: true
             case .syncing, .synced: false
             }
         }
@@ -472,6 +629,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// launch precondition.
     func prepareBatterySave(forRomID romID: Int, emulatorTag: String) async -> PreparedBatterySave {
         let localURL = Self.batterySaveStagingURL(emulatorTag: emulatorTag, romID: romID)
+        try? FileManager.default.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let localData = try? Data(contentsOf: localURL)
 
         guard let session, let origin = sessionOrigin else {
@@ -484,6 +642,31 @@ final class ServerConnectionCoordinator: ObservableObject {
             )
         }
 
+        if session.scopes.contains("devices.read"), session.scopes.contains("devices.write") {
+            let result = await reconcileBatterySave(
+                localData: localData,
+                localURL: localURL,
+                romID: romID,
+                emulatorTag: emulatorTag,
+                fileName: localURL.lastPathComponent,
+                screenshot: nil,
+                session: session,
+                origin: origin
+            )
+            if result.conflictPreserved {
+                setAssetSyncStatus(.saveConflictPreserved("Battery save"))
+            }
+            return PreparedBatterySave(
+                stagedData: result.data,
+                stagedFromRemote: result.fromRemote,
+                hasPendingUpload: result.pending,
+                emulatorTag: emulatorTag,
+                localStagingURL: localURL
+            )
+        }
+
+        // Older pairings do not have device scopes. Retain the safe legacy pull
+        // path and prompt for re-pairing only when a write is needed.
         let remoteSaves = (try? await saveService.listSaves(
             origin: origin,
             accessToken: session.accessToken,
@@ -519,7 +702,14 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// removed; otherwise it stays for the next foreground retry. Fire-and-forget
     /// so gameplay teardown is not blocked — the coordinator outlives the view,
     /// so the upload survives dismissal.
-    func commitBatterySave(_ current: Data?, forRomID romID: Int, gameName: String, fileName: String, plan: PreparedBatterySave) {
+    func commitBatterySave(
+        _ current: Data?,
+        forRomID romID: Int,
+        gameName: String,
+        fileName: String,
+        screenshot: Data?,
+        plan: PreparedBatterySave
+    ) {
         guard BatterySaveSync.needsUpload(
             current: current,
             stagedAtLaunch: plan.stagedData,
@@ -543,23 +733,243 @@ final class ServerConnectionCoordinator: ObservableObject {
         let token = session.accessToken
         let tag = plan.emulatorTag
         Task {
-            do {
-                _ = try await service.uploadSave(
-                    origin: origin,
-                    accessToken: token,
-                    romID: romID,
-                    emulator: tag,
-                    fileName: fileName,
-                    data: current,
-                    overwrite: true
+            if session.scopes.contains("devices.read"), session.scopes.contains("devices.write") {
+                let result = await reconcileBatterySave(
+                    localData: current, localURL: localURL, romID: romID,
+                    emulatorTag: tag, fileName: fileName, screenshot: screenshot,
+                    session: session, origin: origin
                 )
-                try? FileManager.default.removeItem(at: localURL)
-                setAssetSyncStatus(.synced("\(gameName) save"))
-            } catch {
-                // Upload failed: keep the staged copy for a later retry.
-                setAssetSyncStatus(.pending("\(gameName) save", error.localizedDescription))
+                if result.pending {
+                    setAssetSyncStatus(.pending("\(gameName) save", "will retry next time"))
+                } else if result.conflictPreserved {
+                    setAssetSyncStatus(.saveConflictPreserved("\(gameName) save"))
+                } else {
+                    setAssetSyncStatus(.synced("\(gameName) save"))
+                }
+            } else {
+                do {
+                    _ = try await service.uploadSave(
+                        origin: origin, accessToken: token, romID: romID,
+                        emulator: tag, fileName: fileName, data: current, overwrite: true
+                    )
+                    try? FileManager.default.removeItem(at: localURL)
+                    setAssetSyncStatus(.synced("\(gameName) save"))
+                } catch {
+                    setAssetSyncStatus(.pending("\(gameName) save", error.localizedDescription))
+                }
             }
         }
+    }
+
+    private struct BatteryReconciliation {
+        let data: Data?
+        let fromRemote: Bool
+        let pending: Bool
+        let conflictPreserved: Bool
+    }
+
+    private func reconcileBatterySave(
+        localData: Data?,
+        localURL: URL,
+        romID: Int,
+        emulatorTag: String,
+        fileName: String,
+        screenshot: Data?,
+        session: RomMAuthenticatedSession,
+        origin: ServerOrigin
+    ) async -> BatteryReconciliation {
+        do {
+            let clientSaves = Self.localClientSaveStates(
+                replacingRomID: romID,
+                emulatorTag: emulatorTag,
+                fileName: fileName,
+                data: localData,
+                url: localURL
+            )
+            let negotiation = try await deviceSyncService.negotiate(
+                origin: origin, accessToken: session.accessToken,
+                deviceID: session.deviceID, saves: clientSaves
+            )
+            var resolvedData = localData
+            var fromRemote = false
+            var conflict = false
+            var completed = 0
+            // Romm5TV owns the autosave slot. Report any other actionable slot
+            // as unsupported instead of silently claiming a complete session.
+            var failed = negotiation.operations.filter {
+                $0.slot != "autosave" && $0.action != .noOp
+            }.count
+            var currentOperationFailed = false
+
+            for operation in negotiation.operations where operation.slot == "autosave" {
+                let isCurrent = operation.romID == romID
+                let operationTag = isCurrent ? emulatorTag : (operation.emulator ?? "unknown")
+                let operationURL = isCurrent
+                    ? localURL
+                    : Self.batterySaveStagingURL(emulatorTag: operationTag, romID: operation.romID)
+                try? FileManager.default.createDirectory(
+                    at: operationURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                let operationData = isCurrent ? localData : (try? Data(contentsOf: operationURL))
+                let operationModifiedAt = (try? operationURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let uploadName = isCurrent ? fileName : operation.fileName
+                let operationScreenshot = isCurrent ? screenshot : nil
+
+                do {
+                    switch operation.action {
+                    case .noOp:
+                        break
+                    case .upload:
+                        guard let operationData else { throw RomMAPIError.invalidPayload }
+                        _ = try await saveService.uploadSave(
+                            origin: origin, accessToken: session.accessToken, romID: operation.romID,
+                            emulator: operationTag, fileName: uploadName, data: operationData,
+                            overwrite: false, slot: "autosave", deviceID: session.deviceID,
+                            sessionID: negotiation.sessionID, screenshot: operationScreenshot
+                        )
+                    case .download:
+                        guard let saveID = operation.saveID else { throw RomMAPIError.invalidPayload }
+                        let remote = try await saveService.downloadSave(
+                            origin: origin, accessToken: session.accessToken, saveID: saveID,
+                            deviceID: session.deviceID, sessionID: negotiation.sessionID
+                        )
+                        if let operationData, operationData != remote {
+                            try? Self.preserveConflictBackup(operationData, stagingURL: operationURL)
+                        }
+                        try remote.write(to: operationURL, options: .atomic)
+                        if let serverUpdatedAt = operation.serverUpdatedAt {
+                            try? FileManager.default.setAttributes([.modificationDate: serverUpdatedAt], ofItemAtPath: operationURL.path)
+                        }
+                        try await deviceSyncService.confirmSaveDownload(
+                            origin: origin, accessToken: session.accessToken,
+                            saveID: saveID, deviceID: session.deviceID
+                        )
+                        if isCurrent { resolvedData = remote; fromRemote = true }
+                    case .conflict:
+                        guard let operationData, let saveID = operation.saveID else { throw RomMAPIError.invalidPayload }
+                        if isCurrent { conflict = true }
+                        try? Self.preserveConflictBackup(operationData, stagingURL: operationURL)
+                        // Archive the local branch first so both histories remain
+                        // recoverable before resolving the shared autosave slot.
+                        _ = try await saveService.uploadSave(
+                            origin: origin, accessToken: session.accessToken, romID: operation.romID,
+                            emulator: operationTag, fileName: uploadName, data: operationData,
+                            overwrite: false, slot: nil, deviceID: session.deviceID,
+                            sessionID: nil, screenshot: operationScreenshot
+                        )
+                        if operationModifiedAt >= (operation.serverUpdatedAt ?? .distantPast) {
+                            _ = try await saveService.uploadSave(
+                                origin: origin, accessToken: session.accessToken, romID: operation.romID,
+                                emulator: operationTag, fileName: uploadName, data: operationData,
+                                overwrite: true, slot: "autosave", deviceID: session.deviceID,
+                                sessionID: negotiation.sessionID, screenshot: operationScreenshot
+                            )
+                        } else {
+                            let remote = try await saveService.downloadSave(
+                                origin: origin, accessToken: session.accessToken, saveID: saveID,
+                                deviceID: session.deviceID, sessionID: negotiation.sessionID
+                            )
+                            try remote.write(to: operationURL, options: .atomic)
+                            if let serverUpdatedAt = operation.serverUpdatedAt {
+                                try? FileManager.default.setAttributes([.modificationDate: serverUpdatedAt], ofItemAtPath: operationURL.path)
+                            }
+                            try await deviceSyncService.confirmSaveDownload(
+                                origin: origin, accessToken: session.accessToken,
+                                saveID: saveID, deviceID: session.deviceID
+                            )
+                            if isCurrent { resolvedData = remote; fromRemote = true }
+                        }
+                    }
+                    if operation.action != .noOp { completed += 1 }
+                } catch {
+                    failed += 1
+                    if isCurrent { currentOperationFailed = true }
+                }
+            }
+            try await deviceSyncService.completeSync(
+                origin: origin, accessToken: session.accessToken,
+                sessionID: negotiation.sessionID, completed: completed, failed: failed
+            )
+
+            // tvOS may purge Caches. An already-synced device can therefore
+            // negotiate no operation even though RomM still has the autosave.
+            // Recover that durable copy without presenting the missing cache as
+            // an intentional deletion to the device-sync protocol.
+            if resolvedData == nil {
+                let remoteSaves = try await saveService.listSaves(
+                    origin: origin, accessToken: session.accessToken, romID: romID
+                )
+                let autosaves = remoteSaves.filter { $0.slot == "autosave" }
+                if let remote = BatterySaveSync.remoteToPull(from: autosaves, emulatorTag: emulatorTag) {
+                    let bytes = try await saveService.downloadSave(
+                        origin: origin, accessToken: session.accessToken,
+                        saveID: remote.id, deviceID: nil, sessionID: nil
+                    )
+                    try bytes.write(to: localURL, options: .atomic)
+                    if let updatedAt = Self.parseServerDate(remote.updatedAt) {
+                        try? FileManager.default.setAttributes(
+                            [.modificationDate: updatedAt], ofItemAtPath: localURL.path
+                        )
+                    }
+                    resolvedData = bytes
+                    fromRemote = true
+                }
+            }
+            return BatteryReconciliation(
+                data: resolvedData,
+                fromRemote: fromRemote,
+                pending: currentOperationFailed,
+                conflictPreserved: conflict
+            )
+        } catch {
+            return BatteryReconciliation(data: localData, fromRemote: false, pending: localData != nil, conflictPreserved: false)
+        }
+    }
+
+    static func localClientSaveStates(
+        replacingRomID romID: Int,
+        emulatorTag: String,
+        fileName: String,
+        data: Data?,
+        url: URL
+    ) -> [RomMClientSaveState] {
+        let directory = url.deletingLastPathComponent()
+        var states: [RomMClientSaveState] = []
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        for candidate in urls where candidate.pathExtension == "srm" {
+            guard let identity = batterySaveIdentity(from: candidate.lastPathComponent),
+                  identity.romID != romID,
+                  let bytes = try? Data(contentsOf: candidate) else { continue }
+            let modified = (try? candidate.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            states.append(.init(
+                romID: identity.romID, fileName: candidate.lastPathComponent,
+                slot: "autosave", emulator: identity.emulatorTag,
+                data: bytes, updatedAt: modified
+            ))
+        }
+        if let data {
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            states.append(.init(
+                romID: romID, fileName: fileName, slot: "autosave",
+                emulator: emulatorTag, data: data, updatedAt: modified
+            ))
+        }
+        return states
+    }
+
+    static func batterySaveIdentity(from fileName: String) -> (emulatorTag: String, romID: Int)? {
+        guard fileName.hasSuffix(".srm"),
+              let separator = fileName.range(of: "-romm-", options: .backwards) else { return nil }
+        let tag = String(fileName[..<separator.lowerBound])
+        let idStart = separator.upperBound
+        let idEnd = fileName.index(fileName.endIndex, offsetBy: -4)
+        guard !tag.isEmpty, let id = Int(fileName[idStart..<idEnd]) else { return nil }
+        return (tag, id)
     }
 
     /// Resume-before-play for save STATES: compare the durable local save point
@@ -610,7 +1020,14 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// there is no overwrite). Fire-and-forget; the local save-point file already
     /// written by the caller remains the durable launch-time fallback if this
     /// fails or a relaunch races the upload.
-    func commitState(_ data: Data, forRomID romID: Int, emulatorTag: String, gameName: String, fileName: String) {
+    func commitState(
+        _ data: Data,
+        forRomID romID: Int,
+        emulatorTag: String,
+        gameName: String,
+        fileName: String,
+        screenshot: Data?
+    ) {
         guard let session, let origin = sessionOrigin, !data.isEmpty else { return }
         guard session.scopes.contains("assets.write") else {
             setAssetSyncStatus(.permissionRequired("\(gameName) state"))
@@ -627,7 +1044,8 @@ final class ServerConnectionCoordinator: ObservableObject {
                     romID: romID,
                     emulator: emulatorTag,
                     fileName: fileName,
-                    data: data
+                    data: data,
+                    screenshot: screenshot
                 )
                 setAssetSyncStatus(.synced("\(gameName) state"))
             } catch {
@@ -752,6 +1170,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
 
         let snapshot = Self.snapshot(session)
+        await flushPlaySessions()
         libraryState = .loading
         var successfulParts = 0
         var failures: [String] = []
@@ -854,6 +1273,11 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     private func installationIdentifier() throws -> String {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["ROMM5_UI_TEST_PAIRING_PENDING"] == "1" {
+            return "romm5-ui-test-installation"
+        }
+        #endif
         if let data = credentialStore.data(account: installIdentifierKey),
            let value = String(data: data, encoding: .utf8), !value.isEmpty {
             return value

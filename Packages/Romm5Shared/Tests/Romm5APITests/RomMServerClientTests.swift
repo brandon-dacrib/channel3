@@ -8,6 +8,132 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.read"))
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.write"))
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("roms.user.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("collections.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.read"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.write"))
+    }
+
+    func testUploadsACompletePlaySessionForThePairedDevice() async throws {
+        let transport = StubTransport(statusCode: 201, body: #"{"results":[],"created_count":1,"skipped_count":0}"#)
+        let client = RomMServerClient(transport: transport)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+
+        try await client.uploadPlaySessions(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            deviceID: "apple-tv",
+            sessions: [.init(romID: 42, startTime: start, endTime: start.addingTimeInterval(90), durationMS: 75_000)]
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/play-sessions")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["device_id"] as? String, "apple-tv")
+        let sessions = try XCTUnwrap(json["sessions"] as? [[String: Any]])
+        XCTAssertEqual(sessions.first?["rom_id"] as? Int, 42)
+        XCTAssertEqual(sessions.first?["save_slot"] as? String, "autosave")
+        XCTAssertEqual(sessions.first?["duration_ms"] as? Int, 75_000)
+    }
+
+    func testNegotiatesAutosaveUsingHashAndDeviceIdentity() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"session_id":9,"operations":[{"action":"download","rom_id":42,"save_id":7,
+        "file_name":"Zelda.srm","slot":"autosave","emulator":"gambatte","reason":"server newer",
+        "server_updated_at":"2026-07-17T20:00:00Z","server_content_hash":"def"}],
+        "total_upload":0,"total_download":1,"total_conflict":0,"total_no_op":0}
+        """)
+        let client = RomMServerClient(transport: transport)
+        let bytes = Data("battery".utf8)
+
+        let result = try await client.negotiate(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            deviceID: "apple-tv",
+            saves: [.init(romID: 42, fileName: "Zelda.srm", slot: "autosave", emulator: "gambatte", data: bytes, updatedAt: Date(timeIntervalSince1970: 1_700_000_000))]
+        )
+
+        XCTAssertEqual(result.sessionID, 9)
+        XCTAssertEqual(result.operations.first?.action, .download)
+        let request = await transport.lastRequest
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["device_id"] as? String, "apple-tv")
+        let save = try XCTUnwrap((json["saves"] as? [[String: Any]])?.first)
+        XCTAssertEqual(save["slot"] as? String, "autosave")
+        XCTAssertEqual(save["file_size_bytes"] as? Int, bytes.count)
+        XCTAssertEqual(save["content_hash"] as? String, "f3d1701e1d575e1294786989517866986bc97343e07af63e201f46ba0be5806a")
+    }
+
+    func testUpdatesUserStatusWithoutSendingUnrelatedFields() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.updateUserProperties(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, properties: .init(status: .completed100)
+        )
+
+        let request = await transport.lastRequest
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["status"] as? String, "completed_100")
+        XCTAssertNil(json["now_playing"])
+        XCTAssertNil(json["completion"])
+    }
+
+    func testFavoriteMutationUsesAtomicCollectionEndpoint() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":3,"name":"Favorites","description":"","rom_count":1,"rom_ids":[42],"is_favorite":true}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let collection = try await client.addROM(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, toCollectionID: 3
+        )
+
+        XCTAssertTrue(collection.isFavorite)
+        XCTAssertEqual(collection.romIDs, [42])
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/collections/3/roms")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["rom_ids"] as? [Int], [42])
+    }
+
+    func testCreatesTheCanonicalFavoriteCollection() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":3,"name":"Favorites","description":"","rom_count":0,"rom_ids":[],"is_favorite":true}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let collection = try await client.createFavoritesCollection(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret"
+        )
+
+        XCTAssertTrue(collection.isFavorite)
+        let request = await transport.lastRequest
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/api/collections?is_favorite=true"
+        )
+        XCTAssertEqual(request?.httpMethod, "POST")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
+        XCTAssertEqual(request?.httpBody, Data("name=Favorites".utf8))
+    }
+
+    func testCompletesSyncWithOnlyActionableOperationCounts() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.completeSync(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            sessionID: 9, completed: 2, failed: 1
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/sync/sessions/9/complete")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Int])
+        XCTAssertEqual(json["operations_completed"], 2)
+        XCTAssertEqual(json["operations_failed"], 1)
     }
 
     func testUpdatesLastPlayedForLaunchedGame() async throws {
@@ -392,8 +518,36 @@ final class RomMServerClientTests: XCTestCase {
 
         XCTAssertEqual(data, Data("battery-bytes".utf8))
         let request = await transport.lastRequest
-        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves/7/content")
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves/7/content?optimistic=false")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testUploadsSlottedDeviceSaveWithScreenshot() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+         "emulator":"gambatte","slot":"autosave","created_at":"2026-07-17T00:00:00Z",
+         "updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let save = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, emulator: "gambatte", fileName: "Zelda.srm",
+            data: Data("battery".utf8), overwrite: false, slot: "autosave",
+            deviceID: "apple-tv", sessionID: 9, screenshot: Data("jpeg".utf8)
+        )
+
+        XCTAssertEqual(save.slot, "autosave")
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["slot"], "autosave")
+        XCTAssertEqual(query["device_id"], "apple-tv")
+        XCTAssertEqual(query["session_id"], "9")
+        XCTAssertEqual(query["autocleanup"], "true")
+        let text = String(decoding: try XCTUnwrap(request?.httpBody), as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"screenshotFile\"; filename=\"Zelda.jpg\""))
+        XCTAssertTrue(text.contains("Content-Type: image/jpeg"))
     }
 
     func testUploadsSaveAsMultipartWithQueryParams() async throws {
@@ -559,7 +713,8 @@ final class RomMServerClientTests: XCTestCase {
             romID: 2,
             emulator: "fceumm",
             fileName: "smb.state",
-            data: Data("snapshot-bytes".utf8)
+            data: Data("snapshot-bytes".utf8),
+            screenshot: Data("jpeg".utf8)
         )
 
         XCTAssertEqual(state.id, 9)
@@ -570,12 +725,13 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(query["rom_id"], "2")
         XCTAssertEqual(query["emulator"], "fceumm")
         // States have no overwrite flag — they accumulate server-side.
-        XCTAssertNil(query["overwrite"])
+        XCTAssertFalse(query.keys.contains("overwrite"))
         XCTAssertEqual(request?.httpMethod, "POST")
         let body = try XCTUnwrap(request?.httpBody)
         let text = String(decoding: body, as: UTF8.self)
         XCTAssertTrue(text.contains("name=\"stateFile\"; filename=\"smb.state\""))
         XCTAssertTrue(text.contains("snapshot-bytes"))
+        XCTAssertTrue(text.contains("name=\"screenshotFile\"; filename=\"smb.jpg\""))
     }
 
     func testRemoteToPullSelectsLatestStateByTag() {

@@ -353,6 +353,7 @@ struct LibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contextMenu { GameActionMenu(game: game) }
     }
 
     @ViewBuilder
@@ -714,6 +715,7 @@ private struct LibraryGameView: View {
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
     @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @Environment(\.scenePhase) private var scenePhase
     @State private var session: LibretroSession?
     @State private var batteryPlan: ServerConnectionCoordinator.PreparedBatterySave?
     @State private var displayedFrame: CGImage?
@@ -723,6 +725,10 @@ private struct LibraryGameView: View {
     @State private var pendingStateResume: Data?
     @State private var pendingStateResumeSource: ServerConnectionCoordinator.PreparedStateResume.Source?
     @State private var askResumeChoice = false
+    @State private var playStartedAt: Date?
+    @State private var lastActiveTick: Date?
+    @State private var activeDuration: TimeInterval = 0
+    @State private var hasEndedSession = false
     @FocusState private var gameIsFocused: Bool
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
@@ -771,10 +777,14 @@ private struct LibraryGameView: View {
             gameIsFocused = true
             controllerRouting.beginGameplay()
         }
-        .onDisappear { controllerRouting.endGameplay() }
+        .onDisappear {
+            controllerRouting.endGameplay()
+            if !hasEndedSession { endSession() }
+        }
         .onReceive(clock) { _ in
+            recordActiveTick()
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
-            refreshDisplay(controllerInput.inputsForNextFrame())
+            if scenePhase == .active { refreshDisplay(controllerInput.inputsForNextFrame()) }
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
@@ -842,11 +852,13 @@ private struct LibraryGameView: View {
                 askResumeChoice = true
                 batteryPlan = plan
                 session = created
+                beginPlayTiming()
                 refreshDisplay()
                 return
             }
             batteryPlan = plan
             session = created
+            beginPlayTiming()
             refreshDisplay()
         }
     }
@@ -855,16 +867,48 @@ private struct LibraryGameView: View {
     /// coordinator to stage and sync, then dismiss. The bytes are copied out
     /// before teardown, so the upload survives the view going away.
     private func endSession() {
+        guard !hasEndedSession else { return }
+        hasEndedSession = true
+        recordActiveTick()
         if let session, let plan = batteryPlan {
             connection.commitBatterySave(
                 session.batterySave(),
                 forRomID: game.id,
                 gameName: game.displayName,
                 fileName: batterySaveFileName,
+                screenshot: frameScreenshotData,
                 plan: plan
             )
         }
+        if let playStartedAt {
+            connection.recordPlaySession(
+                romID: game.id,
+                startedAt: playStartedAt,
+                endedAt: Date(),
+                activeDuration: activeDuration
+            )
+        }
         onDismiss()
+    }
+
+    private func beginPlayTiming() {
+        guard playStartedAt == nil else { return }
+        let now = Date()
+        playStartedAt = now
+        lastActiveTick = now
+    }
+
+    private func recordActiveTick() {
+        let now = Date()
+        defer { lastActiveTick = now }
+        guard scenePhase == .active, !askResumeChoice, session != nil,
+              let lastActiveTick else { return }
+        activeDuration += min(max(now.timeIntervalSince(lastActiveTick), 0), 0.25)
+    }
+
+    private var frameScreenshotData: Data? {
+        guard let displayedFrame else { return nil }
+        return UIImage(cgImage: displayedFrame).jpegData(compressionQuality: 0.82)
     }
 
     /// tvOS only permits persistent writes under `Library/Caches`; Application
@@ -925,12 +969,14 @@ private struct LibraryGameView: View {
         pendingStateResume = nil
         pendingStateResumeSource = nil
         askResumeChoice = false
+        beginPlayTiming()
     }
 
     private func skipPendingStateResume() {
         pendingStateResume = nil
         pendingStateResumeSource = nil
         askResumeChoice = false
+        beginPlayTiming()
         showShortcutStatus("Starting fresh")
     }
 
@@ -965,7 +1011,8 @@ private struct LibraryGameView: View {
                 forRomID: game.id,
                 emulatorTag: emulatorTag,
                 gameName: game.displayName,
-                fileName: stateFileName
+                fileName: stateFileName,
+                screenshot: frameScreenshotData
             )
             showShortcutStatus("Save point created — syncing to RomM")
         } catch {
@@ -1039,6 +1086,7 @@ private struct LibraryGameView: View {
 private struct GameCard: View {
     let game: RomMGame
     let action: () -> Void
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
 
     var body: some View {
         Button(action: action) {
@@ -1046,7 +1094,7 @@ private struct GameCard: View {
                 RomMArtwork(path: game.coverPath, cornerRadius: 18)
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .overlay(alignment: .topTrailing) {
-                        if game.favorite {
+                        if connection.isFavorite(game) {
                             Image(systemName: "heart.fill")
                                 .foregroundStyle(.white)
                                 .padding(10)
@@ -1064,6 +1112,7 @@ private struct GameCard: View {
             }
         }
         .buttonStyle(.plain)
+        .contextMenu { GameActionMenu(game: game) }
     }
 }
 
@@ -1120,6 +1169,41 @@ private struct PlatformArtwork: View {
         }
         .task(id: "\(platform.fsSlug ?? "")|\(platform.slug)|\(platform.logoPath ?? "")") {
             image = await connection.platformArtwork(for: platform)
+        }
+    }
+}
+
+private struct GameActionMenu: View {
+    let game: RomMGame
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+
+    var body: some View {
+        Button {
+            connection.toggleFavorite(game)
+        } label: {
+            Label(connection.isFavorite(game) ? "Remove Favorite" : "Add Favorite", systemImage: connection.isFavorite(game) ? "heart.slash" : "heart")
+        }
+        Button {
+            connection.setNowPlaying(!(game.userProperties.nowPlaying ?? false), for: game)
+        } label: {
+            Label((game.userProperties.nowPlaying ?? false) ? "Remove from Now Playing" : "Add to Now Playing", systemImage: "play.rectangle")
+        }
+        Button {
+            connection.setBacklogged(!(game.userProperties.backlogged ?? false), for: game)
+        } label: {
+            Label((game.userProperties.backlogged ?? false) ? "Remove from Backlog" : "Add to Backlog", systemImage: "text.badge.plus")
+        }
+        Menu("Set Game Status") {
+            ForEach(RomMGameStatus.allCases, id: \.rawValue) { status in
+                Button(status.displayName) { connection.updateStatus(status, for: game) }
+            }
+        }
+        if game.lastPlayed != nil {
+            Button(role: .destructive) {
+                connection.removeFromContinuePlaying(game)
+            } label: {
+                Label("Remove from Continue Playing", systemImage: "clock.badge.xmark")
+            }
         }
     }
 }

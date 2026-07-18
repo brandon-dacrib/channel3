@@ -299,13 +299,16 @@ Request only the scopes used by the planned client:
 - `roms.user.write`
 - `platforms.read`
 - `collections.read`
+- `collections.write` for explicit Favorites add/remove actions
 - `assets.read`
 - `assets.write`
 - `devices.read`
 - `devices.write`
 - `firmware.read` only when a bundled libretro core actually needs RomM-managed firmware
 
-Do not request ROM/platform/collection write scopes, user administration, task execution, or log access.
+Do not request ROM/platform metadata write scopes, collection deletion/administration,
+user administration, task execution, or log access. `collections.write` is limited in
+the client to explicit atomic mutations of the user's Favorites collection.
 
 The user can approve a subset. Convert the granted scope list into a capability value used by features and views. Read-only pairing must still provide a useful browsing experience.
 

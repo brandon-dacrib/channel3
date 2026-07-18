@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** July 17, 2026
+**Updated:** July 18, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -46,6 +46,19 @@ video frames, controller input, and audio submission.
   launch updates RomM's per-user `last_played` property and immediately promotes that
   game on Apple TV; each selected platform also features its own most recently played
   game above the complete platform grid.
+- Gameplay exit queues a complete RomM play session with wall-clock start/end and
+  active-play duration. Background time and the save-state resume prompt are excluded;
+  offline sessions remain in local preferences and retry after reconnecting.
+- Battery SRAM uses RomM's device-wide `/api/sync/negotiate` workflow and a stable
+  `autosave` slot. The client inventories every local autosave, hashes its contents,
+  confirms downloads, completes sync sessions, and keeps both an on-device conflict
+  backup and a server-side archival copy before resolving simultaneous changes.
+- Battery saves and manual save states include a compressed gameplay-frame screenshot
+  when one is available, giving RomM visual resume artwork without sending anything
+  outside the user's own server.
+- Long-pressing a game exposes explicit user actions for the collection-backed
+  Favorites list, Now Playing, Backlog, RomM completion status, and removing a title
+  from Continue Playing. No completion state is inferred from play time.
 - Authenticated RomM cover-art loading with an in-memory image cache and permission-aware
   empty/error states. Pairing requests the narrow read/write scopes required for library
   browsing, play history, and save/state synchronization.
@@ -111,6 +124,38 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Device-aware sync and library actions, build 22 (July 18, 2026)
+
+The Apple TV now reports complete, offline-resilient play sessions instead of only
+updating `last_played`. RomM still receives the immediate launch update so Home and
+per-platform heroes react at once; the queued session adds accurate active duration
+after gameplay ends.
+
+Battery saves now participate in RomM's device-wide negotiation protocol under the
+stable `autosave` slot. The app sends SHA-256 content hashes and local modification
+times, executes every returned autosave operation, confirms downloads, and completes
+the server sync session. When both sides changed, the local branch is archived to
+RomM without a slot and backed up on the Apple TV before the newer branch becomes the
+shared autosave. Save and state uploads attach the latest rendered frame as a JPEG.
+
+Game long-press actions use RomM's current user-data and collection APIs: Favorites is
+the user's `is_favorite` collection, while Now Playing, Backlog, and completion status
+are explicit per-ROM properties. Continue Playing can be cleared independently of
+saves. Pairing adds `collections.write`, `devices.read`, and `devices.write`; existing
+pairings must be disconnected and approved again to enable these actions and negotiated
+save sync. Read-only browsing and the previous conservative save path remain available
+when optional write/device scopes were not granted.
+
+Regression coverage verifies the expanded scope contract, play-session payloads,
+partial user-property updates, atomic Favorites mutations, content-hash negotiation,
+slotted/device-bound save uploads, screenshots, and device-wide local save inventory.
+The shared package passed all 57 checks (41 XCTest and 16 Swift Testing). The tvOS
+simulator passed all 6 app/core tests and all 3 enabled UI tests; the explicitly
+opt-in live DHCP discovery UI test remained skipped. A clean simulator also exposed
+and verified the Debug-only pairing fixture's Keychain independence; production
+pairing continues to keep its installation identifier and approved token in Keychain.
+The signed archive and internal TestFlight result are recorded below after upload.
 
 ### Platform browsing and play-history fix, build 21 (July 17, 2026)
 

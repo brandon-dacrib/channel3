@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import DNSResolverC
 import Romm5Domain
@@ -89,7 +90,9 @@ public protocol RomMDeviceAuthorizing: Sendable {
 /// Least-privilege permissions used by the gameplay client. Keeping this list
 /// beside the device-auth contract makes it directly testable: `assets.write`
 /// is distinct from library read access and is required by RomM's save and
-/// state upload endpoints, while `roms.user.write` records play history.
+/// state upload endpoints, `roms.user.write` records play history and game
+/// status, `collections.write` edits the Favorites collection, and the device
+/// scopes enable RomM's conflict-aware save negotiation.
 public enum RomMGameplayClientScopes {
     public static let requested: [String] = [
         "roms.read",
@@ -97,8 +100,11 @@ public enum RomMGameplayClientScopes {
         "roms.user.write",
         "platforms.read",
         "collections.read",
+        "collections.write",
         "assets.read",
         "assets.write",
+        "devices.read",
+        "devices.write",
     ]
 }
 
@@ -133,12 +139,80 @@ public struct RomMCollection: Identifiable, Equatable, Sendable, Decodable {
     public let romCount: Int
     public let coverPath: String?
     public let coverPaths: [String]
+    public let romIDs: [Int]
+    public let isFavorite: Bool
 
     private enum CodingKeys: String, CodingKey {
         case id, name, description
         case romCount = "rom_count"
         case coverPath = "path_cover_large"
         case coverPaths = "path_covers_large"
+        case romIDs = "rom_ids"
+        case isFavorite = "is_favorite"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        description = try container.decodeIfPresent(String.self, forKey: .description) ?? ""
+        romCount = try container.decodeIfPresent(Int.self, forKey: .romCount) ?? 0
+        coverPath = try container.decodeIfPresent(String.self, forKey: .coverPath)
+        coverPaths = try container.decodeIfPresent([String].self, forKey: .coverPaths) ?? []
+        romIDs = try container.decodeIfPresent([Int].self, forKey: .romIDs) ?? []
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+    }
+}
+
+public enum RomMGameStatus: String, CaseIterable, Codable, Equatable, Sendable {
+    case incomplete
+    case finished
+    case completed100 = "completed_100"
+    case retired
+    case neverPlaying = "never_playing"
+
+    public var displayName: String {
+        switch self {
+        case .incomplete: "In Progress"
+        case .finished: "Finished"
+        case .completed100: "100% Complete"
+        case .retired: "Retired"
+        case .neverPlaying: "Never Playing"
+        }
+    }
+}
+
+public struct RomMGameUserProperties: Equatable, Sendable, Codable {
+    public var backlogged: Bool?
+    public var nowPlaying: Bool?
+    public var hidden: Bool?
+    public var rating: Int?
+    public var difficulty: Int?
+    public var completion: Int?
+    public var status: RomMGameStatus?
+
+    public init(
+        backlogged: Bool? = nil,
+        nowPlaying: Bool? = nil,
+        hidden: Bool? = nil,
+        rating: Int? = nil,
+        difficulty: Int? = nil,
+        completion: Int? = nil,
+        status: RomMGameStatus? = nil
+    ) {
+        self.backlogged = backlogged
+        self.nowPlaying = nowPlaying
+        self.hidden = hidden
+        self.rating = rating
+        self.difficulty = difficulty
+        self.completion = completion
+        self.status = status
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case backlogged
+        case nowPlaying = "now_playing"
+        case hidden, rating, difficulty, completion, status
     }
 }
 
@@ -153,6 +227,7 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
     public let createdAt: String
     public let favorite: Bool
     public let lastPlayed: String?
+    public let userProperties: RomMGameUserProperties
     public let files: [RomMGameFile]
 
     public var displayName: String { name?.nilIfBlank ?? fileName }
@@ -176,10 +251,20 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
     private struct UserProperties: Decodable {
         let favorite: Bool?
         let lastPlayed: String?
+        let backlogged: Bool?
+        let nowPlaying: Bool?
+        let hidden: Bool?
+        let rating: Int?
+        let difficulty: Int?
+        let completion: Int?
+        let status: RomMGameStatus?
 
         private enum CodingKeys: String, CodingKey {
             case favorite
             case lastPlayed = "last_played"
+            case backlogged
+            case nowPlaying = "now_playing"
+            case hidden, rating, difficulty, completion, status
         }
     }
 
@@ -199,6 +284,15 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
         let properties = try container.decodeIfPresent(UserProperties.self, forKey: .romUser)
         favorite = properties?.favorite ?? false
         lastPlayed = properties?.lastPlayed
+        userProperties = RomMGameUserProperties(
+            backlogged: properties?.backlogged,
+            nowPlaying: properties?.nowPlaying,
+            hidden: properties?.hidden,
+            rating: properties?.rating,
+            difficulty: properties?.difficulty,
+            completion: properties?.completion,
+            status: properties?.status
+        )
         files = try container.decodeIfPresent([RomMGameFile].self, forKey: .files) ?? []
     }
 }
@@ -224,9 +318,8 @@ public struct RomMGamePage: Equatable, Sendable, Decodable {
 
 /// A battery/SRAM save record from RomM's `/api/saves`. RomM keys saves on the
 /// parent ROM (`rom_id`, i.e. `RomMGame.id`), not the individual rom-file id.
-/// Only the fields this app relies on are modeled; newer server fields (slot,
-/// device syncs) are ignored, and fields absent on older RomM 5.x builds decode
-/// as nil/empty rather than failing the whole response.
+/// Only the fields this app relies on are modeled; fields absent on older RomM
+/// 5.x builds decode as nil/empty rather than failing the whole response.
 public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
     public let id: Int
     public let romID: Int
@@ -240,6 +333,7 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
     /// Present on RomM builds that hash save contents; used for conflict
     /// detection. Nil when the server does not report it.
     public let contentHash: String?
+    public let slot: String?
     public let createdAt: String
     public let updatedAt: String
 
@@ -250,6 +344,7 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
         case fileSizeBytes = "file_size_bytes"
         case downloadPath = "download_path"
         case contentHash = "content_hash"
+        case slot
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -263,6 +358,7 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
         downloadPath = try container.decodeIfPresent(String.self, forKey: .downloadPath)
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator)
         contentHash = try container.decodeIfPresent(String.self, forKey: .contentHash)
+        slot = try container.decodeIfPresent(String.self, forKey: .slot)
         createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
     }
@@ -275,6 +371,7 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
         downloadPath: String?,
         emulator: String?,
         contentHash: String?,
+        slot: String? = nil,
         createdAt: String,
         updatedAt: String
     ) {
@@ -285,6 +382,7 @@ public struct RomMSave: Identifiable, Equatable, Sendable, Decodable {
         self.downloadPath = downloadPath
         self.emulator = emulator
         self.contentHash = contentHash
+        self.slot = slot
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -396,6 +494,103 @@ public protocol RomMLibraryServing: Sendable {
     func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
     func updateLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
+    func removeLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
+    func updateUserProperties(origin: ServerOrigin, accessToken: String, romID: Int, properties: RomMGameUserProperties) async throws
+    func createFavoritesCollection(origin: ServerOrigin, accessToken: String) async throws -> RomMCollection
+    func addROM(origin: ServerOrigin, accessToken: String, romID: Int, toCollectionID collectionID: Int) async throws -> RomMCollection
+    func removeROM(origin: ServerOrigin, accessToken: String, romID: Int, fromCollectionID collectionID: Int) async throws -> RomMCollection
+}
+
+public struct RomMPlaySession: Equatable, Sendable, Codable {
+    public let romID: Int
+    public let saveSlot: String?
+    public let startTime: Date
+    public let endTime: Date
+    public let durationMS: Int
+
+    public init(romID: Int, saveSlot: String? = "autosave", startTime: Date, endTime: Date, durationMS: Int) {
+        self.romID = romID
+        self.saveSlot = saveSlot
+        self.startTime = startTime
+        self.endTime = endTime
+        self.durationMS = max(0, durationMS)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case romID = "rom_id"
+        case saveSlot = "save_slot"
+        case startTime = "start_time"
+        case endTime = "end_time"
+        case durationMS = "duration_ms"
+    }
+}
+
+public protocol RomMPlaySessionSyncing: Sendable {
+    func uploadPlaySessions(origin: ServerOrigin, accessToken: String, deviceID: String, sessions: [RomMPlaySession]) async throws
+}
+
+public struct RomMClientSaveState: Equatable, Sendable, Codable {
+    public let romID: Int
+    public let fileName: String
+    public let slot: String?
+    public let emulator: String?
+    public let contentHash: String?
+    public let updatedAt: Date
+    public let fileSizeBytes: Int
+
+    public init(romID: Int, fileName: String, slot: String?, emulator: String?, data: Data, updatedAt: Date) {
+        self.romID = romID
+        self.fileName = fileName
+        self.slot = slot
+        self.emulator = emulator
+        contentHash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        self.updatedAt = updatedAt
+        fileSizeBytes = data.count
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case romID = "rom_id"
+        case fileName = "file_name"
+        case slot, emulator
+        case contentHash = "content_hash"
+        case updatedAt = "updated_at"
+        case fileSizeBytes = "file_size_bytes"
+    }
+}
+
+public struct RomMSyncOperation: Equatable, Sendable, Decodable {
+    public enum Action: String, Decodable, Sendable { case upload, download, conflict, noOp = "no_op" }
+    public let action: Action
+    public let romID: Int
+    public let saveID: Int?
+    public let fileName: String
+    public let slot: String?
+    public let emulator: String?
+    public let reason: String
+    public let serverUpdatedAt: Date?
+    public let serverContentHash: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case action
+        case romID = "rom_id"
+        case saveID = "save_id"
+        case fileName = "file_name"
+        case slot, emulator, reason
+        case serverUpdatedAt = "server_updated_at"
+        case serverContentHash = "server_content_hash"
+    }
+}
+
+public struct RomMSyncNegotiation: Equatable, Sendable, Decodable {
+    public let sessionID: Int
+    public let operations: [RomMSyncOperation]
+    private enum CodingKeys: String, CodingKey { case sessionID = "session_id"; case operations }
+}
+
+public protocol RomMDeviceSaveSyncing: Sendable {
+    func negotiate(origin: ServerOrigin, accessToken: String, deviceID: String, saves: [RomMClientSaveState]) async throws -> RomMSyncNegotiation
+    func completeSync(origin: ServerOrigin, accessToken: String, sessionID: Int, completed: Int, failed: Int) async throws
+    func confirmSaveDownload(origin: ServerOrigin, accessToken: String, saveID: Int, deviceID: String) async throws
 }
 
 /// Pure, filesystem-free decision rules for battery-save sync. Kept separate
@@ -454,7 +649,7 @@ public protocol RomMSaveSyncing: Sendable {
     /// Lists the battery saves RomM holds for a parent ROM (`RomMGame.id`).
     func listSaves(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMSave]
     /// Downloads the raw bytes of a save via `/api/saves/{id}/content`.
-    func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int) async throws -> Data
+    func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int, deviceID: String?, sessionID: Int?) async throws -> Data
     /// Uploads battery-save bytes for a ROM. `emulator` is the free-form tag
     /// stored alongside the save; `overwrite` replaces an existing matching
     /// save server-side instead of creating a duplicate. Returns the created
@@ -466,7 +661,11 @@ public protocol RomMSaveSyncing: Sendable {
         emulator: String?,
         fileName: String,
         data: Data,
-        overwrite: Bool
+        overwrite: Bool,
+        slot: String?,
+        deviceID: String?,
+        sessionID: Int?,
+        screenshot: Data?
     ) async throws -> RomMSave
 }
 
@@ -484,8 +683,47 @@ public protocol RomMStateSyncing: Sendable {
         romID: Int,
         emulator: String?,
         fileName: String,
-        data: Data
+        data: Data,
+        screenshot: Data?
     ) async throws -> RomMState
+}
+
+public extension RomMSaveSyncing {
+    func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int) async throws -> Data {
+        try await downloadSave(origin: origin, accessToken: accessToken, saveID: saveID, deviceID: nil, sessionID: nil)
+    }
+
+    func uploadSave(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data,
+        overwrite: Bool
+    ) async throws -> RomMSave {
+        try await uploadSave(
+            origin: origin, accessToken: accessToken, romID: romID,
+            emulator: emulator, fileName: fileName, data: data,
+            overwrite: overwrite, slot: nil, deviceID: nil, sessionID: nil, screenshot: nil
+        )
+    }
+}
+
+public extension RomMStateSyncing {
+    func uploadState(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        emulator: String?,
+        fileName: String,
+        data: Data
+    ) async throws -> RomMState {
+        try await uploadState(
+            origin: origin, accessToken: accessToken, romID: romID,
+            emulator: emulator, fileName: fileName, data: data, screenshot: nil
+        )
+    }
 }
 
 public protocol DNSSearchDomainProviding: Sendable {
@@ -878,6 +1116,74 @@ extension RomMServerClient: RomMLibraryServing {
         }
     }
 
+    public func removeLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws {
+        let (data, response) = try await send(
+            origin.apiURL(
+                path: "roms/\(romID)/props",
+                queryItems: [URLQueryItem(name: "remove_last_played", value: "true")]
+            ),
+            method: "PUT",
+            body: Data("{}".utf8),
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: data) }
+    }
+
+    public func updateUserProperties(
+        origin: ServerOrigin,
+        accessToken: String,
+        romID: Int,
+        properties: RomMGameUserProperties
+    ) async throws {
+        let encoder = JSONEncoder()
+        let (data, response) = try await send(
+            origin.apiURL(path: "roms/\(romID)/props"),
+            method: "PUT",
+            body: try encoder.encode(properties),
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: data) }
+    }
+
+    public func createFavoritesCollection(origin: ServerOrigin, accessToken: String) async throws -> RomMCollection {
+        let body = Data("name=Favorites".utf8)
+        let (data, response) = try await send(
+            origin.apiURL(path: "collections", queryItems: [URLQueryItem(name: "is_favorite", value: "true")]),
+            method: "POST",
+            body: body,
+            contentType: "application/x-www-form-urlencoded",
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode),
+              let collection = try? JSONDecoder().decode(RomMCollection.self, from: data) else {
+            throw apiError(response: response, data: data)
+        }
+        return collection
+    }
+
+    public func addROM(origin: ServerOrigin, accessToken: String, romID: Int, toCollectionID collectionID: Int) async throws -> RomMCollection {
+        try await mutateCollection(origin: origin, accessToken: accessToken, romID: romID, collectionID: collectionID, method: "POST")
+    }
+
+    public func removeROM(origin: ServerOrigin, accessToken: String, romID: Int, fromCollectionID collectionID: Int) async throws -> RomMCollection {
+        try await mutateCollection(origin: origin, accessToken: accessToken, romID: romID, collectionID: collectionID, method: "DELETE")
+    }
+
+    private func mutateCollection(origin: ServerOrigin, accessToken: String, romID: Int, collectionID: Int, method: String) async throws -> RomMCollection {
+        let body = try JSONSerialization.data(withJSONObject: ["rom_ids": [romID]])
+        let (data, response) = try await send(
+            origin.apiURL(path: "collections/\(collectionID)/roms"),
+            method: method,
+            body: body,
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode),
+              let collection = try? JSONDecoder().decode(RomMCollection.self, from: data) else {
+            throw apiError(response: response, data: data)
+        }
+        return collection
+    }
+
     public func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data {
         guard let file = game.launchFile else { throw RomMAPIError.invalidPayload }
         // A ROM filename is a single path component; allowing a slash here
@@ -895,6 +1201,93 @@ extension RomMServerClient: RomMLibraryServing {
     }
 }
 
+extension RomMServerClient: RomMPlaySessionSyncing {
+    public func uploadPlaySessions(
+        origin: ServerOrigin,
+        accessToken: String,
+        deviceID: String,
+        sessions: [RomMPlaySession]
+    ) async throws {
+        guard !sessions.isEmpty else { return }
+        struct Payload: Encodable {
+            let deviceID: String
+            let sessions: [RomMPlaySession]
+            enum CodingKeys: String, CodingKey { case deviceID = "device_id"; case sessions }
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let (data, response) = try await send(
+            origin.apiURL(path: "play-sessions"),
+            method: "POST",
+            body: try encoder.encode(Payload(deviceID: deviceID, sessions: Array(sessions.prefix(100)))),
+            accessToken: accessToken
+        )
+        guard response.statusCode == 201 else { throw apiError(response: response, data: data) }
+    }
+}
+
+extension RomMServerClient: RomMDeviceSaveSyncing {
+    public func negotiate(
+        origin: ServerOrigin,
+        accessToken: String,
+        deviceID: String,
+        saves: [RomMClientSaveState]
+    ) async throws -> RomMSyncNegotiation {
+        struct Payload: Encodable {
+            let deviceID: String
+            let saves: [RomMClientSaveState]
+            enum CodingKeys: String, CodingKey { case deviceID = "device_id"; case saves }
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let (data, response) = try await send(
+            origin.apiURL(path: "sync/negotiate"),
+            method: "POST",
+            body: try encoder.encode(Payload(deviceID: deviceID, saves: saves)),
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer().decode(String.self)
+            let fractional = ISO8601DateFormatter()
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value) { return date }
+            throw DecodingError.dataCorruptedError(
+                in: try decoder.singleValueContainer(),
+                debugDescription: "Invalid RomM UTC timestamp"
+            )
+        }
+        guard let negotiation = try? decoder.decode(RomMSyncNegotiation.self, from: data) else { throw RomMAPIError.invalidPayload }
+        return negotiation
+    }
+
+    public func completeSync(origin: ServerOrigin, accessToken: String, sessionID: Int, completed: Int, failed: Int) async throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "operations_completed": completed,
+            "operations_failed": failed,
+        ])
+        let (data, response) = try await send(
+            origin.apiURL(path: "sync/sessions/\(sessionID)/complete"),
+            method: "POST",
+            body: body,
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: data) }
+    }
+
+    public func confirmSaveDownload(origin: ServerOrigin, accessToken: String, saveID: Int, deviceID: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["device_id": deviceID])
+        let (data, response) = try await send(
+            origin.apiURL(path: "saves/\(saveID)/downloaded"),
+            method: "POST",
+            body: body,
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: data) }
+    }
+}
+
 extension RomMServerClient: RomMSaveSyncing {
     public func listSaves(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMSave] {
         try await authorizedJSON(
@@ -904,9 +1297,18 @@ extension RomMServerClient: RomMSaveSyncing {
         )
     }
 
-    public func downloadSave(origin: ServerOrigin, accessToken: String, saveID: Int) async throws -> Data {
+    public func downloadSave(
+        origin: ServerOrigin,
+        accessToken: String,
+        saveID: Int,
+        deviceID: String?,
+        sessionID: Int?
+    ) async throws -> Data {
+        var queryItems = [URLQueryItem(name: "optimistic", value: "false")]
+        if let deviceID { queryItems.append(URLQueryItem(name: "device_id", value: deviceID)) }
+        if let sessionID { queryItems.append(URLQueryItem(name: "session_id", value: String(sessionID))) }
         let (data, response) = try await send(
-            origin.apiURL(path: "saves/\(saveID)/content"),
+            origin.apiURL(path: "saves/\(saveID)/content", queryItems: queryItems),
             method: "GET",
             accessToken: accessToken
         )
@@ -921,7 +1323,11 @@ extension RomMServerClient: RomMSaveSyncing {
         emulator: String?,
         fileName: String,
         data: Data,
-        overwrite: Bool
+        overwrite: Bool,
+        slot: String?,
+        deviceID: String?,
+        sessionID: Int?,
+        screenshot: Data?
     ) async throws -> RomMSave {
         // RomM takes rom_id/emulator/overwrite as query params; only the file
         // itself rides in the multipart body, under the field name `saveFile`.
@@ -932,11 +1338,22 @@ extension RomMServerClient: RomMSaveSyncing {
         if let emulator = emulator?.nilIfBlank {
             queryItems.append(URLQueryItem(name: "emulator", value: emulator))
         }
+        if let slot = slot?.nilIfBlank { queryItems.append(URLQueryItem(name: "slot", value: slot)) }
+        if let deviceID = deviceID?.nilIfBlank { queryItems.append(URLQueryItem(name: "device_id", value: deviceID)) }
+        if let sessionID { queryItems.append(URLQueryItem(name: "session_id", value: String(sessionID))) }
+        if slot != nil {
+            queryItems.append(URLQueryItem(name: "autocleanup", value: "true"))
+            queryItems.append(URLQueryItem(name: "autocleanup_limit", value: "10"))
+        }
         let boundary = "romm5.\(UUID().uuidString)"
+        let parts = [
+            MultipartPart(fieldName: "saveFile", fileName: fileName, contentType: "application/octet-stream", data: data),
+            screenshot.map { MultipartPart(fieldName: "screenshotFile", fileName: "\((fileName as NSString).deletingPathExtension).jpg", contentType: "image/jpeg", data: $0) },
+        ].compactMap { $0 }
         let (responseData, response) = try await send(
             origin.apiURL(path: "saves", queryItems: queryItems),
             method: "POST",
-            body: Self.multipartBody(boundary: boundary, fieldName: "saveFile", fileName: fileName, fileData: data),
+            body: Self.multipartBody(boundary: boundary, parts: parts),
             contentType: "multipart/form-data; boundary=\(boundary)",
             accessToken: accessToken
         )
@@ -951,15 +1368,32 @@ extension RomMServerClient: RomMSaveSyncing {
     /// into the Content-Disposition header; RomM derives the stored save name
     /// from it, so it should be the ROM's base name plus the save extension.
     static func multipartBody(boundary: String, fieldName: String, fileName: String, fileData: Data) -> Data {
+        multipartBody(
+            boundary: boundary,
+            parts: [MultipartPart(fieldName: fieldName, fileName: fileName, contentType: "application/octet-stream", data: fileData)]
+        )
+    }
+
+    private static func multipartBody(boundary: String, parts: [MultipartPart]) -> Data {
         var body = Data()
-        let escapedName = fileName.replacingOccurrences(of: "\"", with: "%22")
-        body.appendString("--\(boundary)\r\n")
-        body.appendString("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(escapedName)\"\r\n")
-        body.appendString("Content-Type: application/octet-stream\r\n\r\n")
-        body.append(fileData)
-        body.appendString("\r\n--\(boundary)--\r\n")
+        for part in parts {
+            let escapedName = part.fileName.replacingOccurrences(of: "\"", with: "%22")
+            body.appendString("--\(boundary)\r\n")
+            body.appendString("Content-Disposition: form-data; name=\"\(part.fieldName)\"; filename=\"\(escapedName)\"\r\n")
+            body.appendString("Content-Type: \(part.contentType)\r\n\r\n")
+            body.append(part.data)
+            body.appendString("\r\n")
+        }
+        body.appendString("--\(boundary)--\r\n")
         return body
     }
+}
+
+private struct MultipartPart {
+    let fieldName: String
+    let fileName: String
+    let contentType: String
+    let data: Data
 }
 
 extension RomMServerClient: RomMStateSyncing {
@@ -987,7 +1421,8 @@ extension RomMServerClient: RomMStateSyncing {
         romID: Int,
         emulator: String?,
         fileName: String,
-        data: Data
+        data: Data,
+        screenshot: Data?
     ) async throws -> RomMState {
         // Mirrors uploadSave: rom_id/emulator ride as query params; the snapshot
         // rides the multipart body under `stateFile`. No overwrite — states pile up.
@@ -996,10 +1431,14 @@ extension RomMServerClient: RomMStateSyncing {
             queryItems.append(URLQueryItem(name: "emulator", value: emulator))
         }
         let boundary = "romm5.\(UUID().uuidString)"
+        let parts = [
+            MultipartPart(fieldName: "stateFile", fileName: fileName, contentType: "application/octet-stream", data: data),
+            screenshot.map { MultipartPart(fieldName: "screenshotFile", fileName: "\((fileName as NSString).deletingPathExtension).jpg", contentType: "image/jpeg", data: $0) },
+        ].compactMap { $0 }
         let (responseData, response) = try await send(
             origin.apiURL(path: "states", queryItems: queryItems),
             method: "POST",
-            body: Self.multipartBody(boundary: boundary, fieldName: "stateFile", fileName: fileName, fileData: data),
+            body: Self.multipartBody(boundary: boundary, parts: parts),
             contentType: "multipart/form-data; boundary=\(boundary)",
             accessToken: accessToken
         )

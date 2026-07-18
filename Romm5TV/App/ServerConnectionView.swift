@@ -274,7 +274,7 @@ struct ServerConnectionView: View {
 
     private var securityNote: some View {
         Label(
-            "Your RomM password never enters this app. Pairing requests read-only library access and stores the approved device token in Keychain.",
+            "Your RomM password never enters this app. Pairing requests limited library, play-history, collection, and save-sync access, then stores the approved device token in Keychain.",
             systemImage: "lock.shield.fill"
         )
         .font(.footnote)

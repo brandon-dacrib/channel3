@@ -1,6 +1,6 @@
 import EmulatorKit
 import Foundation
-import Romm5TV
+@testable import Romm5TV
 import XCTest
 
 /// Loads every bundled libretro core inside the running tvOS app and probes
@@ -31,6 +31,29 @@ final class BundledCoreSmokeTests: XCTestCase {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "genesis"), .blastem)
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "master-system"), .gearsystem)
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "game-gear"), .gearsystem)
+    }
+
+    @MainActor
+    func testDeviceWideAutosaveInventoryIncludesEveryLocalGame() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "autosave-inventory-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("older-game".utf8).write(to: directory.appending(path: "gambatte-romm-7.srm"), options: .atomic)
+        try Data("current-game-old".utf8).write(to: directory.appending(path: "bsnes-romm-42.srm"), options: .atomic)
+
+        let states = ServerConnectionCoordinator.localClientSaveStates(
+            replacingRomID: 42,
+            emulatorTag: "bsnes",
+            fileName: "Current Game.srm",
+            data: Data("current-game-new".utf8),
+            url: directory.appending(path: "bsnes-romm-42.srm")
+        )
+
+        XCTAssertEqual(Set(states.map(\.romID)), Set([7, 42]))
+        XCTAssertEqual(states.first(where: { $0.romID == 42 })?.fileName, "Current Game.srm")
+        XCTAssertEqual(ServerConnectionCoordinator.batterySaveIdentity(from: "mednafen-pce-fast-romm-99.srm")?.romID, 99)
+        XCTAssertNil(ServerConnectionCoordinator.batterySaveIdentity(from: "not-an-autosave.srm"))
     }
 
     /// The cores the tvOS app bundles today. The remaining

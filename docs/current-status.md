@@ -132,7 +132,12 @@ pairing scope, and that every browse state maps to visible loading/results/empty
 content. The shared package passed all 50 checks (34 XCTest and 16 Swift Testing).
 The tvOS simulator suite passed all 5 app/core tests and 3 enabled UI tests; the
 explicitly opt-in live DHCP discovery UI test remained skipped. The signed
-archive/upload result is recorded below after internal TestFlight submission.
+Release archive was created from pushed commit `0b9a7b5` with all 24 bundled core
+frameworks. App Store Connect accepted build 21 for internal TestFlight processing
+and reported the existing missing-dSYM warning for each externally built core
+framework. The warnings do not block processing, but crash symbolication inside
+those cores remains limited. External TestFlight and App Store distribution remain
+prohibited by the existing release gates.
 
 ### Multi-controller input and controller-settings cleanup, build 20 (July 17, 2026)
 

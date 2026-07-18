@@ -4,6 +4,11 @@ import Romm5Domain
 import XCTest
 
 final class RomMServerClientTests: XCTestCase {
+    func testGameplayPairingRequestsSaveWriteAccess() {
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.read"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.write"))
+    }
+
     func testStartsRomM5DeviceAuthorization() async throws {
         let transport = StubTransport(statusCode: 201, body: """
         {
@@ -444,6 +449,9 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertFalse(BatterySaveSync.needsUpload(current: nil, stagedAtLaunch: staged))
         // A fresh save where nothing was staged at launch must upload.
         XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("new".utf8), stagedAtLaunch: nil))
+        // A retained local artifact means the previous upload failed. Retry it
+        // even if the game did not change the staged bytes this session.
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: staged, stagedAtLaunch: staged, pendingAtLaunch: true))
     }
 
     // MARK: - Save-state (/api/states) sync
@@ -527,6 +535,27 @@ final class RomMServerClientTests: XCTestCase {
             RomMState(id: 2, romID: 2, fileName: "b", fileSizeBytes: 1, downloadPath: nil, emulator: "fceumm", createdAt: "2026-07-18T00:20:00Z", updatedAt: "2026-07-18T00:20:00Z"),
         ]
         XCTAssertEqual(BatterySaveSync.remoteToPull(from: states, emulatorTag: "fceumm")?.id, 2)
+    }
+
+    /// Regression for save -> exit -> immediate relaunch: the RomM upload is
+    /// asynchronous, so the server may still report an older snapshot. The
+    /// durable local save point must win until RomM has something newer.
+    func testStateResumePrefersNewerLocalSaveWhileUploadIsPending() {
+        let olderRemote = Date(timeIntervalSince1970: 100)
+        let justSavedLocal = Date(timeIntervalSince1970: 200)
+
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: justSavedLocal, remoteUpdatedAt: olderRemote),
+            .local
+        )
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: olderRemote, remoteUpdatedAt: justSavedLocal),
+            .remote
+        )
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: justSavedLocal, remoteUpdatedAt: nil),
+            .local
+        )
     }
 }
 

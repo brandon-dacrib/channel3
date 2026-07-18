@@ -49,6 +49,16 @@ final class ServerConnectionCoordinator: ObservableObject {
         var canReadCollections: Bool { scopes.contains("collections.read") }
     }
 
+    struct PreparedStateResume {
+        enum Source {
+            case local
+            case remote
+        }
+
+        let data: Data
+        let source: Source
+    }
+
     @Published var serverAddress: String
     @Published private(set) var state: State = .idle
     @Published private(set) var pairingState: PairingState = .unavailable
@@ -184,13 +194,7 @@ final class ServerConnectionCoordinator: ObservableObject {
                     client: "romm5",
                     platform: "tvOS",
                     clientVersion: appVersion,
-                    requestedScopes: [
-                        "roms.read",
-                        "roms.user.read",
-                        "platforms.read",
-                        "collections.read",
-                        "assets.read",
-                    ]
+                    requestedScopes: RomMGameplayClientScopes.requested
                 )
                 let expiresAt = Date().addingTimeInterval(TimeInterval(authorization.expiresIn))
                 pairingState = .waiting(authorization, expiresAt: expiresAt)
@@ -368,6 +372,9 @@ final class ServerConnectionCoordinator: ObservableObject {
         /// an unsynced local copy (or nothing was staged). Drives the
         /// launch-time confirmation message.
         var stagedFromRemote: Bool
+        /// True when a local artifact survived a previous failed upload and
+        /// must be retried even if gameplay leaves its bytes unchanged.
+        var hasPendingUpload: Bool
         var emulatorTag: String
         var localStagingURL: URL
     }
@@ -378,18 +385,25 @@ final class ServerConnectionCoordinator: ObservableObject {
     enum AssetSyncStatus: Equatable {
         case syncing(String)
         case synced(String)
-        case pending(String)
+        case pending(String, String)
+        case permissionRequired(String)
 
         var message: String {
             switch self {
             case let .syncing(subject): "Syncing \(subject)…"
             case let .synced(subject): "\(subject) synced to RomM"
-            case let .pending(subject): "\(subject) couldn't reach RomM — will retry"
+            case let .pending(subject, detail): "\(subject) saved locally — \(detail)"
+            case let .permissionRequired(subject): "\(subject) saved locally — pair again to grant RomM save access"
             }
         }
 
         var isSyncing: Bool { if case .syncing = self { return true }; return false }
-        var isPending: Bool { if case .pending = self { return true }; return false }
+        var isPending: Bool {
+            switch self {
+            case .pending, .permissionRequired: true
+            case .syncing, .synced: false
+            }
+        }
     }
 
     @Published private(set) var assetSyncStatus: AssetSyncStatus?
@@ -406,7 +420,13 @@ final class ServerConnectionCoordinator: ObservableObject {
         let localData = try? Data(contentsOf: localURL)
 
         guard let session, let origin = sessionOrigin else {
-            return PreparedBatterySave(stagedData: localData, stagedFromRemote: false, emulatorTag: emulatorTag, localStagingURL: localURL)
+            return PreparedBatterySave(
+                stagedData: localData,
+                stagedFromRemote: false,
+                hasPendingUpload: localData != nil,
+                emulatorTag: emulatorTag,
+                localStagingURL: localURL
+            )
         }
 
         let remoteSaves = (try? await saveService.listSaves(
@@ -429,7 +449,13 @@ final class ServerConnectionCoordinator: ObservableObject {
 
         let staged = BatterySaveSync.bytesToStage(localStaged: localData, remote: remoteData)
         let fromRemote = localData == nil && remoteData != nil
-        return PreparedBatterySave(stagedData: staged, stagedFromRemote: fromRemote, emulatorTag: emulatorTag, localStagingURL: localURL)
+        return PreparedBatterySave(
+            stagedData: staged,
+            stagedFromRemote: fromRemote,
+            hasPendingUpload: localData != nil,
+            emulatorTag: emulatorTag,
+            localStagingURL: localURL
+        )
     }
 
     /// Push-on-exit: if the core's SRAM changed since launch, write it to the
@@ -439,14 +465,22 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// so gameplay teardown is not blocked — the coordinator outlives the view,
     /// so the upload survives dismissal.
     func commitBatterySave(_ current: Data?, forRomID romID: Int, gameName: String, fileName: String, plan: PreparedBatterySave) {
-        guard BatterySaveSync.needsUpload(current: current, stagedAtLaunch: plan.stagedData), let current else { return }
+        guard BatterySaveSync.needsUpload(
+            current: current,
+            stagedAtLaunch: plan.stagedData,
+            pendingAtLaunch: plan.hasPendingUpload
+        ), let current else { return }
 
         let localURL = plan.localStagingURL
         try? FileManager.default.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? current.write(to: localURL, options: .atomic)
 
         guard let session, let origin = sessionOrigin else {
-            setAssetSyncStatus(.pending("\(gameName) save")) // saved locally; not paired to upload
+            setAssetSyncStatus(.pending("\(gameName) save", "RomM isn't paired; will retry"))
+            return
+        }
+        guard session.scopes.contains("assets.write") else {
+            setAssetSyncStatus(.permissionRequired("\(gameName) save"))
             return
         }
         setAssetSyncStatus(.syncing("\(gameName) save"))
@@ -468,35 +502,65 @@ final class ServerConnectionCoordinator: ObservableObject {
                 setAssetSyncStatus(.synced("\(gameName) save"))
             } catch {
                 // Upload failed: keep the staged copy for a later retry.
-                setAssetSyncStatus(.pending("\(gameName) save"))
+                setAssetSyncStatus(.pending("\(gameName) save", error.localizedDescription))
             }
         }
     }
 
-    /// Resume-before-play for save STATES: fetch the latest remote snapshot for a
-    /// ROM (preferring this emulator's tag) and return its bytes to load into the
-    /// core, so launching a game resumes where it was left off — on this device
-    /// or in the RomM web player. Returns nil when there is no state to resume.
-    func prepareStateResume(forRomID romID: Int, emulatorTag: String) async -> Data? {
-        guard let session, let origin = sessionOrigin else { return nil }
+    /// Resume-before-play for save STATES: compare the durable local save point
+    /// with RomM's latest snapshot and return the newest one. The local copy wins
+    /// while its asynchronous upload is pending or failed; a newer RomM state
+    /// still wins for cross-device play.
+    func prepareStateResume(
+        forRomID romID: Int,
+        emulatorTag: String,
+        localData: Data?,
+        localModifiedAt: Date?
+    ) async -> PreparedStateResume? {
+        let localResume = localData.map { PreparedStateResume(data: $0, source: .local) }
+        guard let session, let origin = sessionOrigin else { return localResume }
         let states = (try? await stateService.listStates(
             origin: origin,
             accessToken: session.accessToken,
             romID: romID
         )) ?? []
-        guard let latest = BatterySaveSync.remoteToPull(from: states, emulatorTag: emulatorTag) else { return nil }
-        return try? await stateService.downloadState(
+        guard let latest = BatterySaveSync.remoteToPull(from: states, emulatorTag: emulatorTag) else {
+            return localResume
+        }
+        let remoteUpdatedAt = Self.parseServerDate(latest.updatedAt)
+        guard SaveStateResumeSync.choice(
+            localModifiedAt: localModifiedAt,
+            remoteUpdatedAt: remoteUpdatedAt
+        ) == .remote else {
+            return localResume
+        }
+        guard let remoteData = try? await stateService.downloadState(
             origin: origin,
             accessToken: session.accessToken,
             stateID: latest.id
-        )
+        ) else {
+            return localResume
+        }
+        return PreparedStateResume(data: remoteData, source: .remote)
+    }
+
+    private static func parseServerDate(_ value: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) { return date }
+        return ISO8601DateFormatter().date(from: value)
     }
 
     /// Uploads a save-state snapshot to RomM (each save point is a new state, so
     /// there is no overwrite). Fire-and-forget; the local save-point file already
-    /// written by the caller is the retry artifact if this fails.
+    /// written by the caller remains the durable launch-time fallback if this
+    /// fails or a relaunch races the upload.
     func commitState(_ data: Data, forRomID romID: Int, emulatorTag: String, gameName: String, fileName: String) {
         guard let session, let origin = sessionOrigin, !data.isEmpty else { return }
+        guard session.scopes.contains("assets.write") else {
+            setAssetSyncStatus(.permissionRequired("\(gameName) state"))
+            return
+        }
         setAssetSyncStatus(.syncing("\(gameName) state"))
         let service = stateService
         let token = session.accessToken
@@ -512,7 +576,7 @@ final class ServerConnectionCoordinator: ObservableObject {
                 )
                 setAssetSyncStatus(.synced("\(gameName) state"))
             } catch {
-                setAssetSyncStatus(.pending("\(gameName) state"))
+                setAssetSyncStatus(.pending("\(gameName) state", error.localizedDescription))
             }
         }
     }

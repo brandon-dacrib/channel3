@@ -9,6 +9,7 @@ on:
       - 'Romm5iOS.xcodeproj/**'
       - 'project-ios.yml'
       - 'Packages/**'
+      - 'Patches/**'
       - 'Scripts/**'
       - '.github/workflows/tvos.yml'
   push:
@@ -20,6 +21,7 @@ on:
       - 'Romm5iOS.xcodeproj/**'
       - 'project-ios.yml'
       - 'Packages/**'
+      - 'Patches/**'
       - 'Scripts/**'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:

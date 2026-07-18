@@ -86,6 +86,21 @@ public protocol RomMDeviceAuthorizing: Sendable {
     ) async throws -> RomMDeviceAuthorizationPoll
 }
 
+/// Least-privilege permissions used by the gameplay client. Keeping this list
+/// beside the device-auth contract makes it directly testable: `assets.write`
+/// is distinct from library read access and is required by RomM's save and
+/// state upload endpoints.
+public enum RomMGameplayClientScopes {
+    public static let requested: [String] = [
+        "roms.read",
+        "roms.user.read",
+        "platforms.read",
+        "collections.read",
+        "assets.read",
+        "assets.write",
+    ]
+}
+
 public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
     public let id: Int
     public let slug: String
@@ -402,9 +417,34 @@ public enum BatterySaveSync {
 
     /// Whether the current SRAM must be uploaded on exit. Skips empty SRAM and
     /// the case where nothing changed since what was staged at launch.
-    public static func needsUpload(current: Data?, stagedAtLaunch: Data?) -> Bool {
+    public static func needsUpload(current: Data?, stagedAtLaunch: Data?, pendingAtLaunch: Bool = false) -> Bool {
         guard let current, !current.isEmpty else { return false }
-        return current != stagedAtLaunch
+        return pendingAtLaunch || current != stagedAtLaunch
+    }
+}
+
+/// Pure selection rules for choosing the save-state snapshot offered when a
+/// game launches. The local save point is written before its asynchronous RomM
+/// upload starts, so it must remain eligible while that upload is pending or
+/// has failed. A genuinely newer RomM state still wins for cross-device play.
+public enum SaveStateResumeSync {
+    public enum Choice: Equatable, Sendable {
+        case local
+        case remote
+        case none
+    }
+
+    public static func choice(localModifiedAt: Date?, remoteUpdatedAt: Date?) -> Choice {
+        switch (localModifiedAt, remoteUpdatedAt) {
+        case (nil, nil):
+            .none
+        case (.some, nil):
+            .local
+        case (nil, .some):
+            .remote
+        case let (.some(local), .some(remote)):
+            local >= remote ? .local : .remote
+        }
     }
 }
 

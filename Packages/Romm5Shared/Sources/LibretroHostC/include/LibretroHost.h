@@ -67,6 +67,20 @@ bool romm5_libretro_probe(const char *core_path,
                           const char *system_directory,
                           char *error,
                           size_t error_length);
+
+/*
+ * Executes the core's real retro_load_game entry point using the supplied
+ * disposable probe file, then tears the session down. loaded_content reports
+ * whether the core accepted that intentionally minimal content; a rejection is
+ * expected for many cores and is not a probe failure. A false return means the
+ * host could not create or cleanly drive the core session.
+ */
+bool romm5_libretro_probe_load(const char *core_path,
+                               const char *system_directory,
+                               const char *rom_path,
+                               bool *loaded_content,
+                               char *error,
+                               size_t error_length);
 bool romm5_libretro_load_rom(Romm5LibretroSession *session,
                              const char *rom_path,
                              char *error,

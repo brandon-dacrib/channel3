@@ -43,6 +43,19 @@ swift test --package-path Packages/Romm5Shared
 A real Apple TV is still required to validate controller behavior, audio/video
 timing, signing, and deployment.
 
+The simulator CI suite executes the lifecycle smoke test for every bundled
+core and the TurboGrafx load-entry regression probe. Run that same suite on a
+dedicated paired Apple TV (not the day-to-day/TestFlight device) to catch
+hardware-only faults:
+
+    TVOS_DEVICE_ID='<Apple TV identifier from xcrun devicectl list devices>' \
+      bash Scripts/test-tvos-device-cores.sh
+
+The script uses the separate games.romm.romm5.coretest bundle identifier by
+default. Schedule it on a dedicated Mac + Apple TV runner for continuous
+hardware qualification; GitHub-hosted macOS runners cannot reach local tvOS
+hardware.
+
 `Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml`; edit the
 spec and regenerate with `xcodegen generate --spec project-ios.yml` rather than
 hand-editing the project.

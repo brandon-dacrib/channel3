@@ -108,6 +108,44 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Save-state relaunch durability fix, build 19 (July 17, 2026)
+
+Launch-time save-state selection now compares the local save point's modification
+time with RomM's latest matching state. The local state wins when a relaunch
+races its asynchronous upload, when the upload failed, or when RomM is
+unavailable; a genuinely newer RomM state still wins for cross-device play.
+The resume prompt identifies whether the selected state came from this Apple TV
+or another device. A regression test covers the save, exit, immediate-relaunch
+selection rule, alongside the complete shared-package test suite. Pairing now
+requests RomM's `assets.write` scope, which its save/state upload endpoints
+require separately from `assets.read`; existing read-only pairings receive an
+actionable re-pair message while their save remains staged locally. Retained
+battery saves are retried on the next exit even when gameplay did not change
+their bytes.
+
+Build 19 was archived as a signed tvOS Release and uploaded successfully to App
+Store Connect for TestFlight processing. The known missing-dSYM warnings remain
+for all 24 externally built core frameworks; they do not block processing but
+still limit symbolication inside those cores.
+
+### TurboGrafx-16 real-hardware crash fix, build 18 (July 17, 2026)
+
+The real Apple TV crash was not a missing dynamic library. Beetle PCE Fast's
+`retro_load_game` path had an approximately 1 MiB stack frame because an
+inlined M3U playlist buffer was allocated on tvOS's approximately 1 MiB main
+thread stack. The tracked build patch moves that buffer to the heap. The
+simulator suite now exercises the load entry point with a disposable `.pce`
+probe, while all 24 bundled cores remain covered by lifecycle smoke tests.
+Generic fake-ROM load probes are not valid for every core: VICE, for example,
+aborts on an unsupported `.rom` path. Hardware load validation requires a
+dedicated paired Apple TV and per-core valid fixtures where content behavior is
+being tested.
+
+Build 18 was archived and submitted to App Store Connect for TestFlight
+processing as an internal testing candidate. External TestFlight/App Store
+distribution remains blocked by the license review in
+`docs/app-store-license-review.md`.
+
 ### Save-state (snapshot) → RomM sync, build 16 (July 17, 2026)
 
 Save states became the primary save path — they work on every game (battery SRAM

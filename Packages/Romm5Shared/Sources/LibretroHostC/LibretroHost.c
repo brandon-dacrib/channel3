@@ -366,6 +366,21 @@ bool romm5_libretro_probe(const char *core_path,
     return true;
 }
 
+bool romm5_libretro_probe_load(const char *core_path,
+                               const char *system_directory,
+                               const char *rom_path,
+                               bool *loaded_content,
+                               char *error,
+                               size_t error_length) {
+    if (loaded_content) *loaded_content = false;
+    Romm5LibretroSession *session = romm5_libretro_create(core_path, system_directory, error, error_length);
+    if (!session) return false;
+    const bool loaded = romm5_libretro_load_rom(session, rom_path, error, error_length);
+    if (loaded_content) *loaded_content = loaded;
+    romm5_libretro_destroy(session);
+    return true;
+}
+
 bool romm5_libretro_load_rom(Romm5LibretroSession *session, const char *rom_path, char *error, size_t error_length) {
     if (!session || active_session != session || !rom_path) {
         set_error(error, error_length, "libretro session is not active");

@@ -1,4 +1,5 @@
 import EmulatorKit
+import Foundation
 import Romm5TV
 import XCTest
 
@@ -54,5 +55,38 @@ final class BundledCoreSmokeTests: XCTestCase {
             }
         }
         XCTAssertTrue(failures.isEmpty, "core smoke failures: \(failures.joined(separator: "; "))")
+    }
+
+    /// Enters the PCE core's real retro_load_game function with a one-byte
+    /// disposable HuCard-shaped file. The file is deliberately not a game: the
+    /// goal is to qualify the load entry/return path and its callback contract
+    /// without redistributing ROM content. The core may reject it, but it must
+    /// return cleanly. This catches the original PCE Fast tvOS main-thread
+    /// stack overflow, which the init-only test cannot reach.
+    ///
+    /// Other cores remain covered by the all-core lifecycle test above. Their
+    /// load paths require per-core valid fixtures; a generic fake ROM is not a
+    /// valid test input (for example, VICE's unsupported .rom path aborts).
+    @MainActor
+    func testTurboGrafxCoreEntersLoadRoutineWithoutStackOverflow() throws {
+        let probeDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "core-load-smoke-system", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: probeDirectory)
+        try FileManager.default.createDirectory(at: probeDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: probeDirectory) }
+
+        let probeROM = probeDirectory.appending(path: "probe.pce", directoryHint: .notDirectory)
+        try Data([0]).write(to: probeROM, options: .atomic)
+
+        let core = BundledLibretroCore.mednafenPceFast
+        guard core.isAvailable() else {
+            throw LibretroSessionError.missingBundledCore(core)
+        }
+
+        _ = try LibretroSession.probeBundledCoreLoad(
+            core,
+            systemDirectoryURL: probeDirectory,
+            romURL: probeROM
+        )
     }
 }

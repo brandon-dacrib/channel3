@@ -213,6 +213,39 @@ public final class LibretroSession: ObservableObject {
         }
     }
 
+    /// Exercises the core's retro_load_game entry point with a disposable
+    /// probe file. A false result means the core rejected the intentionally
+    /// minimal content; it is still useful because entering and returning from
+    /// the real load routine catches device-only ABI and stack regressions.
+    @discardableResult
+    public static func probeBundledCoreLoad(
+        _ core: BundledLibretroCore,
+        systemDirectoryURL: URL,
+        romURL: URL,
+        bundle: Bundle = .main
+    ) throws -> Bool {
+        guard core.isAvailable(in: bundle) else {
+            throw LibretroSessionError.missingBundledCore(core)
+        }
+        let executableURL = bundle.bundleURL
+            .appending(path: "Frameworks", directoryHint: .isDirectory)
+            .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
+            .appending(path: core.frameworkName, directoryHint: .notDirectory)
+        var error = Array<CChar>(repeating: 0, count: 1_024)
+        var loadedContent = false
+        let probed = executableURL.withUnsafeFileSystemRepresentation { corePath in
+            systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
+                romURL.withUnsafeFileSystemRepresentation { romPath in
+                    romm5_libretro_probe_load(corePath, systemPath, romPath, &loadedContent, &error, error.count)
+                }
+            }
+        }
+        guard probed else {
+            throw LibretroSessionError.startup(errorMessage(error))
+        }
+        return loadedContent
+    }
+
     /// The core path is derived from the signed application bundle; callers
     /// cannot select a module from a ROM, Documents, or network location.
     public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {

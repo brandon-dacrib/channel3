@@ -8,6 +8,7 @@ set -uo pipefail
 
 readonly core_output_dir="${CORE_OUTPUT_DIR:-$PWD/.build/cores}"
 readonly log_dir="${CORE_LOG_DIR:-$PWD/.build/corelogs}"
+readonly patch_dir="$PWD/Patches"
 jobs="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 readonly jobs
 readonly tvos_sdk="$(xcrun --sdk appletvos --show-sdk-path)"
@@ -51,12 +52,27 @@ clean_vendor_objects() {
   git -C "Vendor/$1" clean -fdxq
 }
 
+apply_core_patches() {
+  local id="$1" vendor="$2"
+  case "$id" in
+    mednafen_pce_fast)
+      # Beetle PCE Fast keeps a 1 MiB M3U list on the stack. Clang inlines
+      # that path into retro_load_game(), overflowing the 1 MiB tvOS main
+      # stack before any HuCard content is loaded. Reapply the tracked patch
+      # after every clean so the pinned submodule itself remains pristine.
+      git -C "Vendor/$vendor" apply --check "$patch_dir/beetle-pce-fast-avoid-tvos-stack-overflow.patch"
+      git -C "Vendor/$vendor" apply "$patch_dir/beetle-pce-fast-avoid-tvos-stack-overflow.patch"
+      ;;
+  esac
+}
+
 build_slice() {
   local id="$1" vendor="$2" makedir="$3" makefile="$4" extra="$5" cc_extra="$6"
   local sdk="$7" target="$8" output="$9" expected_platform="${10}"
   local log="$log_dir/$id-$(basename "$(dirname "$output")").log"
 
   clean_vendor_objects "$vendor"
+  apply_core_patches "$id" "$vendor"
   local make_args=(-C "Vendor/$vendor/$makedir" -f "$makefile" platform=tvos-arm64 -j "$jobs"
     IOSSDK="$sdk"
     CC="cc -target $target -isysroot $sdk -g $cc_extra"

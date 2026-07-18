@@ -650,6 +650,7 @@ private struct LibraryGameView: View {
     @State private var shortcutStatus: String?
     @State private var shortcutStatusID = UUID()
     @State private var pendingStateResume: Data?
+    @State private var pendingStateResumeSource: ServerConnectionCoordinator.PreparedStateResume.Source?
     @State private var askResumeChoice = false
     @FocusState private var gameIsFocused: Bool
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
@@ -750,12 +751,22 @@ private struct LibraryGameView: View {
                 created.loadBatterySave(staged)
                 showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
             }
-            // Check if a remote state is available. If so, ask the user whether to
-            // resume or start fresh. The core is primed with one frame before loading
-            // so libretro cores don't reject an unserialize before running.
-            if let stateData = await connection.prepareStateResume(forRomID: game.id, emulatorTag: emulatorTag) {
+            // Compare the durable local save point with RomM's latest state. This
+            // keeps a just-created state resumable when its fire-and-forget upload
+            // has not completed (or failed), while preserving newer cross-device
+            // states. Prime the core before offering either snapshot.
+            let localStateData = try? Data(contentsOf: savePointURL)
+            let localStateModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let preparedState = await connection.prepareStateResume(
+                forRomID: game.id,
+                emulatorTag: emulatorTag,
+                localData: localStateData,
+                localModifiedAt: localStateModifiedAt
+            ) {
                 created.step()
-                pendingStateResume = stateData
+                pendingStateResume = preparedState.data
+                pendingStateResumeSource = preparedState.source
                 askResumeChoice = true
                 batteryPlan = plan
                 session = created
@@ -830,16 +841,18 @@ private struct LibraryGameView: View {
         let rawState = RetroArchState.rawSerializedState(from: stateData)
         do {
             try session.loadState(rawState)
-            showShortcutStatus("Resumed from RomM")
+            showShortcutStatus(pendingStateResumeSource == .local ? "Resumed from local save point" : "Resumed from RomM")
         } catch {
-            showShortcutStatus("Couldn't load RomM state (\(rawState.count) B)")
+            showShortcutStatus("Couldn't load save state (\(rawState.count) B)")
         }
         pendingStateResume = nil
+        pendingStateResumeSource = nil
         askResumeChoice = false
     }
 
     private func skipPendingStateResume() {
         pendingStateResume = nil
+        pendingStateResumeSource = nil
         askResumeChoice = false
         showShortcutStatus("Starting fresh")
     }
@@ -929,9 +942,9 @@ private struct LibraryGameView: View {
 
     @ViewBuilder private var resumeChoicePrompt: some View {
         VStack(spacing: 20) {
-            Text("Resume from RomM?")
+            Text("Resume Game?")
                 .font(.title2.bold())
-            Text("You have a save state from another device")
+            Text(pendingStateResumeSource == .local ? "You have a save point on this Apple TV" : "You have a save state from another device")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             HStack(spacing: 16) {

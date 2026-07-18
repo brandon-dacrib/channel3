@@ -1,8 +1,9 @@
 # Libretro core build and qualification learnings
 
-**Recorded:** July 16, 2026, during the EmulatorJS default-core expansion
-(23 new cores). These are the non-obvious findings future core work should
-not have to rediscover. Provenance for each core is in
+**Recorded:** July 16–18, 2026, during the EmulatorJS default-core expansion
+and TurboGrafx-16 hardware crash investigation. These are the non-obvious
+findings future core work should not have to rediscover. Provenance for each
+core is in
 [`../LibretroCores/`](../LibretroCores/); compliance status is in
 [`license.md`](license.md).
 
@@ -51,10 +52,80 @@ not have to rediscover. Provenance for each core is in
 - **A content-less probe is a cheap, high-value qualification gate.**
   `romm5_libretro_probe` (dlopen → symbol resolution → callback registration →
   `retro_init` → `retro_deinit`) caught the PUAE crash immediately. The
-  app-hosted `BundledCoreSmokeTests` runs it for all 26 bundled cores on the
+  app-hosted `BundledCoreSmokeTests` runs it for all 24 bundled cores on the
   Apple TV simulator in under a second. It qualifies startup only: gameplay
   still needs real ROM content, and CD systems additionally need user-supplied
   BIOS files that romm5 does not distribute.
+- **Probe the load entry point too, on both Simulator and hardware.** Beetle
+  PCE Fast declared its 1 MiB M3U playlist buffer on the stack. Clang inlined
+  the CD branch into `retro_load_game`, so a normal HuCard launch overflowed
+  tvOS's 1 MiB main-thread stack before the core examined the content. The
+  tracked build patch moves that list to the heap. BundledCoreSmokeTests now
+  gives PCE Fast a one-byte disposable .pce file and requires the real
+  retro_load_game entry/return path to complete; content rejection is allowed
+  because no ROMs are bundled. The lifecycle probe still runs for every core.
+  Do not use one arbitrary fake file to test every core's content path: VICE,
+  for example, aborts in its unsupported .rom reload path. Add a core-specific,
+  redistributable fixture before qualifying another core's content path.
+  Scripts/test-tvos-device-cores.sh runs the suite in a separately identified
+  debug host on a dedicated Apple TV.
+
+## Libretro-core troubleshooting playbook
+
+When a core fails, first identify the furthest lifecycle stage it reaches. Do
+not start by changing the ROM path or replacing the dylib: the stage and the
+exception usually distinguish packaging, host-contract, core-input, and
+platform-runtime failures.
+
+1. **Load the module without content.** The lifecycle probe should cover
+   `dlopen`/symbol lookup, callback registration, `retro_init`, and
+   `retro_deinit`. A failure here points to architecture/platform packaging,
+   missing symbols, or a host callback/environment contract. Inspect the
+   artifact with `file`, `otool -L`, `otool -l`, `nm -gU`, and
+   `codesign --verify`; confirm the device slice is `arm64`, the simulator
+   slice is `arm64`-simulator, the load commands name the expected platform,
+   and all non-system dependencies are embedded or otherwise available.
+2. **Enter `retro_load_game` with a core-appropriate fixture.** A lifecycle
+   pass does not prove content loading. Use a valid, redistributable fixture
+   and the correct extension for that core. A one-byte probe is appropriate
+   only when the goal is to exercise entry/return safety; it must not be used
+   as a universal content fixture. The VICE `.rom` abort demonstrated that a
+   malformed generic probe can create a false regression.
+3. **Read the exception before changing code.** `dyld` errors and missing
+   symbols indicate packaging or ABI problems. A null callback, `EXC_BAD_ACCESS`,
+   or a crash in `retro_init`/`retro_load_game` indicates a host contract,
+   core bug, or invalid input. `malloc` messages such as “pointer being freed
+   was not allocated” often mean an unsupported-content error path was reached;
+   reproduce with a valid fixture before attributing it to the host. “Thread
+   stack size exceeded” or a `__chkstk_darwin` frame means inspect local arrays
+   and compiler-generated stack allocation, especially when an optimizer may
+   inline a rarely used branch into the common load path.
+4. **Compare simulator and device deliberately.** The simulator is useful for
+   repeatable lifecycle and API tests, but it can mask stack limits, signing,
+   framework loading, audio timing, and controller behavior. A simulator pass
+   does not clear hardware. Reproduce on a signed, separately identified Apple
+   TV and preserve the full crash report, thread backtrace, core UUID, app
+   build number, tvOS version, ROM extension, and whether the failure occurred
+   before or after `retro_load_game` returned. Do not use the day-to-day or
+   TestFlight device as the development target.
+5. **Use the smallest reproducer, then instrument the right layer.** Reduce a
+   failing launch to one core, one fixture, and one host operation. Add logging
+   around module load, callback registration, `retro_init`, `retro_load_game`,
+   and teardown. For simulator-only memory faults, Address Sanitizer or an
+   LLDB breakpoint at the libretro entry point can identify the invalid access;
+   keep the production/device build free of sanitizer-only behavior. For stack
+   faults, inspect the generated prologue/disassembly and move oversized
+   temporary state to a checked heap allocation rather than merely increasing
+   an unrelated host buffer.
+6. **Keep the regression layers separate.** CI should run the all-core
+   lifecycle test on every change, plus focused load-entry tests for known
+   regressions. Gameplay/content tests should be per-core and fixture-backed.
+   A dedicated hardware runner should repeat the same test bundle on a signed
+   Apple TV; reserve manual hardware sessions for controller, audio/video
+   timing, signing, and real-game validation. When a local source fix is needed,
+   keep it as a tracked patch, rebuild both device and simulator slices, and
+   submit the focused change upstream when the bug is general rather than
+   romm5-specific.
 
 ## Rendering constraints
 

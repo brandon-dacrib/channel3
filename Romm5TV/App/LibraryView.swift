@@ -649,6 +649,8 @@ private struct LibraryGameView: View {
     @State private var errorMessage: String?
     @State private var shortcutStatus: String?
     @State private var shortcutStatusID = UUID()
+    @State private var pendingStateResume: Data?
+    @State private var askResumeChoice = false
     @FocusState private var gameIsFocused: Bool
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
@@ -711,6 +713,11 @@ private struct LibraryGameView: View {
                 endSession()
             }
         }
+        .overlay(alignment: .center) {
+            if askResumeChoice {
+                resumeChoicePrompt
+            }
+        }
     }
 
     /// The free-form tag stored alongside the save in RomM. It keys the save
@@ -743,23 +750,17 @@ private struct LibraryGameView: View {
                 created.loadBatterySave(staged)
                 showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
             }
-            // Resume-before-play: load the latest remote save state so launching
-            // picks up where you (or the web player) left off. Applied after the
-            // battery save so the full snapshot wins, and before the session is
-            // published so the game resumes rather than boots then jumps. The
-            // core is primed with one frame first — libretro cores generally
-            // reject an unserialize before they have run.
+            // Check if a remote state is available. If so, ask the user whether to
+            // resume or start fresh. The core is primed with one frame before loading
+            // so libretro cores don't reject an unserialize before running.
             if let stateData = await connection.prepareStateResume(forRomID: game.id, emulatorTag: emulatorTag) {
-                // RomM/EmulatorJS store states in a RetroArch RASTATE container;
-                // unwrap the raw serialize blob our host understands.
-                let rawState = RetroArchState.rawSerializedState(from: stateData)
                 created.step()
-                do {
-                    try created.loadState(rawState)
-                    showShortcutStatus("Resumed from RomM")
-                } catch {
-                    showShortcutStatus("Couldn't load RomM state (\(rawState.count) B)")
-                }
+                pendingStateResume = stateData
+                askResumeChoice = true
+                batteryPlan = plan
+                session = created
+                refreshDisplay()
+                return
             }
             batteryPlan = plan
             session = created
@@ -822,6 +823,25 @@ private struct LibraryGameView: View {
     private func refreshDisplay(_ input: GameInput = GameInput()) {
         session?.step(input)
         displayedFrame = session?.frame
+    }
+
+    private func applyPendingStateResume() {
+        guard let session, let stateData = pendingStateResume else { return }
+        let rawState = RetroArchState.rawSerializedState(from: stateData)
+        do {
+            try session.loadState(rawState)
+            showShortcutStatus("Resumed from RomM")
+        } catch {
+            showShortcutStatus("Couldn't load RomM state (\(rawState.count) B)")
+        }
+        pendingStateResume = nil
+        askResumeChoice = false
+    }
+
+    private func skipPendingStateResume() {
+        pendingStateResume = nil
+        askResumeChoice = false
+        showShortcutStatus("Starting fresh")
     }
 
     /// Returns true when gameplay ended and the caller must not step another frame.
@@ -905,6 +925,24 @@ private struct LibraryGameView: View {
             try? await Task.sleep(for: .seconds(2))
             if shortcutStatusID == statusID { shortcutStatus = nil }
         }
+    }
+
+    @ViewBuilder private var resumeChoicePrompt: some View {
+        VStack(spacing: 20) {
+            Text("Resume from RomM?")
+                .font(.title2.bold())
+            Text("You have a save state from another device")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                Button("Resume") { applyPendingStateResume() }
+                Button("Start Fresh") { skipPendingStateResume() }
+            }
+            .padding(.top, 12)
+        }
+        .padding(32)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: 500)
     }
 }
 

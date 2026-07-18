@@ -108,6 +108,41 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Save-state (snapshot) → RomM sync, build 16 (July 17, 2026)
+
+Save states became the primary save path — they work on every game (battery SRAM
+only covers cartridges that had it) and are what the RomM web player uses.
+
+**Implemented:**
+- `RomMStateSyncing` on `RomMServerClient` — `listStates`/`downloadState`/
+  `uploadState` over `/api/states` (parallel to `/api/saves`; snapshot rides
+  multipart under `stateFile`, no overwrite). `RomMState` model;
+  `BatterySaveSync.remoteToPull` generalized over a `RomMAssetRecord` protocol.
+- `EmulatorKit/RetroArchState` — codec for RetroArch's **RASTATE** container.
+  **Key finding:** RomM states come from EmulatorJS, which wraps the raw
+  `retro_serialize` blob in a `RASTATE` container (magic `"RASTATE"`, a `MEM `
+  block + `END `, 8-byte aligned) rather than storing the raw blob. Our host
+  un/serializes the raw blob, so we unwrap on load and wrap on save. Verified
+  byte-exact against a real `romm.dacrib.net` `fceumm` state (13726-byte `MEM `
+  → 13752-byte container). See the `romm-save-state-rastate-format` learning.
+- App: `prepareStateResume` (pull latest snapshot) + `commitState` (upload a new
+  snapshot); the launch path resumes the latest remote state (primes one frame,
+  unwraps RASTATE, `loadState`), and each L+R save point uploads a
+  RASTATE-wrapped snapshot. The sync-status banner was generalized from
+  battery-only to any asset (`assetSyncStatus`).
+
+**Verified:** `swift test` green (30 XCTest + 15 Swift Testing, incl. the
+`/api/states` client and RASTATE codec). In the Apple TV 4K simulator, launching
+**Super Mario Bros. resumed the exact World 1-1 state saved in the RomM web
+player** — confirming both the RASTATE unwrap and that our `fceumm` is
+snapshot-compatible with EmulatorJS's.
+
+**Not yet verified:** the reverse direction live (a tvOS save point loading in
+the web player — the wrap is unit-tested byte-exact but not yet loaded by
+EmulatorJS), and real-Apple-TV exercise of the L+R save-point chord (the
+simulator keyboard can't reliably drive gameplay input). Build 16 archived and
+uploaded to TestFlight for on-device testing.
+
 ### Battery-save (SRAM) → RomM sync, build 15 (July 17, 2026)
 
 First working slice of the saves workstream — the full pull→play→push loop plus

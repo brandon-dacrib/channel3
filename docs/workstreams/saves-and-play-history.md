@@ -115,8 +115,37 @@ each step is independently testable:
    foreground opportunity (today it only retries on the next launch of that
    game, via local-staging precedence in pull-before-play).
 
-Deferred to a later increment: save-state (`/api/states`) sync and play-history
-reporting.
+### Save-state (snapshot) sync — DONE, and now the primary save path
+
+Battery saves only cover the subset of games with cartridge SRAM; **save states
+(full snapshots) work for every game and are what the RomM web player uses**, so
+they became the priority. Implemented and verified in the simulator (launching
+Super Mario Bros. resumes the exact state saved in the web player):
+
+- `RomMStateSyncing` on `RomMServerClient`: `listStates(romID:)`,
+  `downloadState(stateID:)`, `uploadState(...)` over `/api/states` (parallel to
+  saves; snapshot rides multipart under `stateFile`, no overwrite — states
+  accumulate). `RomMState` model; `BatterySaveSync.remoteToPull` generalized
+  over `RomMAssetRecord` for both saves and states.
+- **RASTATE interop (key finding).** RomM states come from EmulatorJS, which
+  wraps the raw `retro_serialize` blob in RetroArch's `RASTATE` container
+  (magic `"RASTATE"`, a `MEM ` block + `END `, 8-byte aligned). Our host
+  un/serializes the raw blob, so `EmulatorKit/RetroArchState` unwraps on load
+  and wraps on save. Byte-exact against a real RomM `fceumm` state (13726-byte
+  `MEM ` → 13752-byte container). Our `fceumm` proved snapshot-compatible with
+  EmulatorJS's, so states round-trip both ways.
+- App: `prepareStateResume` (pull latest snapshot) + `commitState` (upload a new
+  snapshot); the launch path resumes the latest remote state (primes one frame,
+  then unwraps + `loadState`), and each L+R save point uploads a RASTATE-wrapped
+  snapshot. The durability banner was generalized from battery-only to any asset
+  (`assetSyncStatus`).
+
+Still owed for states: verify the reverse direction on a live server (a tvOS
+save point loading in the web player — the wrap is unit-tested byte-exact but
+not yet loaded by EmulatorJS), and a "start fresh" option since launch currently
+auto-resumes the latest state.
+
+Deferred to a later increment: play-history reporting.
 
 ### Open questions — resolved from RomM source, pending live confirmation
 

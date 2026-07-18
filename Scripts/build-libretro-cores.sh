@@ -9,6 +9,7 @@ set -uo pipefail
 readonly core_output_dir="${CORE_OUTPUT_DIR:-$PWD/.build/cores}"
 readonly log_dir="${CORE_LOG_DIR:-$PWD/.build/corelogs}"
 readonly patch_dir="$PWD/Patches"
+source "$PWD/Scripts/libretro-core-symbols.sh"
 jobs="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 readonly jobs
 readonly tvos_sdk="$(xcrun --sdk appletvos --show-sdk-path)"
@@ -71,13 +72,37 @@ build_slice() {
   local sdk="$7" target="$8" output="$9" expected_platform="${10}"
   local log="$log_dir/$id-$(basename "$(dirname "$output")").log"
 
-  clean_vendor_objects "$vendor"
-  apply_core_patches "$id" "$vendor"
+  clean_vendor_objects "$vendor" || return 1
+  apply_core_patches "$id" "$vendor" || return 1
   local make_args=(-C "Vendor/$vendor/$makedir" -f "$makefile" platform=tvos-arm64 -j "$jobs"
     IOSSDK="$sdk"
     CC="cc -target $target -isysroot $sdk -g $cc_extra"
     CXX="c++ -target $target -isysroot $sdk -g $cc_extra")
   [[ -n "$extra" ]] && make_args+=("$extra")
+  local lto_object=''
+  case "$id" in
+    puae)
+      # These makefiles add `-s` to optimized links. A command-line empty
+      # LDFLAGS preserves PUAE's O3 compile flags while suppressing that strip.
+      make_args+=(LDFLAGS=)
+      ;;
+    vice_x64sc)
+      # VICE places both its dynamic-library flags and `-s` in LDFLAGS.
+      # Restate the optimized tvOS link without the destructive strip flag.
+      make_args+=("LDFLAGS=-dynamiclib -mappletvos-version-min=11.0 -lm -fPIC")
+      ;;
+    dosbox_pure)
+      # RELEASEDBG is still O2; `true` replaces the post-link strip command.
+      make_args+=(BUILD=RELEASEDBG STRIP=true)
+      ;;
+    mednafen_saturn)
+      if [[ "$expected_platform" == '3' ]]; then
+        mkdir -p "$core_output_dir/lto"
+        lto_object="$core_output_dir/lto/mednafen_saturn.o"
+        make_args+=("LDFLAGS=-flto -O2 -fPIC -dynamiclib -Wl,-object_path_lto,$lto_object")
+      fi
+      ;;
+  esac
   if ! make "${make_args[@]}" >"$log" 2>&1; then
     echo "FAIL $id build ($log)"
     return 1
@@ -91,7 +116,16 @@ build_slice() {
   fi
   mkdir -p "$(dirname "$output")"
   cp "$built" "$output"
-  install_name_tool -id "@rpath/$(basename "$output")" "$output"
+  local framework
+  framework="$(core_framework_for_dylib "$(basename "$output")")"
+  if [[ "$expected_platform" == '3' ]]; then
+    finalize_core_framework_binary "$output" "$framework" YES || return 1
+  else
+    finalize_core_framework_binary "$output" "$framework" || return 1
+  fi
+  if [[ -n "$lto_object" && -f "$lto_object" ]]; then
+    rm "$lto_object"
+  fi
   # grep must drain its pipe: with pipefail, an early -q exit sends nm/otool
   # SIGPIPE on large cores and fails the check spuriously.
   if ! nm -gU "$output" | grep '_retro_init$' >/dev/null; then
@@ -117,7 +151,7 @@ build_core() {
   build_slice "$id" "$vendor" "$makedir" "$makefile" "$extra" "$cc_extra" \
     "$tvos_simulator_sdk" arm64-apple-tvos18.0-simulator \
     "$core_output_dir/appletvsimulator/${id}_libretro_tvos.dylib" 8 || return 1
-  clean_vendor_objects "$vendor"
+  clean_vendor_objects "$vendor" || return 1
   shasum -a 256 "$core_output_dir/${id}_libretro_tvos.dylib" \
     "$core_output_dir/appletvsimulator/${id}_libretro_tvos.dylib"
   echo "PASS $id"

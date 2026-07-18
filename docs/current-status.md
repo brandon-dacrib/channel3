@@ -125,6 +125,30 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Gameplay startup and core-symbol fix, build 23 (July 18, 2026)
+
+Build 22 accidentally gated every emulation frame on SwiftUI's `scenePhase`. On a
+physical Apple TV that value did not remain reliably active in the gameplay surface,
+so the core produced only its initial frame and audio submission. Gameplay now uses
+the display clock and its explicit startup phase as the frame/audio authority;
+`scenePhase` remains limited to active-play telemetry. This restores continuous video
+and audio without adding work to the 60 Hz path.
+
+Save-state choice now happens before the libretro session is created and before direct
+game-controller routing begins. When a resumable state exists, the controller can move
+between Resume and Start Fresh, Resume is initially focused, and emulation remains
+stopped behind the dialog. Only the selected action starts the core, frame clock,
+audio, play timing, and gameplay input routing.
+
+All 24 device cores now retain DWARF alongside their existing release optimization
+levels, generate dSYMs after their final framework install names are set, and copy
+UUID-matched dSYMs into the archive. The build fails on a missing/mismatched dSYM.
+Artifact verification passed for all 24 cores, and the optimization fixture produced
+identical `-O2` `__text` hashes with and without debug information. The shared package
+passed all 57 checks (41 XCTest and 16 Swift Testing), and the complete tvOS simulator
+scheme passed, including bundled-core startup and the gameplay startup-state regression.
+Signed archive and internal TestFlight results are recorded after upload below.
+
 ### Device-aware sync and library actions, build 22 (July 18, 2026)
 
 The Apple TV now reports complete, offline-resilient play sessions instead of only

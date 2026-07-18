@@ -21,6 +21,15 @@ final class BundledCoreSmokeTests: XCTestCase {
         )
     }
 
+    func testGameplayWaitsForResumeChoiceBeforeRoutingInputOrFrames() {
+        XCTAssertFalse(GameplayStartupPhase.preparing.acceptsGameplayInput)
+        XCTAssertFalse(GameplayStartupPhase.preparing.advancesFrames)
+        XCTAssertFalse(GameplayStartupPhase.awaitingResumeChoice.acceptsGameplayInput)
+        XCTAssertFalse(GameplayStartupPhase.awaitingResumeChoice.advancesFrames)
+        XCTAssertTrue(GameplayStartupPhase.running.acceptsGameplayInput)
+        XCTAssertTrue(GameplayStartupPhase.running.advancesFrames)
+    }
+
     func testCurrentRomMTurboGrafxSlugSelectsPCECore() {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "tg16"), .mednafenPceFast)
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "turbografx16--1"), .mednafenPceFast)

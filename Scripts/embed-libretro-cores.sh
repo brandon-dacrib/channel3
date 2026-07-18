@@ -1,52 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$PROJECT_DIR/Scripts/libretro-core-symbols.sh"
+
 case "${PLATFORM_NAME:?}" in
   appletvos) core_directory="$PROJECT_DIR/.build/cores" ;;
   appletvsimulator) core_directory="$PROJECT_DIR/.build/cores/appletvsimulator" ;;
   *) echo "Unsupported platform: $PLATFORM_NAME" >&2; exit 1 ;;
 esac
 
-# dylib|framework executable name (must match BundledLibretroCore)|bundle identifier suffix
-readonly cores=(
-  'gambatte_libretro_tvos.dylib|GambatteCore|gambatte'
-  'bsnes_libretro_tvos.dylib|BsnesCore|bsnes'
-  'fceumm_libretro_tvos.dylib|FCEummCore|fceumm'
-  'mgba_libretro_tvos.dylib|MGbaCore|mgba'
-  'puae_libretro_tvos.dylib|PUAECore|puae'
-  'stella2014_libretro_tvos.dylib|Stella2014Core|stella2014'
-  'atari800_libretro_tvos.dylib|Atari800Core|atari800'
-  'prosystem_libretro_tvos.dylib|ProSystemCore|prosystem'
-  'virtualjaguar_libretro_tvos.dylib|VirtualJaguarCore|virtualjaguar'
-  'handy_libretro_tvos.dylib|HandyCore|handy'
-  'vice_x64sc_libretro_tvos.dylib|ViceX64scCore|vicex64sc'
-  'gearcoleco_libretro_tvos.dylib|GearColecoCore|gearcoleco'
-  'prboom_libretro_tvos.dylib|PrBoomCore|prboom'
-  'dosbox_pure_libretro_tvos.dylib|DOSBoxPureCore|dosboxpure'
-  'mednafen_ngp_libretro_tvos.dylib|MednafenNGPCore|mednafenngp'
-  'melonds_libretro_tvos.dylib|MelonDSCore|melonds'
-  'mednafen_pcfx_libretro_tvos.dylib|MednafenPCFXCore|mednafenpcfx'
-  'pcsx_rearmed_libretro_tvos.dylib|PCSXReARMedCore|pcsxrearmed'
-  'blastem_libretro_tvos.dylib|BlastEmCore|blastem'
-  'gearsystem_libretro_tvos.dylib|GearsystemCore|gearsystem'
-  'mednafen_pce_fast_libretro_tvos.dylib|MednafenPCEFastCore|mednafenpcefast'
-  'mednafen_saturn_libretro_tvos.dylib|MednafenSaturnCore|mednafensaturn'
-  'mednafen_vb_libretro_tvos.dylib|MednafenVBCore|mednafenvb'
-  'mednafen_wswan_libretro_tvos.dylib|MednafenWSwanCore|mednafenwswan'
-)
-
-if [[ ! -f "$core_directory/gambatte_libretro_tvos.dylib" ]]; then
+if ! core_dsym_matches "$PROJECT_DIR/.build/cores/gambatte_libretro_tvos.dylib" \
+  "$PROJECT_DIR/.build/cores/dSYMs/GambatteCore.framework.dSYM"; then
   bash "$PROJECT_DIR/Scripts/build-gambatte-core.sh"
 fi
-if [[ ! -f "$core_directory/fceumm_libretro_tvos.dylib" ]]; then
+if ! core_dsym_matches "$PROJECT_DIR/.build/cores/fceumm_libretro_tvos.dylib" \
+  "$PROJECT_DIR/.build/cores/dSYMs/FCEummCore.framework.dSYM"; then
   bash "$PROJECT_DIR/Scripts/build-fceumm-core.sh"
 fi
-if [[ ! -f "$core_directory/mednafen_wswan_libretro_tvos.dylib" || \
-      ! -f "$core_directory/bsnes_libretro_tvos.dylib" || \
-      ! -f "$core_directory/gearsystem_libretro_tvos.dylib" ]]; then
-  bash "$PROJECT_DIR/Scripts/build-libretro-cores.sh"
+missing_generic=()
+for entry in "${bundled_core_entries[@]}"; do
+  IFS='|' read -r dylib framework suffix <<<"$entry"
+  id="${dylib%_libretro_tvos.dylib}"
+  case "$id" in gambatte|fceumm|blastem) continue ;; esac
+  if ! core_dsym_matches "$PROJECT_DIR/.build/cores/$dylib" \
+    "$PROJECT_DIR/.build/cores/dSYMs/$framework.framework.dSYM"; then
+    missing_generic+=("$id")
+  fi
+done
+if [[ ${#missing_generic[@]} -gt 0 ]]; then
+  bash "$PROJECT_DIR/Scripts/build-libretro-cores.sh" "${missing_generic[@]}"
 fi
-if [[ ! -f "$core_directory/blastem_libretro_tvos.dylib" ]]; then
+if ! core_dsym_matches "$PROJECT_DIR/.build/cores/blastem_libretro_tvos.dylib" \
+  "$PROJECT_DIR/.build/cores/dSYMs/BlastEmCore.framework.dSYM"; then
   bash "$PROJECT_DIR/Scripts/build-blastem-core.sh"
 fi
 
@@ -64,7 +49,7 @@ embed_core_framework() {
   # which xattr -cr cannot remove) out of the app wrapper; codesign rejects
   # them as detritus.
   cp -X "$core_path" "$destination"
-  install_name_tool -id "@rpath/$framework_name.framework/$framework_name" "$destination"
+  core_has_final_install_name "$destination" "$framework_name"
 
   plutil -create xml1 "$framework_path/Info.plist"
   plutil -insert CFBundleDevelopmentRegion -string en "$framework_path/Info.plist"
@@ -84,9 +69,21 @@ embed_core_framework() {
   if [[ "${CODE_SIGNING_ALLOWED:-NO}" == 'YES' && -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]]; then
     codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$framework_path"
   fi
+
+  if [[ "$PLATFORM_NAME" == 'appletvos' ]]; then
+    local dsym_source="$PROJECT_DIR/.build/cores/dSYMs/$framework_name.framework.dSYM"
+    core_dsym_matches "$destination" "$dsym_source"
+    mkdir -p "$DWARF_DSYM_FOLDER_PATH"
+    if [[ -d "$DWARF_DSYM_FOLDER_PATH/$framework_name.framework.dSYM" ]]; then
+      rm -rf "$DWARF_DSYM_FOLDER_PATH/$framework_name.framework.dSYM"
+    fi
+    cp -R -X "$dsym_source" "$DWARF_DSYM_FOLDER_PATH/"
+    core_dsym_matches "$destination" \
+      "$DWARF_DSYM_FOLDER_PATH/$framework_name.framework.dSYM"
+  fi
 }
 
-for entry in "${cores[@]}"; do
+for entry in "${bundled_core_entries[@]}"; do
   IFS='|' read -r dylib framework suffix <<<"$entry"
   embed_core_framework "$dylib" "$framework" "games.romm.romm5.core.$suffix"
 done

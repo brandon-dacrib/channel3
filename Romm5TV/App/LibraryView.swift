@@ -21,6 +21,15 @@ public func libraryBrowsePresentation(
     }
 }
 
+public enum GameplayStartupPhase: Equatable {
+    case preparing
+    case awaitingResumeChoice
+    case running
+
+    public var acceptsGameplayInput: Bool { self == .running }
+    public var advancesFrames: Bool { self == .running }
+}
+
 struct LibraryView: View {
     private struct GameLaunch: Identifiable {
         let id = UUID()
@@ -707,6 +716,11 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
 }
 
 private struct LibraryGameView: View {
+    private enum ResumeChoice: Hashable {
+        case resume
+        case fresh
+    }
+
     let game: RomMGame
     let core: BundledLibretroCore
     let romURL: URL
@@ -724,12 +738,13 @@ private struct LibraryGameView: View {
     @State private var shortcutStatusID = UUID()
     @State private var pendingStateResume: Data?
     @State private var pendingStateResumeSource: ServerConnectionCoordinator.PreparedStateResume.Source?
-    @State private var askResumeChoice = false
+    @State private var startupPhase: GameplayStartupPhase = .preparing
     @State private var playStartedAt: Date?
     @State private var lastActiveTick: Date?
     @State private var activeDuration: TimeInterval = 0
     @State private var hasEndedSession = false
     @FocusState private var gameIsFocused: Bool
+    @FocusState private var resumeChoiceFocus: ResumeChoice?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -768,23 +783,19 @@ private struct LibraryGameView: View {
         .accessibilityIdentifier("gameplay-surface")
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .focusable()
+        .focusable(startupPhase.acceptsGameplayInput)
         .focusEffectDisabled()
         .focused($gameIsFocused)
-        .onAppear {
-            load()
-            controllerInput.prepareForGameplay()
-            gameIsFocused = true
-            controllerRouting.beginGameplay()
-        }
+        .onAppear { load() }
         .onDisappear {
-            controllerRouting.endGameplay()
+            if startupPhase.acceptsGameplayInput { controllerRouting.endGameplay() }
             if !hasEndedSession { endSession() }
         }
         .onReceive(clock) { _ in
             recordActiveTick()
+            guard startupPhase.advancesFrames else { return }
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
-            if scenePhase == .active { refreshDisplay(controllerInput.inputsForNextFrame()) }
+            refreshDisplay(controllerInput.inputsForNextFrame())
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
@@ -796,7 +807,7 @@ private struct LibraryGameView: View {
             }
         }
         .overlay(alignment: .center) {
-            if askResumeChoice {
+            if startupPhase == .awaitingResumeChoice {
                 resumeChoicePrompt
             }
         }
@@ -816,27 +827,16 @@ private struct LibraryGameView: View {
     private func load() {
         let systemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
         try? FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
-        // Create the core, then pull-before-play: stage the battery save into it
-        // BEFORE the first frame runs, so the game reads synced SRAM at boot.
-        // `session` is published only once staging is done, which gates stepping.
+        // Resolve battery and state choices before creating the core. Controller
+        // routing remains with SwiftUI while the resume prompt is visible, and
+        // no audio/video frame can run behind that prompt.
         Task {
-            let created: LibretroSession
-            do {
-                created = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
-            } catch {
-                errorMessage = error.localizedDescription
-                return
-            }
             connection.recordLaunch(of: game)
             let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
-            if let staged = plan.stagedData {
-                created.loadBatterySave(staged)
-                showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
-            }
             // Compare the durable local save point with RomM's latest state. This
             // keeps a just-created state resumable when its fire-and-forget upload
             // has not completed (or failed), while preserving newer cross-device
-            // states. Prime the core before offering either snapshot.
+            // states. Offer the choice before core/controller startup.
             let localStateData = try? Data(contentsOf: savePointURL)
             let localStateModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey])
                 .contentModificationDate
@@ -846,21 +846,58 @@ private struct LibraryGameView: View {
                 localData: localStateData,
                 localModifiedAt: localStateModifiedAt
             ) {
-                created.step()
                 pendingStateResume = preparedState.data
                 pendingStateResumeSource = preparedState.source
-                askResumeChoice = true
                 batteryPlan = plan
-                session = created
-                beginPlayTiming()
-                refreshDisplay()
+                startupPhase = .awaitingResumeChoice
+                await Task.yield()
+                resumeChoiceFocus = .resume
                 return
             }
             batteryPlan = plan
-            session = created
-            beginPlayTiming()
-            refreshDisplay()
+            startGameplay(systemDirectory: systemDirectory, batteryPlan: plan)
         }
+    }
+
+    private func startGameplay(
+        systemDirectory: URL? = nil,
+        batteryPlan plan: ServerConnectionCoordinator.PreparedBatterySave,
+        stateData: Data? = nil,
+        stateSource: ServerConnectionCoordinator.PreparedStateResume.Source? = nil
+    ) {
+        let directory = systemDirectory ?? Self.emulatorStorageDirectory(named: "EmulatorSystem")
+        let created: LibretroSession
+        do {
+            created = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: directory)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        if let staged = plan.stagedData {
+            created.loadBatterySave(staged)
+            showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
+        }
+        if let stateData {
+            // Prime cores that allocate serialization state on their first frame.
+            created.step()
+            let rawState = RetroArchState.rawSerializedState(from: stateData)
+            do {
+                try created.loadState(rawState)
+                showShortcutStatus(stateSource == .local ? "Resumed from local save point" : "Resumed from RomM")
+            } catch {
+                showShortcutStatus("Couldn't load save state (\(rawState.count) B) — starting fresh")
+            }
+        }
+
+        pendingStateResume = nil
+        pendingStateResumeSource = nil
+        session = created
+        startupPhase = .running
+        beginPlayTiming()
+        controllerInput.prepareForGameplay()
+        controllerRouting.beginGameplay()
+        gameIsFocused = true
+        refreshDisplay()
     }
 
     /// Push-on-exit: capture the core's current SRAM and hand it to the
@@ -901,7 +938,7 @@ private struct LibraryGameView: View {
     private func recordActiveTick() {
         let now = Date()
         defer { lastActiveTick = now }
-        guard scenePhase == .active, !askResumeChoice, session != nil,
+        guard scenePhase == .active, startupPhase == .running, session != nil,
               let lastActiveTick else { return }
         activeDuration += min(max(now.timeIntervalSince(lastActiveTick), 0), 0.25)
     }
@@ -958,25 +995,17 @@ private struct LibraryGameView: View {
     }
 
     private func applyPendingStateResume() {
-        guard let session, let stateData = pendingStateResume else { return }
-        let rawState = RetroArchState.rawSerializedState(from: stateData)
-        do {
-            try session.loadState(rawState)
-            showShortcutStatus(pendingStateResumeSource == .local ? "Resumed from local save point" : "Resumed from RomM")
-        } catch {
-            showShortcutStatus("Couldn't load save state (\(rawState.count) B)")
-        }
-        pendingStateResume = nil
-        pendingStateResumeSource = nil
-        askResumeChoice = false
-        beginPlayTiming()
+        guard let plan = batteryPlan, let stateData = pendingStateResume else { return }
+        startGameplay(
+            batteryPlan: plan,
+            stateData: stateData,
+            stateSource: pendingStateResumeSource
+        )
     }
 
     private func skipPendingStateResume() {
-        pendingStateResume = nil
-        pendingStateResumeSource = nil
-        askResumeChoice = false
-        beginPlayTiming()
+        guard let plan = batteryPlan else { return }
+        startGameplay(batteryPlan: plan)
         showShortcutStatus("Starting fresh")
     }
 
@@ -1073,7 +1102,9 @@ private struct LibraryGameView: View {
                 .foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 Button("Resume") { applyPendingStateResume() }
+                    .focused($resumeChoiceFocus, equals: .resume)
                 Button("Start Fresh") { skipPendingStateResume() }
+                    .focused($resumeChoiceFocus, equals: .fresh)
             }
             .padding(.top, 12)
         }

@@ -5,6 +5,7 @@ set -euo pipefail
 readonly blastem_commit='bcd8eed619e7eb3443ad52255753c9a0b0d4dba2'
 readonly core_output_dir="${CORE_OUTPUT_DIR:-$PWD/.build/cores}"
 readonly log_dir="${CORE_LOG_DIR:-$PWD/.build/corelogs}"
+source "$PWD/Scripts/libretro-core-symbols.sh"
 jobs="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 readonly jobs
 
@@ -18,6 +19,7 @@ clean_vendor_objects() {
 
 build_slice() {
   local sdk_name="$1" target="$2" destination="$3" expected_platform="$4" slice_name="$5"
+  local generate_dsym="${6:-NO}"
   local sdk log cflags
   sdk="$(xcrun --sdk "$sdk_name" --show-sdk-path)"
   log="$log_dir/blastem-$slice_name.log"
@@ -42,14 +44,14 @@ build_slice() {
     >>"$log" 2>&1
 
   cp Vendor/BlastEm/libblastem.dylib "$destination"
-  install_name_tool -id '@rpath/blastem_libretro_tvos.dylib' "$destination"
+  finalize_core_framework_binary "$destination" BlastEmCore "$generate_dsym"
   nm -gU "$destination" | grep '_retro_init$' >/dev/null
   otool -l "$destination" | grep -A4 'LC_BUILD_VERSION' | grep "platform $expected_platform" >/dev/null
   shasum -a 256 "$destination"
 }
 
 build_slice appletvos arm64-apple-tvos18.0 \
-  "$core_output_dir/blastem_libretro_tvos.dylib" 3 appletvos
+  "$core_output_dir/blastem_libretro_tvos.dylib" 3 appletvos YES
 build_slice appletvsimulator arm64-apple-tvos18.0-simulator \
   "$core_output_dir/appletvsimulator/blastem_libretro_tvos.dylib" 8 appletvsimulator
 clean_vendor_objects

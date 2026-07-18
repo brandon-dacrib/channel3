@@ -170,43 +170,38 @@ platform-runtime failures.
   wrapper** in existing derived data (a framework directory with no
   executable fails app install). Delete the built `Romm5TV.app` from derived
   data products after changing the embedded-core set.
-- **Core-framework dSYMs are release debt, not an upload blocker.** The cores are
-  built by their upstream makefiles and wrapped as frameworks by
-  `Scripts/embed-libretro-cores.sh`; that pipeline currently produces no matching
-  dSYM bundles. App Store Connect accepted tvOS 1.0 build 10 on July 16, 2026, but
-  emitted one `Upload Symbols Failed` warning for every bundled core framework
-  (23 warnings total). This is broader than the VICE/Virtual Jaguar warnings first
-  noticed on build 7. The app dSYM is present; only the externally built core
-  frameworks are affected. TestFlight installation and processing are not blocked,
-  but crashes inside a core will not symbolicate usefully until this is fixed.
+- **Every device core must ship a UUID-matched dSYM.** The core builders now
+  preserve DWARF while retaining their upstream release optimization levels,
+  finalize the framework install name, and invoke `dsymutil` before cleaning
+  object files. `Scripts/embed-libretro-cores.sh` copies those dSYMs into
+  Xcode's archive output and fails when UUIDs differ. This resolves the
+  per-framework `Upload Symbols Failed` warnings seen through build 22 and
+  restores useful symbolication for crashes inside a bundled core.
 - TestFlight flow: bump `CURRENT_PROJECT_VERSION`, archive Release for
   `generic/platform=tvOS`, then `xcodebuild -exportArchive` with
   `.build/ExportOptions.plist` (`method=app-store-connect`,
   `destination=upload`, automatic signing).
 
-### Next release task: generate matching core dSYMs
+### Rebuilding and verifying core dSYMs
 
-Treat this as one pipeline change across all four core build entry points:
-`build-libretro-cores.sh`, `build-gambatte-core.sh`, `build-snes9x-core.sh`, and
-`build-fceumm-core.sh`, plus the framework embed phase.
+The repeatable release path is:
 
-1. Preserve DWARF information in optimized tvOS device builds by adding an explicit
-   debug-information flag that each upstream makefile honors. Confirm the linked
-   dylib still contains the required debug map before wrapping it.
-2. Run `dsymutil` against each final framework executable after its install name is
-   finalized, and copy `<Framework>.framework.dSYM` into Xcode's archive dSYM output
-   directory. Simulator dSYMs are useful locally but are not required for the App
-   Store upload fix.
-3. Fail the release build when the framework and dSYM UUID sets differ. Compare both
-   sides with `dwarfdump --uuid`; checking only that a `.dSYM` directory exists is not
-   sufficient.
-4. Archive a signed Release and require 25 matching dSYM bundles: one for `Romm5TV`
-   and one for each of the 24 embedded cores. Verify the archive with
-   `dwarfdump --verify` before uploading.
-5. Export a later TestFlight build and confirm App Store Connect reports no
-   core-framework `Upload Symbols Failed` warnings. Keep the existing per-core smoke
-   test as the regression check that adding debug information does not change core
-   loading or initialization.
+1. Run the appropriate core builder. All builders use the shared 24-core manifest and
+   symbol helpers in `Scripts/libretro-core-symbols.sh`.
+2. Require `Scripts/verify-core-dsyms.sh --artifacts .build/cores` to report 24
+   matching artifact/dSYM UUID sets. A directory's existence is not sufficient.
+3. Run `Scripts/test-core-dsym-pipeline.sh`. Its optimized fixture compares `__text`
+   hashes from `-O2` builds with and without `-g`, then validates the final dSYM, so
+   debug metadata cannot silently change the shipped optimization level.
+4. After archiving, require
+   `Scripts/verify-core-dsyms.sh --archive <archive>` to report exactly 25 valid
+   dSYMs: `Romm5TV` plus 24 core frameworks. Only then export/upload.
+
+Several upstream makefiles needed narrowly scoped link changes so debug maps survive:
+PUAE and VICE retain O3 while omitting their destructive `-s`; DOSBox Pure uses its
+O2 `RELEASEDBG` mode with post-link stripping disabled; Beetle Saturn retains O2/LTO
+and preserves the linker's LTO object through `dsymutil`. Gambatte and FCEUmm remain
+O2. These exceptions belong in the table-driven builder, not manual release commands.
 
 ## Licensing findings that gate distribution decisions
 

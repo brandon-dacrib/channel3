@@ -10,6 +10,17 @@ import XCTest
 /// core with real games; this test catches packaging, linkage, target, and
 /// startup regressions for the whole core inventory on every test run.
 final class BundledCoreSmokeTests: XCTestCase {
+    func testBrowsePresentationNeverLeavesARequestBlank() {
+        XCTAssertEqual(libraryBrowsePresentation(state: .idle, hasResults: false), .loading)
+        XCTAssertEqual(libraryBrowsePresentation(state: .loading, hasResults: false), .loading)
+        XCTAssertEqual(libraryBrowsePresentation(state: .loaded, hasResults: false), .empty)
+        XCTAssertEqual(libraryBrowsePresentation(state: .loaded, hasResults: true), .games)
+        XCTAssertEqual(
+            libraryBrowsePresentation(state: .failed("offline"), hasResults: false),
+            .failed("offline")
+        )
+    }
+
     func testCurrentRomMTurboGrafxSlugSelectsPCECore() {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "tg16"), .mednafenPceFast)
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "turbografx16--1"), .mednafenPceFast)

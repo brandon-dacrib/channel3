@@ -89,11 +89,12 @@ public protocol RomMDeviceAuthorizing: Sendable {
 /// Least-privilege permissions used by the gameplay client. Keeping this list
 /// beside the device-auth contract makes it directly testable: `assets.write`
 /// is distinct from library read access and is required by RomM's save and
-/// state upload endpoints.
+/// state upload endpoints, while `roms.user.write` records play history.
 public enum RomMGameplayClientScopes {
     public static let requested: [String] = [
         "roms.read",
         "roms.user.read",
+        "roms.user.write",
         "platforms.read",
         "collections.read",
         "assets.read",
@@ -394,6 +395,7 @@ public protocol RomMLibraryServing: Sendable {
     func games(origin: ServerOrigin, accessToken: String, query: RomMGameQuery) async throws -> RomMGamePage
     func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
+    func updateLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
 }
 
 /// Pure, filesystem-free decision rules for battery-save sync. Kept separate
@@ -859,6 +861,21 @@ extension RomMServerClient: RomMLibraryServing {
         let (data, response) = try await send(url, method: "GET", accessToken: accessToken)
         guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
         return data
+    }
+
+    public func updateLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws {
+        let (data, response) = try await send(
+            origin.apiURL(
+                path: "roms/\(romID)/props",
+                queryItems: [URLQueryItem(name: "update_last_played", value: "true")]
+            ),
+            method: "PUT",
+            body: Data("{}".utf8),
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else {
+            throw apiError(response: response, data: data)
+        }
     }
 
     public func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data {

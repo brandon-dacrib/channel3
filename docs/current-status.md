@@ -42,9 +42,13 @@ video frames, controller input, and audio submission.
   game grids, and search is debounced and server-paginated.
 - Home features the most recently played game; when no play history exists, it falls
   back to the newest game by descending RomM game ID. Hero lettering is explicitly
-  white over its dark artwork gradient for reliable contrast.
+  white over its dark artwork gradient for reliable contrast. A successful emulator
+  launch updates RomM's per-user `last_played` property and immediately promotes that
+  game on Apple TV; each selected platform also features its own most recently played
+  game above the complete platform grid.
 - Authenticated RomM cover-art loading with an in-memory image cache and permission-aware
-  empty/error states. The initial pairing request is intentionally read-only.
+  empty/error states. Pairing requests the narrow read/write scopes required for library
+  browsing, play history, and save/state synchronization.
 - Platform tiles use RomM's built-in `/assets/platforms` catalogue, resolving
   `fs_slug` before `slug` and falling back to `url_logo` or RomM's default icon.
   The transparent system/controller artwork is aspect-fit in a vertical card, and
@@ -107,6 +111,28 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Platform browsing and play-history fix, build 21 (July 17, 2026)
+
+Platform and collection indexes now render their own loading, failure/retry, and
+empty states independently. Opening a platform or collection likewise has explicit
+loading, results, empty, and failure/retry states, eliminating the blank page that
+previously appeared while a browse request was in flight or after it failed.
+
+After a libretro core successfully opens a game, the Apple TV calls RomM's per-user
+`PUT /api/roms/{id}/props?update_last_played=true` endpoint. Pairing now requests
+`roms.user.write`; an older pairing without that scope receives an actionable re-pair
+notice. Home promotes the launched game immediately, and the selected-platform page
+queries the newest `last_played` game constrained to that platform for a hero above
+the normal alphabetized grid. Thus RomM remains the cross-device source of truth while
+the Apple TV UI reacts without waiting for a full library refresh.
+
+Regression coverage verifies the exact authenticated update request, the required
+pairing scope, and that every browse state maps to visible loading/results/empty/error
+content. The shared package passed all 50 checks (34 XCTest and 16 Swift Testing).
+The tvOS simulator suite passed all 5 app/core tests and 3 enabled UI tests; the
+explicitly opt-in live DHCP discovery UI test remained skipped. The signed
+archive/upload result is recorded below after internal TestFlight submission.
 
 ### Multi-controller input and controller-settings cleanup, build 20 (July 17, 2026)
 

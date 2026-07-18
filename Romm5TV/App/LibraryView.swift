@@ -3,6 +3,24 @@ import Romm5API
 import Romm5Domain
 import SwiftUI
 
+public enum LibraryBrowsePresentation: Equatable {
+    case loading
+    case games
+    case empty
+    case failed(String)
+}
+
+public func libraryBrowsePresentation(
+    state: LibraryBrowseState,
+    hasResults: Bool
+) -> LibraryBrowsePresentation {
+    switch state {
+    case .idle, .loading: .loading
+    case .loaded: hasResults ? .games : .empty
+    case let .failed(message): .failed(message)
+    }
+}
+
 struct LibraryView: View {
     private struct GameLaunch: Identifiable {
         let id = UUID()
@@ -410,18 +428,24 @@ struct LibraryView: View {
                         selectedPlatform = nil
                         connection.clearBrowse()
                     }
-                    gameGrid(connection.browseResults)
+                    browseContent(
+                        hero: connection.browseHero,
+                        retry: { connection.browse(platform: platform) }
+                    )
                 } else {
                     sectionHeader("Platforms", subtitle: "Browse your library by system")
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
-                        ForEach(connection.platforms) { platform in
-                            PlatformCard(platform: platform) {
-                                selectedPlatform = platform
-                                connection.browse(platform: platform)
+                    if connection.platforms.isEmpty {
+                        librarySectionPlaceholder(section: "platforms")
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
+                            ForEach(connection.platforms) { platform in
+                                PlatformCard(platform: platform) {
+                                    selectedPlatform = platform
+                                    connection.browse(platform: platform)
+                                }
                             }
                         }
                     }
-                    emptyLibraryPrompt(for: "platforms")
                 }
             }
             .padding(.horizontal, 58)
@@ -437,18 +461,21 @@ struct LibraryView: View {
                         selectedCollection = nil
                         connection.clearBrowse()
                     }
-                    gameGrid(connection.browseResults)
+                    browseContent(retry: { connection.browse(collection: collection) })
                 } else {
                     sectionHeader("Collections", subtitle: "Your hand-picked groups and playlists")
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 26)], spacing: 26) {
-                        ForEach(connection.collections) { collection in
-                            CollectionCard(collection: collection) {
-                                selectedCollection = collection
-                                connection.browse(collection: collection)
+                    if connection.collections.isEmpty {
+                        librarySectionPlaceholder(section: "collections")
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 26)], spacing: 26) {
+                            ForEach(connection.collections) { collection in
+                                CollectionCard(collection: collection) {
+                                    selectedCollection = collection
+                                    connection.browse(collection: collection)
+                                }
                             }
                         }
                     }
-                    emptyLibraryPrompt(for: "collections")
                 }
             }
             .padding(.horizontal, 58)
@@ -559,14 +586,58 @@ struct LibraryView: View {
     }
 
     @ViewBuilder
-    private func emptyLibraryPrompt(for section: String) -> some View {
-        if connection.isPaired, connection.platforms.isEmpty, connection.collections.isEmpty {
+    private func browseContent(hero: RomMGame? = nil, retry: @escaping () -> Void) -> some View {
+        switch libraryBrowsePresentation(
+            state: connection.browseState,
+            hasResults: !connection.browseResults.isEmpty
+        ) {
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading games…").font(.title3)
+            }
+            .accessibilityIdentifier("browse-loading")
+        case .games:
+            if let hero {
+                featuredHero(hero)
+            }
+            gameGrid(connection.browseResults)
+        case .empty:
+            ContentUnavailableView(
+                "No games found",
+                systemImage: "gamecontroller",
+                description: Text("RomM did not return any games for this selection.")
+            )
+        case let .failed(message):
+            Button(action: retry) {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+            .accessibilityIdentifier("browse-retry")
+        }
+    }
+
+    @ViewBuilder
+    private func librarySectionPlaceholder(section: String) -> some View {
+        switch connection.libraryState {
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading \(section)…").font(.title3)
+            }
+            .accessibilityIdentifier("\(section)-loading")
+        case let .failed(message):
+            Button { connection.refreshLibrary() } label: {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+        case .loaded:
             ContentUnavailableView(
                 "No \(section) available",
                 systemImage: "rectangle.stack.badge.minus",
                 description: Text("This can be an empty library or a permission your RomM account did not approve.")
             )
-        } else if !connection.isPaired {
+        case .locked:
             ContentUnavailableView(
                 "Pair with RomM first",
                 systemImage: "lock.fill",
@@ -746,6 +817,7 @@ private struct LibraryGameView: View {
                 errorMessage = error.localizedDescription
                 return
             }
+            connection.recordLaunch(of: game)
             let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
             if let staged = plan.stagedData {
                 created.loadBatterySave(staged)

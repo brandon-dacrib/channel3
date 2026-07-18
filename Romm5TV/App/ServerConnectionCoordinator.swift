@@ -6,6 +6,13 @@ import Romm5Domain
 import Security
 import UIKit
 
+public enum LibraryBrowseState: Equatable {
+    case idle
+    case loading
+    case loaded
+    case failed(String)
+}
+
 @MainActor
 final class ServerConnectionCoordinator: ObservableObject {
     enum State {
@@ -64,6 +71,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     @Published private(set) var pairingState: PairingState = .unavailable
     @Published private(set) var libraryState: LibraryState = .locked
     @Published private(set) var searchState: SearchState = .idle
+    @Published private(set) var browseState: LibraryBrowseState = .idle
     @Published private(set) var hasAttemptedDiscovery = false
     @Published private(set) var platforms: [RomMPlatform] = []
     @Published private(set) var collections: [RomMCollection] = []
@@ -72,6 +80,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     @Published private(set) var favorites: [RomMGame] = []
     @Published private(set) var searchResults: [RomMGame] = []
     @Published private(set) var browseResults: [RomMGame] = []
+    @Published private(set) var browseHero: RomMGame?
     @Published private(set) var browseTitle = ""
 
     private let validator: any RomMServerValidating
@@ -228,6 +237,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         favorites = []
         searchResults = []
         browseResults = []
+        browseHero = nil
+        browseState = .idle
         artworkCache.removeAllObjects()
     }
 
@@ -279,7 +290,17 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     func browse(platform: RomMPlatform) {
-        browse(title: platform.displayName, query: RomMGameQuery(platformIDs: [platform.id], limit: 80))
+        browse(
+            title: platform.displayName,
+            query: RomMGameQuery(platformIDs: [platform.id], limit: 80),
+            heroQuery: RomMGameQuery(
+                platformIDs: [platform.id],
+                lastPlayed: true,
+                orderBy: "last_played",
+                orderDirection: "desc",
+                limit: 1
+            )
+        )
     }
 
     func browse(collection: RomMCollection) {
@@ -290,6 +311,38 @@ final class ServerConnectionCoordinator: ObservableObject {
         browseTask?.cancel()
         browseTitle = ""
         browseResults = []
+        browseHero = nil
+        browseState = .idle
+    }
+
+    /// Records a successful emulator launch in RomM and immediately promotes
+    /// it in this Apple TV's Home view. RomM stores `last_played` per user, so
+    /// the same value also drives each platform's most-recent hero query.
+    func recordLaunch(of game: RomMGame) {
+        guard let session, let origin = sessionOrigin else { return }
+        guard session.scopes.contains("roms.user.write") else {
+            setAssetSyncStatus(.playHistoryPermissionRequired)
+            return
+        }
+
+        continuePlaying.removeAll { $0.id == game.id }
+        continuePlaying.insert(game, at: 0)
+        if continuePlaying.count > 18 {
+            continuePlaying.removeLast(continuePlaying.count - 18)
+        }
+        if browseResults.contains(where: { $0.id == game.id }) {
+            browseHero = game
+        }
+
+        let service = libraryService
+        let token = session.accessToken
+        Task {
+            try? await service.updateLastPlayed(
+                origin: origin,
+                accessToken: token,
+                romID: game.id
+            )
+        }
     }
 
     func artwork(path: String?) async -> UIImage? {
@@ -387,6 +440,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         case synced(String)
         case pending(String, String)
         case permissionRequired(String)
+        case playHistoryPermissionRequired
 
         var message: String {
             switch self {
@@ -394,13 +448,14 @@ final class ServerConnectionCoordinator: ObservableObject {
             case let .synced(subject): "\(subject) synced to RomM"
             case let .pending(subject, detail): "\(subject) saved locally — \(detail)"
             case let .permissionRequired(subject): "\(subject) saved locally — pair again to grant RomM save access"
+            case .playHistoryPermissionRequired: "Play history wasn't sent — pair again to grant RomM history access"
             }
         }
 
         var isSyncing: Bool { if case .syncing = self { return true }; return false }
         var isPending: Bool {
             switch self {
-            case .pending, .permissionRequired: true
+            case .pending, .permissionRequired, .playHistoryPermissionRequired: true
             case .syncing, .synced: false
             }
         }
@@ -756,20 +811,45 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
     }
 
-    private func browse(title: String, query: RomMGameQuery) {
+    private func browse(title: String, query: RomMGameQuery, heroQuery: RomMGameQuery? = nil) {
         browseTask?.cancel()
         browseTitle = title
         browseResults = []
-        guard let session, let origin = sessionOrigin else { return }
+        browseHero = nil
+        guard let session, let origin = sessionOrigin else {
+            browseState = .failed("Pair this Apple TV to browse your library.")
+            return
+        }
+        browseState = .loading
         browseTask = Task { [weak self] in
             guard let self else { return }
-            let page = try? await libraryService.games(
-                origin: origin,
-                accessToken: session.accessToken,
-                query: query
-            )
-            guard !Task.isCancelled else { return }
-            browseResults = page?.items ?? []
+            do {
+                async let resultsRequest = libraryService.games(
+                    origin: origin,
+                    accessToken: session.accessToken,
+                    query: query
+                )
+                let hero: RomMGame?
+                if let heroQuery {
+                    hero = try? await libraryService.games(
+                        origin: origin,
+                        accessToken: session.accessToken,
+                        query: heroQuery
+                    ).items.first
+                } else {
+                    hero = nil
+                }
+                let page = try await resultsRequest
+                guard !Task.isCancelled else { return }
+                browseResults = page.items
+                browseHero = hero
+                browseState = .loaded
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                browseState = .failed(error.localizedDescription)
+            }
         }
     }
 

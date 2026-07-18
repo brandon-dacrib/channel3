@@ -7,6 +7,55 @@ final class RomMServerClientTests: XCTestCase {
     func testGameplayPairingRequestsSaveWriteAccess() {
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.read"))
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("roms.user.write"))
+    }
+
+    func testUpdatesLastPlayedForLaunchedGame() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.updateLastPlayed(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            romID: 42
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/api/roms/42/props?update_last_played=true"
+        )
+        XCTAssertEqual(request?.httpMethod, "PUT")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
+        XCTAssertEqual(request?.httpBody, Data("{}".utf8))
+    }
+
+    func testGetsMostRecentlyPlayedGameForOnePlatform() async throws {
+        let transport = StubTransport(
+            statusCode: 200,
+            body: #"{"items":[],"total":0,"limit":1,"offset":0}"#
+        )
+        let client = RomMServerClient(transport: transport)
+
+        _ = try await client.games(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            query: RomMGameQuery(
+                platformIDs: [7],
+                lastPlayed: true,
+                orderBy: "last_played",
+                orderDirection: "desc",
+                limit: 1
+            )
+        )
+
+        let request = await transport.lastRequest
+        let items = URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(items?.first(where: { $0.name == "platform_ids" })?.value, "7")
+        XCTAssertEqual(items?.first(where: { $0.name == "last_played" })?.value, "true")
+        XCTAssertEqual(items?.first(where: { $0.name == "order_by" })?.value, "last_played")
+        XCTAssertEqual(items?.first(where: { $0.name == "order_dir" })?.value, "desc")
+        XCTAssertEqual(items?.first(where: { $0.name == "limit" })?.value, "1")
     }
 
     func testStartsRomM5DeviceAuthorization() async throws {

@@ -147,7 +147,11 @@ Artifact verification passed for all 24 cores, and the optimization fixture prod
 identical `-O2` `__text` hashes with and without debug information. The shared package
 passed all 57 checks (41 XCTest and 16 Swift Testing), and the complete tvOS simulator
 scheme passed, including bundled-core startup and the gameplay startup-state regression.
-Signed archive and internal TestFlight results are recorded after upload below.
+The signed Release archive was created from pushed commit `3794237` and passed the
+archive gate with exactly 25 valid dSYMs: the app plus all 24 bundled cores. App Store
+Connect accepted build 23 for internal TestFlight processing. Xcode reported no
+missing-dSYM or `Upload Symbols Failed` warning. External TestFlight and App Store
+distribution remain prohibited by the existing release gates.
 
 ### Device-aware sync and library actions, build 22 (July 18, 2026)
 

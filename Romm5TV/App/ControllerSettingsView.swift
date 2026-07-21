@@ -8,6 +8,7 @@ struct ControllerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
+    @ObservedObject private var analytics = Analytics.shared
     private let inputClock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -19,6 +20,7 @@ struct ControllerSettingsView: View {
                     header
                     rawInputSection
                     shortcutsSection
+                    privacySection
                 }
                 .frame(maxWidth: 1500, alignment: .leading)
                 .padding(.horizontal, 80)
@@ -143,6 +145,29 @@ struct ControllerSettingsView: View {
                         Divider().opacity(0.22)
                     }
                 }
+            }
+        }
+    }
+
+    private var privacySection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            sectionHeading(
+                "Privacy",
+                subtitle: "romm5 shares anonymous usage — which emulator cores run, launch outcomes, and your Apple TV's tvOS version — to guide which systems to support. It never sends your library, game titles, server address, or account."
+            )
+
+            sectionCard {
+                Toggle(isOn: $analytics.isEnabled) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Share anonymous usage")
+                            .font(.title3.bold())
+                        Text("No personal data, no identifiers, no library contents. Turn off to send nothing.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(.purple)
             }
         }
     }

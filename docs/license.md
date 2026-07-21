@@ -52,6 +52,7 @@ The official libretro buildbot is a binary distribution service, not a license g
 | [Provenance](https://github.com/Provenance-Emu/Provenance) | iOS/tvOS implementation reference | No code pin | Repository license is complex/not identified as one SPDX license by upstream metadata; dependency/core graph is mixed | Reference only | Do not copy code, resources, cores, branding, or project files without a separate file-level review and ledger rows for the complete dependency graph. |
 | [RomM](https://github.com/rommapp/romm) isotipo | App-library header asset | Tag `5.0.0`, `.github/resources/isotipo.png`; SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f` | AGPL-3.0-only assumption directed by the project maintainer | Shipping candidate | Preserve the asset provenance and visible attribution in `THIRD_PARTY_NOTICES.md`; confirm trademark permission before a public store release. |
 | [Libretro documentation and core list](https://docs.libretro.com/guides/core-list/) | Research links and compatibility discovery | Web references only | Documentation license not yet recorded | Reference only | Link and paraphrase only. If documentation text, tables, images, or data are copied into the app/repository beyond a citation, identify the docs source revision/license and add a shipping row first. |
+| [Aptabase Swift SDK](https://github.com/aptabase/aptabase-swift) | Anonymous usage analytics in the tvOS app (application layer only) | Tag `0.3.11`, commit `cfd67fac2a228d448d9d2ac92ffc71589cc3ef00`, pinned in `Package.resolved` | MIT according to upstream `LICENSE` | Shipping candidate | Retain the MIT copyright/permission notice in `THIRD_PARTY_NOTICES.md` (done) and the in-app/SBOM attribution set. Not linked into EmulatorKit or any core. Confirm the pinned notice hash in the release attribution inventory before an external/App Store release. |
 
 ## EmulatorJS default-core expansion (July 16, 2026)
 
@@ -83,6 +84,19 @@ For paid or otherwise commercial distribution (see `pricing-and-marketing.md`), 
 Snes9x and Genesis Plus GX removal is complete in source. Their GPLv3 replacements
 allow charging but do not themselves resolve
 the separate App Store distribution conflict.
+
+## Aptabase analytics SDK (July 21, 2026)
+
+The tvOS app gained anonymous, privacy-first usage analytics via the Aptabase
+Swift SDK, added as a Swift Package pinned to tag `0.3.11`
+(commit `cfd67fac2a228d448d9d2ac92ffc71589cc3ef00`, recorded in
+`Romm5TV.xcodeproj/.../swiftpm/Package.resolved`). Upstream license is MIT; the
+notice is retained in `THIRD_PARTY_NOTICES.md`. The SDK is linked only into the
+`Romm5TV` application target — never EmulatorKit or a bundled core — so it does
+not enter the GPL/AGPL core closure. What the app sends and never sends is
+documented in [`analytics.md`](analytics.md) and enforced by
+`Romm5TVTests/AnalyticsPrivacyTests.swift`. Before any external/App Store
+release, capture the pinned `LICENSE` hash in the final attribution inventory.
 
 ## Gambatte closure decision
 

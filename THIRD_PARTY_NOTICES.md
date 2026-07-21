@@ -79,6 +79,16 @@ At build time `Scripts/embed-license-notices.sh` also places every discoverable
 their provenance manifests, and hashes inside `Legal/` in the app bundle. File-level
 and generated-input notice closure still requires final review.
 
+## Aptabase Swift SDK
+
+The Apple TV target links the [Aptabase Swift SDK](https://github.com/aptabase/aptabase-swift)
+for anonymous, privacy-first usage analytics, added as a Swift Package pinned
+exactly to tag `0.3.11` (commit `cfd67fac2a228d448d9d2ac92ffc71589cc3ef00`). It is
+licensed under the MIT License (upstream `LICENSE`, copyright the Aptabase authors).
+The SDK is used only in the application layer; it is not linked into EmulatorKit or
+any bundled core. What the app collects and never collects is documented in
+[`docs/analytics.md`](docs/analytics.md).
+
 ## User-supplied content
 
 No ROM, BIOS, save, or other user content is included in this repository or

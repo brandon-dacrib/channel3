@@ -35,6 +35,9 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
             serverConnection.resetForUITesting()
         }
         #endif
+        Analytics.shared.start()
+        Analytics.shared.trackAppLaunched()
+
         let routing = ControllerRoutingCoordinator()
         let root = GameControllerRootViewController(
             rootView: AnyView(

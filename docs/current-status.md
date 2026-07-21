@@ -106,6 +106,11 @@ video frames, controller input, and audio submission.
 - The Apple TV remote remains the intended back/exit path during gameplay; gamepad B
   is routed to the emulator rather than used as app navigation. A configurable
   gamepad chord can also exit gameplay.
+- Anonymous, privacy-first usage analytics (Aptabase, US region) in the tvOS app only.
+  It reports which bundled cores/platforms run, launch outcomes, and the tvOS/app
+  version — never library contents, game titles, server addresses, credentials, or
+  identifiers. Sharing defaults on and can be turned off in Settings → Privacy. See
+  [`analytics.md`](analytics.md).
 
 ### Controller debugging result
 

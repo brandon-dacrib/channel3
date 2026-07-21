@@ -167,6 +167,7 @@ final class ServerConnectionCoordinator: ObservableObject {
 
         let heartbeat = await discoverer.discover()
         guard case .discovering = state else { return }
+        Analytics.shared.trackDiscoveryOutcome(found: heartbeat != nil)
         if let heartbeat {
             save(heartbeat)
         } else {
@@ -218,6 +219,7 @@ final class ServerConnectionCoordinator: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
+                Analytics.shared.trackPairingOutcome(.failed)
                 pairingState = .failed(error.localizedDescription)
             }
         }
@@ -1142,23 +1144,28 @@ final class ServerConnectionCoordinator: ObservableObject {
                     session = approvedSession
                     sessionOrigin = origin
                     pairingState = .paired(Self.snapshot(approvedSession))
+                    Analytics.shared.trackPairingOutcome(.approved)
                     await loadLibrary()
                     return
                 case .denied:
+                    Analytics.shared.trackPairingOutcome(.denied)
                     pairingState = .failed("Pairing was denied in RomM.")
                     return
                 case .expired:
+                    Analytics.shared.trackPairingOutcome(.expired)
                     pairingState = .failed("That pairing code expired. Start again for a new code.")
                     return
                 }
             } catch is CancellationError {
                 return
             } catch {
+                Analytics.shared.trackPairingOutcome(.failed)
                 pairingState = .failed(error.localizedDescription)
                 return
             }
         }
         if !Task.isCancelled {
+            Analytics.shared.trackPairingOutcome(.expired)
             pairingState = .failed("That pairing code expired. Start again for a new code.")
         }
     }

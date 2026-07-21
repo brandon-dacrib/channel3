@@ -658,10 +658,12 @@ struct LibraryView: View {
 
     private func launch(_ game: RomMGame) {
         guard let core = bundledCore(forRomMPlatformSlug: game.platformSlug) else {
+            Analytics.shared.trackCoreError(.unsupportedPlatform, platformSlug: game.platformSlug)
             launchError = LaunchError(message: "No bundled Libretro core is available for \(game.platformName).")
             return
         }
         guard core.isAvailable() else {
+            Analytics.shared.trackCoreError(.coreNotBundled, core: core, platformSlug: game.platformSlug)
             launchError = LaunchError(message: "\(core.displayName) supports \(game.platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet.")
             return
         }
@@ -670,6 +672,7 @@ struct LibraryView: View {
                 let romURL = try await connection.romURL(for: game)
                 activeGame = GameLaunch(game: game, core: core, romURL: romURL)
             } catch {
+                Analytics.shared.trackCoreError(.romUnavailable, core: core)
                 launchError = LaunchError(message: error.localizedDescription)
             }
         }
@@ -870,6 +873,7 @@ private struct LibraryGameView: View {
         do {
             created = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: directory)
         } catch {
+            Analytics.shared.trackCoreError(.sessionStartFailed, core: core)
             errorMessage = error.localizedDescription
             return
         }
@@ -893,6 +897,7 @@ private struct LibraryGameView: View {
         pendingStateResumeSource = nil
         session = created
         startupPhase = .running
+        Analytics.shared.trackCoreLaunched(core)
         beginPlayTiming()
         controllerInput.prepareForGameplay()
         controllerRouting.beginGameplay()

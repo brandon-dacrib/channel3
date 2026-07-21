@@ -1,0 +1,63 @@
+# Analytics and privacy
+
+The Apple TV app reports **anonymous** usage through [Aptabase](https://aptabase.com)
+(Cloud, US region) so the project can see which emulator cores and platforms are
+actually used and which tvOS versions to support. Analytics is privacy-first by
+design and is easy to turn off. The iOS/iPadOS shell target is **not**
+instrumented.
+
+## What is collected
+
+Every value the app can transmit is defined in one place — `Romm5TV/App/Analytics.swift`
+— and is locked down by `Romm5TVTests/AnalyticsPrivacyTests.swift`. The complete
+set of events:
+
+| Event | Custom properties | Meaning |
+| --- | --- | --- |
+| `app_launched` | none | App opened (powers active-device and OS-version counts). |
+| `core_launched` | `core` (slug, e.g. `gambatte`) | A game started on a bundled core. |
+| `server_discovery` | `result` = `found` \| `not_found` | Outcome of automatic local server discovery. |
+| `device_pairing` | `result` = `approved` \| `denied` \| `expired` \| `failed` | Terminal outcome of device pairing. |
+| `core_error` | `reason` (fixed category), optional `core` slug, optional `platform` slug | A launch failure. `reason` is one of `unsupported_platform`, `core_not_bundled`, `session_start_failed`, `rom_unavailable`. `platform` (a generic console slug such as `nintendo-64`) is attached only for missing-core cases so we can prioritize which cores to add. |
+
+Aptabase automatically attaches only generic environment facts to each event:
+operating-system name and version, app version and build number, device model,
+locale, a debug/release flag, and a **rotating** session id (Aptabase starts a
+new session id after one hour of inactivity).
+
+## What is never collected
+
+The app never sends, and has no code path to send:
+
+- server addresses, hostnames, or URLs;
+- credentials, bearer tokens, or the client/device pairing identifiers;
+- usernames or any account information;
+- library contents, collections, or **game titles**;
+- ROM names, file paths, save data, or save states;
+- advertising identifier (IDFA), a persistent device identifier, or a stored IP address;
+- any free-form text.
+
+Aptabase is anonymous by design: no account is required, no cookies or advertising
+identifiers are used, and IP addresses are used only transiently for geo/coarse
+counting and are not retained per user. There is no cross-app or cross-site
+tracking. This is reflected in `Romm5TV/App/PrivacyInfo.xcprivacy`
+(`NSPrivacyTracking = false`, no tracking domains; data types declared as **not
+linked** to identity and **not used for tracking**).
+
+## Opt-out
+
+Sharing defaults **on** but can be turned off at any time in the app under
+**Settings → Privacy → "Share anonymous usage"**. When off, the SDK is never asked
+to send anything, so nothing leaves the device. The choice persists in
+`UserDefaults` under the key `analytics.usageSharingEnabled`.
+
+## Implementation notes
+
+- Integrated as the official `aptabase-swift` Swift Package, pinned exactly to
+  **0.3.11** (see `docs/license.md` and `THIRD_PARTY_NOTICES.md`).
+- `Analytics` is a `@MainActor` singleton (`Analytics.shared`). `start()` is called
+  once from the app delegate; initializing the SDK performs no network I/O on its own.
+- All emission goes through one private `track(_:_:)` gate that returns immediately
+  when sharing is disabled — there is no other call into the SDK.
+- Analytics lives entirely in the application layer. EmulatorKit and the cores never
+  import it, consistent with the layering rules in `docs/coordination.md`.

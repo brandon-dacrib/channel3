@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** July 18, 2026
+**Updated:** July 21, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -129,6 +129,29 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Privacy-first usage analytics, build 24 (July 21, 2026)
+
+The Apple TV app gained anonymous, opt-out usage analytics through the Aptabase Swift
+SDK (Cloud US region), pinned to `0.3.11`. Analytics lives entirely in the application
+layer — EmulatorKit and the bundled cores never import it. The app reports app launches,
+which bundled core is launched, server-discovery and device-pairing outcomes, and coarse
+core-launch error categories; Aptabase adds only generic environment facts (OS/app
+version, device model, locale, rotating session id). It never sends library contents,
+game titles, save data, server addresses, credentials, or identifiers, and there is no
+code path to do so. Sharing defaults on and can be disabled in Settings → Privacy; when
+off, nothing leaves the device. What is and is not collected is documented in
+[`analytics.md`](analytics.md), declared in `Romm5TV/App/PrivacyInfo.xcprivacy`, and
+pinned by `Romm5TVTests/AnalyticsPrivacyTests.swift`.
+
+The full tvOS simulator scheme passed, including the four new analytics privacy-contract
+tests (opt-out default and the exact event/outcome vocabulary), the existing unit suites,
+and bundled-core startup. The pre-archive dSYM pipeline fixture and artifact verification
+(`Scripts/verify-core-dsyms.sh --artifacts .build/cores`) passed for all 24 cores. The
+signed Release archive and internal TestFlight upload of build 24 were performed manually
+by the maintainer from pushed commit `c73a21b`, because the automated build environment
+stamps an unstrippable `com.apple.provenance` xattr that `codesign` rejects. External
+TestFlight and App Store distribution remain prohibited by the existing release gates.
 
 ### Gameplay startup and core-symbol fix, build 23 (July 18, 2026)
 

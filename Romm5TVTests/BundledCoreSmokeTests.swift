@@ -132,4 +132,47 @@ final class BundledCoreSmokeTests: XCTestCase {
             romURL: probeROM
         )
     }
+
+    /// Enters `retro_load_game` for the Game Boy / Game Boy Color (Gambatte)
+    /// and Game Boy Advance (mGBA) cores with disposable, ROM-shaped files.
+    /// GB/GBC and GBA were reported crashing immediately on launch; init-only
+    /// coverage (`testEveryBundledCoreLoadsAndInitializes`) cannot reach the
+    /// load routine where that class of device-only ABI/stack fault lives, the
+    /// same gap the TurboGrafx test above closed. The core is expected to
+    /// reject the deliberately invalid content, but it must return cleanly
+    /// rather than crash. These load Gambatte/mGBA from memory (no BIOS or
+    /// full-path requirement), so a small fixture is a valid entry probe.
+    @MainActor
+    func testGameBoyFamilyCoresEnterLoadRoutineWithoutCrashing() throws {
+        // Gambatte serves both GB and GBC; mGBA serves GBA. Each header byte
+        // is arbitrary — the goal is a non-empty file the host can read and
+        // hand to the real load entry point, not a bootable ROM.
+        let probes: [(core: BundledLibretroCore, fileExtension: String)] = [
+            (.gambatte, "gb"),
+            (.gambatte, "gbc"),
+            (.mgba, "gba")
+        ]
+
+        let probeDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "gb-family-load-smoke-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: probeDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: probeDirectory) }
+
+        for probe in probes {
+            guard probe.core.isAvailable() else {
+                throw LibretroSessionError.missingBundledCore(probe.core)
+            }
+            let probeROM = probeDirectory
+                .appending(path: "probe.\(probe.fileExtension)", directoryHint: .notDirectory)
+            // A small, header-sized payload: enough for the core to inspect a
+            // cartridge header without pretending to be a real, licensed game.
+            try Data(repeating: 0, count: 512).write(to: probeROM, options: .atomic)
+
+            _ = try LibretroSession.probeBundledCoreLoad(
+                probe.core,
+                systemDirectoryURL: probeDirectory,
+                romURL: probeROM
+            )
+        }
+    }
 }

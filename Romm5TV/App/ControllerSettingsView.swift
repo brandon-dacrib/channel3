@@ -19,6 +19,7 @@ struct ControllerSettingsView: View {
                 LazyVStack(alignment: .leading, spacing: 42) {
                     header
                     rawInputSection
+                    buttonMappingSection
                     shortcutsSection
                     privacySection
                 }
@@ -129,6 +130,70 @@ struct ControllerSettingsView: View {
         .focusable()
         .accessibilityLabel("Raw Input Inspector")
         .accessibilityHint("Shows the latest physical controller input reported by tvOS")
+    }
+
+    private var buttonMappingSection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .firstTextBaseline) {
+                sectionHeading(
+                    "Button mapping",
+                    subtitle: "Choose which physical control each emulator button uses. Applies to every connected controller. The D-pad, left stick, Start, and Select are set elsewhere."
+                )
+                Spacer(minLength: 24)
+                Button("Reset to defaults") { controllerInput.resetButtonMap() }
+                    .buttonStyle(.bordered)
+            }
+
+            sectionCard(spacing: 0) {
+                ForEach(Array(GameButton.allCases.enumerated()), id: \.element.id) { index, button in
+                    buttonMappingRow(button)
+                    if index < GameButton.allCases.count - 1 {
+                        Divider().opacity(0.22)
+                    }
+                }
+            }
+        }
+    }
+
+    private func buttonMappingRow(_ button: GameButton) -> some View {
+        HStack(spacing: 24) {
+            Image(systemName: "circle.circle.fill")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(.green)
+                .frame(width: 54, height: 54)
+                .background(.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(button.label)
+                    .font(.title3.bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text("Default: \(button.defaultBinding.label)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(width: 430, alignment: .leading)
+
+            Spacer(minLength: 24)
+
+            Picker(button.label, selection: buttonMappingBinding(button)) {
+                ForEach(ControllerBinding.assignableGameControls) { binding in
+                    Text(binding.label).tag(binding)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 280, alignment: .leading)
+        }
+        .padding(.vertical, 20)
+    }
+
+    private func buttonMappingBinding(_ button: GameButton) -> Binding<ControllerBinding> {
+        Binding(
+            get: { controllerInput.buttonMap.binding(for: button) },
+            set: { controllerInput.setButtonBinding($0, for: button) }
+        )
     }
 
     private var shortcutsSection: some View {

@@ -36,6 +36,80 @@ public enum ControllerBinding: String, CaseIterable, Identifiable, Sendable, Cod
         case .rightThumbstickButton: "Right stick click"
         }
     }
+
+    /// Physical controls a player may assign to an emulator button. Excludes
+    /// System/Menu/Options/Home, which own navigation and Start/Select.
+    public static let assignableGameControls: [ControllerBinding] = [
+        .buttonA, .buttonB, .buttonX, .buttonY,
+        .leftShoulder, .rightShoulder, .leftTrigger, .rightTrigger,
+        .leftThumbstickButton, .rightThumbstickButton
+    ]
+}
+
+/// An emulator (RetroPad) button whose physical control a player can remap.
+/// Labels mirror the emulator's on-screen face-button names.
+public enum GameButton: String, CaseIterable, Identifiable, Sendable, Codable {
+    case primary
+    case secondary
+    case tertiary
+    case quaternary
+    case leftShoulder
+    case rightShoulder
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .primary: "A button"
+        case .secondary: "B button"
+        case .tertiary: "Y button"
+        case .quaternary: "X button"
+        case .leftShoulder: "Left shoulder (L)"
+        case .rightShoulder: "Right shoulder (R)"
+        }
+    }
+
+    /// The physical control this emulator button uses out of the box.
+    public var defaultBinding: ControllerBinding {
+        switch self {
+        case .primary: .buttonA
+        case .secondary: .buttonB
+        case .tertiary: .buttonY
+        case .quaternary: .buttonX
+        case .leftShoulder: .leftShoulder
+        case .rightShoulder: .rightShoulder
+        }
+    }
+}
+
+/// A pure mapping from emulator buttons to physical controls. Missing entries
+/// fall back to each button's default so the map is always complete.
+public struct ControllerButtonMap: Equatable, Sendable {
+    private var bindings: [GameButton: ControllerBinding]
+
+    public init(bindings: [GameButton: ControllerBinding] = [:]) {
+        self.bindings = bindings
+    }
+
+    public static let `default` = ControllerButtonMap()
+
+    public func binding(for button: GameButton) -> ControllerBinding {
+        bindings[button] ?? button.defaultBinding
+    }
+
+    public mutating func setBinding(_ binding: ControllerBinding, for button: GameButton) {
+        bindings[button] = binding
+    }
+
+    /// Fills the emulator face/shoulder inputs from a physical-press predicate.
+    func apply(to input: inout GameInput, isPressed: (ControllerBinding) -> Bool) {
+        input.primary = isPressed(binding(for: .primary))
+        input.secondary = isPressed(binding(for: .secondary))
+        input.tertiary = isPressed(binding(for: .tertiary))
+        input.quaternary = isPressed(binding(for: .quaternary))
+        input.leftShoulder = isPressed(binding(for: .leftShoulder))
+        input.rightShoulder = isPressed(binding(for: .rightShoulder))
+    }
 }
 
 public enum ControllerShortcutAction: String, CaseIterable, Identifiable, Sendable {
@@ -133,6 +207,7 @@ public final class ControllerInputProvider: ObservableObject {
     @Published public private(set) var controllerNames = [String]()
     @Published public private(set) var startBinding: ControllerBinding
     @Published public private(set) var selectBinding: ControllerBinding
+    @Published public private(set) var buttonMap: ControllerButtonMap
     @Published public private(set) var shortcuts: [ControllerShortcutAction: ControllerShortcut]
     @Published public private(set) var lastDetectedBinding: ControllerBinding?
     @Published public private(set) var captureTarget: ControllerMappingTarget?
@@ -170,6 +245,7 @@ public final class ControllerInputProvider: ObservableObject {
     public init() {
         startBinding = Self.binding(for: Self.startBindingKey, default: .menu)
         selectBinding = Self.binding(for: Self.selectBindingKey, default: .options)
+        buttonMap = Self.loadButtonMap()
         shortcuts = Dictionary(uniqueKeysWithValues: ControllerShortcutAction.allCases.map { action in
             let fallback = Self.defaultShortcuts[action]!
             return (action, Self.shortcut(for: action, default: fallback))
@@ -260,6 +336,20 @@ public final class ControllerInputProvider: ObservableObject {
         poll()
     }
 
+    public func setButtonBinding(_ binding: ControllerBinding, for button: GameButton) {
+        buttonMap.setBinding(binding, for: button)
+        UserDefaults.standard.set(binding.rawValue, forKey: Self.buttonMapKey(for: button))
+        poll()
+    }
+
+    public func resetButtonMap() {
+        buttonMap = .default
+        for button in GameButton.allCases {
+            UserDefaults.standard.removeObject(forKey: Self.buttonMapKey(for: button))
+        }
+        poll()
+    }
+
     public func setShortcut(_ shortcut: ControllerShortcut, for action: ControllerShortcutAction) {
         guard shortcut.isValid else { return }
         shortcuts[action] = shortcut
@@ -324,14 +414,10 @@ public final class ControllerInputProvider: ObservableObject {
         player.input.left = dpad.left.isPressed || stick.xAxis.value < -threshold
         player.input.right = dpad.right.isPressed || stick.xAxis.value > threshold
 
-        // Preserve the controller's labeled face buttons so the physical A,
-        // B, X, and Y controls match the emulator's on-screen labels.
-        player.input.primary = gamepad.buttonA.isPressed
-        player.input.secondary = gamepad.buttonB.isPressed
-        player.input.quaternary = gamepad.buttonX.isPressed
-        player.input.tertiary = gamepad.buttonY.isPressed
-        player.input.leftShoulder = gamepad.leftShoulder.isPressed || gamepad.leftTrigger.isPressed
-        player.input.rightShoulder = gamepad.rightShoulder.isPressed || gamepad.rightTrigger.isPressed
+        // Route each emulator button through the player's mapping. Defaults
+        // keep the physical A, B, X, and Y controls matching the emulator's
+        // on-screen labels until a player remaps them in Settings.
+        buttonMap.apply(to: &player.input) { isPressed($0, on: gamepad) }
         let startPressed = isPressed(startBinding, on: gamepad)
         let selectPressed = isPressed(selectBinding, on: gamepad)
         player.startPressLatch.update(isPressed: startPressed)
@@ -374,17 +460,30 @@ public final class ControllerInputProvider: ObservableObject {
         "games.romm.romm5.controller.shortcut.\(action.rawValue).\(part)"
     }
 
+    private static func buttonMapKey(for button: GameButton) -> String {
+        "games.romm.romm5.controller.buttonMap.\(button.rawValue)"
+    }
+
+    private static func loadButtonMap() -> ControllerButtonMap {
+        var map = ControllerButtonMap.default
+        for button in GameButton.allCases {
+            map.setBinding(binding(for: buttonMapKey(for: button), default: button.defaultBinding), for: button)
+        }
+        return map
+    }
+
     private func suppressShortcutBindings(in frameInput: inout GameInput) {
-        for binding in activeShortcutBindings {
-            switch binding {
-            case .buttonA: frameInput.primary = false
-            case .buttonB: frameInput.secondary = false
-            case .buttonX: frameInput.quaternary = false
-            case .buttonY: frameInput.tertiary = false
-            case .leftShoulder, .leftTrigger: frameInput.leftShoulder = false
-            case .rightShoulder, .rightTrigger: frameInput.rightShoulder = false
-            case .menu, .options, .home, .leftThumbstickButton, .rightThumbstickButton: break
+        for button in GameButton.allCases where activeShortcutBindings.contains(buttonMap.binding(for: button)) {
+            switch button {
+            case .primary: frameInput.primary = false
+            case .secondary: frameInput.secondary = false
+            case .tertiary: frameInput.tertiary = false
+            case .quaternary: frameInput.quaternary = false
+            case .leftShoulder: frameInput.leftShoulder = false
+            case .rightShoulder: frameInput.rightShoulder = false
             }
+        }
+        for binding in activeShortcutBindings {
             if binding == startBinding { frameInput.start = false }
             if binding == selectBinding { frameInput.select = false }
         }

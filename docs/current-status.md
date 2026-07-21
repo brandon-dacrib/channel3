@@ -96,11 +96,12 @@ video frames, controller input, and audio submission.
   small shell pending shared feature extraction from the tvOS prototype.
 - RomM isotipo app asset with AGPL-3.0-only licensing and provenance recorded in the
   root license and third-party notice files.
-- A ten-foot controller settings UI with side-by-side Start and Select mapping cards,
-  manual selection, button detection, connection status, and an explained raw-input
-  inspector. Gameplay also supports adjustable two-button shortcuts for exit, creating
-  a persistent save point, and loading that save point; shortcut buttons are suppressed
-  from the core while their chord is held.
+- A ten-foot controller settings UI with connection status, an explained raw-input
+  inspector, and a button-mapping section that assigns each emulator face/shoulder
+  button (A, B, X, Y, L, R) to a physical control, with a reset-to-defaults action.
+  Gameplay also supports adjustable two-button shortcuts for exit, creating a
+  persistent save point, and loading that save point; shortcut buttons are suppressed
+  from the core while their chord is held, following each button's current mapping.
 - tvOS input ownership routing through a root `GCEventViewController`: gameplay uses
   direct Game Controller input, while library/settings use normal tvOS focus routing.
 - The Apple TV remote remains the intended back/exit path during gameplay; gamepad B
@@ -129,6 +130,25 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Controller button remapping, build 25 (July 21, 2026)
+
+Controller Settings gained a Button mapping section that lets a player assign each
+emulator button — A, B, X, Y, and the left/right shoulders — to any physical face
+control, shoulder, trigger, or stick click, plus a Reset to defaults action. The
+mapping is a pure `ControllerButtonMap` in EmulatorKit persisted per button in
+`UserDefaults`; `ControllerInputProvider.read` routes every emulator button through
+it (replacing the previously hardcoded face-button reads), and shortcut suppression
+now follows the current mapping instead of fixed physical controls. Defaults match
+the prior behavior (A→A, B→B, Y→Y, X→X, shoulders→shoulders); the earlier implicit
+trigger-as-shoulder fallback is gone, but a player can now map a trigger to L or R
+explicitly. The map applies to every connected controller.
+
+Verified with `swift test --package-path Packages/Romm5Shared --filter EmulatorKitTests`
+(two new `ControllerButtonMap` cases plus the existing suite pass) and a Debug tvOS
+simulator build (`Apple TV 4K (3rd generation)`, `CODE_SIGNING_ALLOWED=NO`) that
+succeeds. Real-hardware qualification of remapped input on an Apple TV 4K with a
+physical controller remains outstanding, as does the internal TestFlight upload.
 
 ### Privacy-first usage analytics, build 24 (July 21, 2026)
 

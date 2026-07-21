@@ -147,8 +147,10 @@ explicitly. The map applies to every connected controller.
 Verified with `swift test --package-path Packages/Romm5Shared --filter EmulatorKitTests`
 (two new `ControllerButtonMap` cases plus the existing suite pass) and a Debug tvOS
 simulator build (`Apple TV 4K (3rd generation)`, `CODE_SIGNING_ALLOWED=NO`) that
-succeeds. Real-hardware qualification of remapped input on an Apple TV 4K with a
-physical controller remains outstanding, as does the internal TestFlight upload.
+succeeds. The Release archive passed the core-dSYM gate (24 core dSYMs plus the app
+dSYM) and was uploaded to internal TestFlight as build 25 with no missing-dSYM or
+symbol-upload warnings. Real-hardware qualification of remapped input on an Apple TV
+4K with a physical controller remains outstanding.
 
 ### Privacy-first usage analytics, build 24 (July 21, 2026)
 

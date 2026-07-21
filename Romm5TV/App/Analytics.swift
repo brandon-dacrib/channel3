@@ -72,6 +72,14 @@ final class Analytics: ObservableObject {
         track("core_launched", ["core": core.rawValue])
     }
 
+    /// The core rendered its first emulated frame after launch. Paired with
+    /// `core_launched` (same core slug, no other data), a build where a core
+    /// reports the launch but never the first frame is crashing on startup for
+    /// that platform — the aggregate counterpart to a crash report.
+    func trackGameplayStarted(_ core: BundledLibretroCore) {
+        track("gameplay_started", ["core": core.rawValue])
+    }
+
     /// Outcome of automatic local server discovery (no host/address included).
     func trackDiscoveryOutcome(found: Bool) {
         track("server_discovery", ["result": found ? "found" : "not_found"])

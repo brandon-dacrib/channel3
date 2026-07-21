@@ -746,6 +746,7 @@ private struct LibraryGameView: View {
     @State private var lastActiveTick: Date?
     @State private var activeDuration: TimeInterval = 0
     @State private var hasEndedSession = false
+    @State private var hasReportedFirstFrame = false
     @FocusState private var gameIsFocused: Bool
     @FocusState private var resumeChoiceFocus: ResumeChoice?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
@@ -992,11 +993,23 @@ private struct LibraryGameView: View {
     private func refreshDisplay(_ input: GameInput = GameInput()) {
         session?.step(input)
         displayedFrame = session?.frame
+        reportFirstFrameIfNeeded()
     }
 
     private func refreshDisplay(_ inputs: [GameInput]) {
         session?.step(inputs)
         displayedFrame = session?.frame
+        reportFirstFrameIfNeeded()
+    }
+
+    /// Fires `gameplay_started` once the core has actually produced a frame.
+    /// A core that crashes on launch never reaches this, so in aggregate its
+    /// `core_launched` count without a matching `gameplay_started` flags the
+    /// startup crash — the analytics counterpart to a device crash report.
+    private func reportFirstFrameIfNeeded() {
+        guard !hasReportedFirstFrame, (session?.framesRendered ?? 0) > 0 else { return }
+        hasReportedFirstFrame = true
+        Analytics.shared.trackGameplayStarted(core)
     }
 
     private func applyPendingStateResume() {

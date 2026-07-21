@@ -16,6 +16,7 @@ set of events:
 | --- | --- | --- |
 | `app_launched` | none | App opened (powers active-device and OS-version counts). |
 | `core_launched` | `core` (slug, e.g. `gambatte`) | A game started on a bundled core. |
+| `gameplay_started` | `core` (slug, e.g. `gambatte`) | The core rendered its first emulated frame. A `core_launched` with no matching `gameplay_started` for the same core indicates a startup crash for that platform. |
 | `server_discovery` | `result` = `found` \| `not_found` | Outcome of automatic local server discovery. |
 | `device_pairing` | `result` = `approved` \| `denied` \| `expired` \| `failed` | Terminal outcome of device pairing. |
 | `core_error` | `reason` (fixed category), optional `core` slug, optional `platform` slug | A launch failure. `reason` is one of `unsupported_platform`, `core_not_bundled`, `session_start_failed`, `rom_unavailable`. `platform` (a generic console slug such as `nintendo-64`) is attached only for missing-core cases so we can prioritize which cores to add. |

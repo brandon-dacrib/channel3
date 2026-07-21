@@ -131,6 +131,29 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Gameplay-started telemetry and Game Boy core smoke tests, build 26 (July 21, 2026)
+
+Added a `gameplay_started` analytics event that fires once a core renders its first
+emulated frame (`LibretroSession.framesRendered > 0`), carrying only the core slug
+like `core_launched`. A build where a core reports `core_launched` but never
+`gameplay_started` for the same platform is crashing on startup — the aggregate
+counterpart to a crash report, added to help triage user reports of Game Boy /
+Game Boy Color (Gambatte) and Game Boy Advance (mGBA) crashing immediately on launch.
+Documented in `docs/analytics.md`; the wire surface still carries no library, title,
+server, or account data.
+
+Added `testGameBoyFamilyCoresEnterLoadRoutineWithoutCrashing` to the bundled-core
+smoke suite: it enters `retro_load_game` for Gambatte (GB and GBC) and mGBA (GBA)
+with disposable ROM-shaped fixtures, closing the same load-entry coverage gap the
+TurboGrafx probe closed. All three pass in the tvOS simulator test host, so the
+reported crash is device-only or requires valid ROM content beyond the content-free
+probe; reproduce it on the paired Apple TV with `Scripts/test-tvos-device-cores.sh`.
+
+Verified with the `Romm5TVTests` suite (simulator, `Apple TV 4K (3rd generation)`) —
+all bundled-core smoke and analytics-privacy tests pass — and a Debug tvOS simulator
+build. The Release archive passed the core-dSYM gate and was uploaded to internal
+TestFlight as build 26 with no missing-dSYM or symbol-upload warnings.
+
 ### Controller button remapping, build 25 (July 21, 2026)
 
 Controller Settings gained a Button mapping section that lets a player assign each

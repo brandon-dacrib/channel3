@@ -1,0 +1,144 @@
+# On-device core testing on the Apple TV
+
+The simulator shares the Mac filesystem and relaxes several device rules, so it
+cannot qualify controller routing, audio timing, lifecycle, or — as this
+document is mostly about — libretro core behavior on real hardware. This guide
+covers running the app's XCTest suites on a paired Apple TV, including a
+server-ROM gameplay test that exercises cores with real content.
+
+## Quick start
+
+```bash
+# All-core lifecycle/load smoke suite on the paired Apple TV.
+TVOS_DEVICE_ID=2689CF01-CD58-5851-8F83-F68421C44B03 \
+  bash Scripts/test-tvos-device-cores.sh
+
+# Also run the server-ROM gameplay test (downloads real ROMs, steps frames).
+ROMM_ORIGIN=https://romm.example ROMM_USERNAME=you ROMM_PASSWORD=… \
+  TVOS_DEVICE_ID=2689CF01-CD58-5851-8F83-F68421C44B03 \
+  bash Scripts/test-tvos-device-cores.sh
+```
+
+Paired test device: **"Living Room" Apple TV 4K (3rd gen)**,
+`2689CF01-CD58-5851-8F83-F68421C44B03`. If a run reports the destination as
+`unavailable`, the Apple TV has slept — wake it with the remote and re-run.
+List devices with `xcrun devicectl list devices`.
+
+Environment knobs (all optional except `TVOS_DEVICE_ID`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `TVOS_DEVICE_ID` | — (required) | CoreDevice identifier of the paired Apple TV. |
+| `TVOS_CORE_TEST_BUNDLE_IDENTIFIER` | `games.romm.romm5.coretest` | Installs the test host **alongside** the TestFlight app rather than over it. |
+| `TVOS_CORE_TEST_DERIVED_DATA` | `$TMPDIR/romm5-tvos-core-tests` | Build products location (keep outside synced folders). |
+| `TVOS_DEVELOPMENT_TEAM` | `CSDN779BKK` | Signing team (the test targets carry none of their own). |
+| `TVOS_CORE_TEST_SELECTION` | both smoke + server-ROM classes | `-only-testing:` selection to narrow/widen the run. |
+| `ROMM_ORIGIN` / `ROMM_USERNAME` / `ROMM_PASSWORD` | unset | Credentials for `ServerRomGameplayTests`; unset ⇒ that test skips itself. |
+
+## Why a plain `xcodebuild test` cannot install on device
+
+`Scripts/test-tvos-device-cores.sh` is a three-step pipeline, not a single
+`xcodebuild test`, because the test-action build trips two device-only faults
+that the simulator hides (it shares the Mac filesystem). When the test action
+builds a *testable* app, Xcode links the EmulatorKit Swift package product —
+used by both the app target and the test bundle — as a **dynamic framework**,
+`EmulatorKit_-<hash>_PackageProduct.framework`, and:
+
+1. **Duplicate bundle id.** The framework's `CFBundleIdentifier` is
+   `$(PRODUCT_BUNDLE_IDENTIFIER)` — identical to the app's — so `installd`
+   rejects the install with `DuplicateIdentifier` (`MIInstallerErrorDomain`
+   code 57). This happens with *any* app bundle id; it is the dynamic framework,
+   not the `.coretest` override, that causes it.
+2. **Wrong rpath.** The app binary's only useful `LC_RPATH` points at the build
+   machine's `.../Build/Products/*/PackageFrameworks` directory instead of
+   `@executable_path/Frameworks`, so on device dyld cannot find the embedded
+   framework and the test runner crashes at launch:
+   `dyld: Library not loaded: @rpath/EmulatorKit_...` → "Early unexpected exit".
+
+Neither has a build-setting toggle. The script works around both:
+
+1. `xcodebuild build-for-testing` (Release, `ENABLE_TESTABILITY=YES`, so
+   `@testable import Romm5TV` still works while matching the shipping archive's
+   static core linkage).
+2. For each embedded `*PackageProduct.framework` whose id collides with the app,
+   rewrite the id (append `.emulatorkit`) and `codesign --force` it; then
+   `install_name_tool -add_rpath @executable_path/Frameworks` on the app binary
+   and re-seal the app (`codesign --force --preserve-metadata=…`).
+3. `xcodebuild test-without-building` to install and run.
+
+(A subtle trap: the script's signing-identity probe must not pipe
+`codesign … | awk` under `set -o pipefail` — the closed pipe raises SIGPIPE and
+silently aborts the script right after build-for-testing. Write codesign output
+to a temp file first.)
+
+## Passing runtime config to an on-device test
+
+On a real device, the system **strips launch environment variables and launch
+arguments** from an app it launches, so values injected into the xctestrun
+(`EnvironmentVariables`, `CommandLineArguments`) reach the test **only on the
+simulator** — on device the test sees nothing and skips. The mechanism that
+survives is the **test bundle's Info.plist**: the script writes
+`ROMM_ORIGIN`/`ROMM_USERNAME`/`ROMM_PASSWORD` into
+`Romm5TVTests.xctest/Info.plist`, re-signs the xctest, and re-seals the app.
+`ServerRomGameplayTests` reads them via a fallback chain — process environment,
+then `UserDefaults`, then `Bundle.object(forInfoDictionaryKey:)`.
+
+Credentials come only from the caller's environment; they are written into the
+built test bundle under the derived-data path (`/tmp`) and are **never
+committed**. Nothing writes them into the repository.
+
+## The test suites
+
+- **`Romm5TVTests/BundledCoreSmokeTests`** — content-free per-core qualification.
+  `testEveryBundledCoreLoadsAndInitializes` loads and initializes all 24 bundled
+  cores; `testGameBoyFamilyCoresEnterLoadRoutineWithoutCrashing` and
+  `testTurboGrafxCoreEntersLoadRoutineWithoutStackOverflow` enter `retro_load_game`
+  with disposable ROM-shaped fixtures. These catch packaging, linkage, ABI, and
+  stack faults without any ROM content.
+- **`Romm5TVTests/ServerRomGameplayTests`** — real-content integration. It
+  authenticates to RomM (OAuth2 password grant, `POST /api/token`), lists ROMs
+  (`GET /api/roms?with_files=true`), downloads one ROM per bundled core
+  (`GET /api/roms/{fileID}/files/content/{name}`), and steps 180 frames per game
+  on device. Nothing is bundled or committed — ROMs are streamed at runtime,
+  exactly as the app does, so the RomM homebrew/open test ROMs stay off the repo.
+  It picks one representative game per core, skips firmware-only cores
+  (`pcsxRearmed`, `melonds`, `opera`, `mednafenPcfx`, `mednafenSaturn`), and a
+  crash inside any core aborts the run and names the offending platform.
+
+## RomM API notes (learned while wiring the test)
+
+- Auth: `POST /api/token` with `grant_type=password&username=…&password=…&scope=roms.read platforms.read`
+  returns a Bearer JWT (`access_token`, ~30-min expiry) plus a refresh token.
+  Most API routes also accept HTTP Basic auth directly.
+- A raw 64-hex "secret key" is RomM's server-side JWT **signing** secret
+  (`AUTH_SECRET_KEY`), not a client credential — sending it as a Bearer 500s
+  (the server throws decoding it); it is not usable as an access token.
+- RomM platform `slug`s are short and unhyphenated (`atari2600`, `gamegear`,
+  `sms`, `tg16`, `psx`, `gb`, `gba`, `genesis`, `snes`, `nes`, `sega32`).
+  `bundledCore(forRomMPlatformSlug:)` must match those forms — see
+  `testCurrentRomMShortPlatformSlugsMapToBundledCores`.
+
+## Game Boy / GBA "crash on launch" — investigation status
+
+Reported: Game Boy, Game Boy Color (Gambatte) and Game Boy Advance (mGBA) crash
+immediately on launch for some users. Findings so far:
+
+- On device, all 24 cores pass init/deinit, and Gambatte/mGBA enter
+  `retro_load_game` cleanly (content-free probes).
+- On device, `ServerRomGameplayTests` ran real ROMs through **eight** cores,
+  including Gambatte and mGBA, stepping 180 frames each with **no crash**. So the
+  cores themselves are sound on hardware; the fault is **not** a general core bug.
+- The crash is therefore triggered by something the tests do not yet replicate:
+  most likely the app's **gameplay-startup resume path** (`startGameplay` primes
+  a frame then `loadState` an EmulatorJS/RomM save state via RASTATE-unwrapped
+  `retro_unserialize` — an incompatible state could crash immediately on launch),
+  or **specific commercial ROM content** (mapper/save-type) absent from the
+  homebrew test ROMs. The RomM homebrew GB/GBA games carry no saves or states, so
+  the resume path is currently untested.
+- Most direct next signal: a **symbolicated crash log** from an affected launch
+  (Xcode → Organizer → Crashes for the current build, or Devices → the Apple TV →
+  View Device Logs). Release builds ship `dwarf-with-dsym` and every build uploads
+  25 dSYMs (app + 24 cores), so crash frames symbolicate into the core frameworks.
+- Aggregate signal: the `gameplay_started` analytics event (build 26+) fires on
+  the first rendered frame, so a core with `core_launched` counts but no
+  `gameplay_started` is crashing on startup for that platform.

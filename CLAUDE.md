@@ -79,6 +79,7 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 - `docs/coordination.md` — cross-workstream rules and path ownership; record cross-cutting decisions there before relying on them in code.
 - `docs/workstreams/` — one brief per bounded workstream; claim one and stay inside its owned paths.
 - `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
+- `docs/on-device-testing.md` — running the core smoke + server-ROM gameplay suites on the paired Apple TV, the SwiftPM-on-device install workarounds, and the GB/GBA crash investigation status.
 
 ## Testing environment notes
 

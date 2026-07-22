@@ -692,7 +692,7 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
     case "3do": .opera
     case "amiga": .puae
     case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
-    case "atari-2600": .stella2014
+    case "atari-2600", "atari2600": .stella2014
     case "atari-5200", "atari-800", "atari-800xl": .atari800
     case "atari-7800": .prosystem
     case "atari-jaguar": .virtualJaguar
@@ -709,7 +709,7 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
     case "psp", "playstation-portable": .ppsspp
     case "sega-32x", "sega-cd", "mega-cd": .picodrive
     case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis": .blastem
-    case "master-system", "sega-master-system", "game-gear", "sega-game-gear", "sg-1000", "sg1000": .gearsystem
+    case "master-system", "sega-master-system", "sms", "game-gear", "sega-game-gear", "gamegear", "sg-1000", "sg1000": .gearsystem
     case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
     case "sega-saturn", "saturn": .mednafenSaturn
     case "virtual-boy": .mednafenVb

@@ -94,6 +94,29 @@ else
   resealed=1
 fi
 
+# Bake RomM credentials into the test bundle's Info.plist (never committed; the
+# built bundle lives only under the derived-data path). On a real device the
+# system strips launch environment and arguments from an app it launches, so
+# this Info.plist value is what actually reaches ServerRomGameplayTests, which
+# reads it via `Bundle.object(forInfoDictionaryKey:)`. Absent credentials leave
+# the test to skip itself.
+readonly xctest_plist="$app/PlugIns/Romm5TVTests.xctest/Info.plist"
+if [ -f "$xctest_plist" ]; then
+  injected_creds=0
+  for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
+    value="${!var:-}"
+    [ -n "$value" ] || continue
+    /usr/libexec/PlistBuddy -c "Delete :$var" "$xctest_plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :$var string $value" "$xctest_plist"
+    injected_creds=1
+    echo "==> baked $var into the test bundle Info.plist"
+  done
+  if [ "$injected_creds" = 1 ]; then
+    codesign --force --timestamp=none --sign "$identity" "$app/PlugIns/Romm5TVTests.xctest"
+    resealed=1
+  fi
+fi
+
 if [ "$resealed" = 1 ]; then
   echo "==> re-sealing app bundle"
   codesign --force --timestamp=none \
@@ -101,16 +124,22 @@ if [ "$resealed" = 1 ]; then
     --sign "$identity" "$app"
 fi
 
-# Forward RomM credentials into the test-runner environment (never written to
-# the repo) so ServerRomGameplayTests can pull real ROMs at runtime. Absent
-# credentials leave the test to skip itself.
+# Forward RomM credentials into the test runner (never written to the repo) so
+# ServerRomGameplayTests can pull real ROMs at runtime; absent credentials leave
+# the test to skip itself. Environment variables reach the test on the simulator
+# but are stripped when an app launches on a real device, so also pass them as
+# `-KEY value` launch arguments, which survive to the device and surface through
+# UserDefaults.
 readonly xctestrun="$(ls "$derived_data"/Build/Products/*.xctestrun 2>/dev/null | head -1)"
 if [ -n "${xctestrun:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:CommandLineArguments array" "$xctestrun" 2>/dev/null || true
   for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
     value="${!var:-}"
     [ -n "$value" ] || continue
     /usr/libexec/PlistBuddy -c "Delete :Romm5TVTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
     /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:EnvironmentVariables:$var string $value" "$xctestrun"
+    /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:CommandLineArguments: string -$var" "$xctestrun"
+    /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:CommandLineArguments: string $value" "$xctestrun"
     echo "==> forwarded $var to the test runner"
   done
 fi

@@ -42,6 +42,15 @@ final class BundledCoreSmokeTests: XCTestCase {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "game-gear"), .gearsystem)
     }
 
+    /// RomM emits short, unhyphenated platform slugs (`atari2600`, `gamegear`,
+    /// `sms`) that the mapping previously missed, so those platforms wrongly
+    /// reported "no bundled core is available" despite the core being shipped.
+    func testCurrentRomMShortPlatformSlugsMapToBundledCores() {
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "atari2600"), .stella2014)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "gamegear"), .gearsystem)
+        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "sms"), .gearsystem)
+    }
+
     @MainActor
     func testDeviceWideAutosaveInventoryIncludesEveryLocalGame() throws {
         let directory = FileManager.default.temporaryDirectory

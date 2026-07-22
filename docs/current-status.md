@@ -131,6 +131,35 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Platform-slug mapping fix and on-device server-ROM gameplay test, build 27 (July 22, 2026)
+
+Fixed `bundledCore(forRomMPlatformSlug:)` missing RomM's short, unhyphenated
+platform slugs: `atari2600` (→ Stella 2014), `gamegear` and `sms` (→ Gearsystem).
+Those platforms wrongly reported "No bundled Libretro core is available" even though
+the core ships. Added `testCurrentRomMShortPlatformSlugsMapToBundledCores` to lock
+the slugs down.
+
+Added `ServerRomGameplayTests`, an on-device integration test that authenticates to
+the paired RomM server (OAuth2 password grant), downloads one ROM per bundled core at
+runtime — nothing bundled or committed — and steps 180 frames on the Apple TV, so a
+`retro_load_game`/`retro_run` fault with real content aborts the run and names the
+core. It reads credentials from `ROMM_ORIGIN`/`ROMM_USERNAME`/`ROMM_PASSWORD`; the
+device-test script bakes them into the test bundle's Info.plist (environment and
+launch arguments are stripped from apps launched on device), and the test skips itself
+when they are absent, so it is inert on the simulator and in CI.
+
+Verified on the paired Apple TV 4K: the run exercised eight cores with real ROMs —
+blastem, bsnes, fceumm, gambatte, gearsystem, mednafenPceFast, mgba, stella2014 —
+each rendering 180 frames with no crash. Notably **Gambatte (Game Boy) and mGBA
+(Game Boy Advance) run real ROM frames on device without crashing**, so the reported
+"GB/GBC/GBA crash on launch" is not a general core fault; it is triggered by specific
+ROM content or the app's gameplay-startup path (battery/state resume), which this test
+does not yet replicate. Investigation continues; a symbolicated crash log from an
+affected launch remains the most direct next signal.
+
+The Release archive passed the core-dSYM gate and was uploaded to internal TestFlight
+as build 27 with no missing-dSYM or symbol-upload warnings.
+
 ### Gameplay-started telemetry and Game Boy core smoke tests, build 26 (July 21, 2026)
 
 Added a `gameplay_started` analytics event that fires once a core renders its first

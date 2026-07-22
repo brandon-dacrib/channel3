@@ -33,12 +33,31 @@ final class ServerRomGameplayTests: XCTestCase {
     /// making the on-device run long.
     private static let framesPerGame = 180
 
+    /// Reads a credential from, in order: the process environment and
+    /// `-key value` launch arguments (both work on the simulator), then the
+    /// test bundle's Info.plist. On a real device the system strips launch
+    /// environment/arguments from an app it launches, so the Info.plist value —
+    /// written into the built test bundle by the device-test script — is the
+    /// mechanism that actually survives to the device.
+    private func credential(_ key: String) -> String? {
+        let candidates: [String?] = [
+            ProcessInfo.processInfo.environment[key],
+            UserDefaults.standard.string(forKey: key),
+            Bundle(for: Self.self).object(forInfoDictionaryKey: key) as? String
+        ]
+        for candidate in candidates {
+            if let value = candidate?.trimmingCharacters(in: .whitespaces), !value.isEmpty {
+                return value
+            }
+        }
+        return nil
+    }
+
     @MainActor
     func testServerRomsLaunchAndRunFramesOnDevice() async throws {
-        let env = ProcessInfo.processInfo.environment
-        guard let originString = env["ROMM_ORIGIN"]?.trimmingCharacters(in: .whitespaces),
-              let username = env["ROMM_USERNAME"],
-              let password = env["ROMM_PASSWORD"],
+        guard let originString = credential("ROMM_ORIGIN"),
+              let username = credential("ROMM_USERNAME"),
+              let password = credential("ROMM_PASSWORD"),
               let baseURL = URL(string: originString) else {
             throw XCTSkip("Set ROMM_ORIGIN, ROMM_USERNAME, and ROMM_PASSWORD to run the server-ROM device test.")
         }

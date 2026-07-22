@@ -83,4 +83,5 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 ## Testing environment notes
 
 - Manual/simulator verification targets Apple TV 4K (3rd generation). A simulator build is not a substitute for real-hardware validation of controller routing, audio timing, or lifecycle.
-- Do not use the physical Apple TV for development unless product direction changes.
+- On-device core testing is a supported workflow. Run the bundled-core smoke suite on the paired Apple TV 4K ("Living Room", `2689CF01-CD58-5851-8F83-F68421C44B03`) with `Scripts/test-tvos-device-cores.sh` (set `TVOS_DEVICE_ID`; narrow with `TVOS_CORE_TEST_SELECTION`). A plain `xcodebuild test` cannot install on the device for this project — the script builds, rewrites the EmulatorKit package framework's colliding bundle id, adds the missing `@executable_path/Frameworks` rpath, re-signs, then installs alongside the TestFlight app under `games.romm.romm5.coretest`. Prefer the simulator for routine work; use the device to qualify cores and reproduce hardware-only faults.
+- ROM content is never bundled or committed (including into tests). On-device tests use content-free probes; anything needing real ROM content pulls it from the paired RomM server at runtime, exactly as the app does.

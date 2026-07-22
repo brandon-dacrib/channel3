@@ -22,6 +22,7 @@
 		B00000000000000000000001 /* GameplayFullscreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000011 /* GameplayFullscreenUITests.swift */; };
 		D00000000000000000000001 /* BundledCoreSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000011 /* BundledCoreSmokeTests.swift */; };
 		D00000000000000000000002 /* AnalyticsPrivacyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000012 /* AnalyticsPrivacyTests.swift */; };
+		D00000000000000000000003 /* ServerRomGameplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000013 /* ServerRomGameplayTests.swift */; };
 		C00000000000000000000001 /* ServerConnectionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000011 /* ServerConnectionCoordinator.swift */; };
 		C00000000000000000000002 /* ServerConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000012 /* ServerConnectionView.swift */; };
 		C00000000000000000000008 /* Romm5API in Frameworks */ = {isa = PBXBuildFile; productRef = C00000000000000000000090 /* Romm5API */; };
@@ -61,6 +62,7 @@
 		B00000000000000000000011 /* GameplayFullscreenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplayFullscreenUITests.swift; sourceTree = "<group>"; };
 		D00000000000000000000011 /* BundledCoreSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledCoreSmokeTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000012 /* AnalyticsPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsPrivacyTests.swift; sourceTree = "<group>"; };
+		D00000000000000000000013 /* ServerRomGameplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRomGameplayTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000018 /* Romm5TVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Romm5TVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C00000000000000000000011 /* ServerConnectionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionCoordinator.swift; sourceTree = "<group>"; };
 		C00000000000000000000012 /* ServerConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionView.swift; sourceTree = "<group>"; };
@@ -148,6 +150,7 @@
 			children = (
 				D00000000000000000000011 /* BundledCoreSmokeTests.swift */,
 				D00000000000000000000012 /* AnalyticsPrivacyTests.swift */,
+				D00000000000000000000013 /* ServerRomGameplayTests.swift */,
 			);
 			path = Romm5TVTests;
 			sourceTree = "<group>";
@@ -366,6 +369,7 @@
 			files = (
 				D00000000000000000000001 /* BundledCoreSmokeTests.swift in Sources */,
 				D00000000000000000000002 /* AnalyticsPrivacyTests.swift in Sources */,
+				D00000000000000000000003 /* ServerRomGameplayTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

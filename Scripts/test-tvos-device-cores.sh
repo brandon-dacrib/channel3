@@ -31,7 +31,9 @@ readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/romm5-tvos
 # Automatic signing needs the team; the test targets carry no team of their own.
 readonly development_team="${TVOS_DEVELOPMENT_TEAM:-CSDN779BKK}"
 # Which tests to run; override to widen or narrow the on-device selection.
-readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:Romm5TVTests/BundledCoreSmokeTests}"
+# ServerRomGameplayTests skips itself unless ROMM_ORIGIN/ROMM_USERNAME/
+# ROMM_PASSWORD are set, so it is harmless to include by default.
+readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:Romm5TVTests/BundledCoreSmokeTests -only-testing:Romm5TVTests/ServerRomGameplayTests}"
 
 cd "$project_root"
 
@@ -97,6 +99,20 @@ if [ "$resealed" = 1 ]; then
   codesign --force --timestamp=none \
     --preserve-metadata=entitlements,requirements,flags \
     --sign "$identity" "$app"
+fi
+
+# Forward RomM credentials into the test-runner environment (never written to
+# the repo) so ServerRomGameplayTests can pull real ROMs at runtime. Absent
+# credentials leave the test to skip itself.
+readonly xctestrun="$(ls "$derived_data"/Build/Products/*.xctestrun 2>/dev/null | head -1)"
+if [ -n "${xctestrun:-}" ]; then
+  for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
+    value="${!var:-}"
+    [ -n "$value" ] || continue
+    /usr/libexec/PlistBuddy -c "Delete :Romm5TVTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:EnvironmentVariables:$var string $value" "$xctestrun"
+    echo "==> forwarded $var to the test runner"
+  done
 fi
 
 echo "==> test-without-building (install + run on $device_id)"

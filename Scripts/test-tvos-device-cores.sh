@@ -1,23 +1,105 @@
 #!/usr/bin/env bash
-# Runs the bundled-core lifecycle and load-entry smoke suite on a dedicated,
-# paired Apple TV. It does not target the living-room/TestFlight app: the
-# debug test host gets its own bundle identifier by default.
+# Runs the bundled-core lifecycle and load-entry smoke suite on a paired
+# Apple TV. It installs alongside the living-room/TestFlight app rather than
+# replacing it: the test host gets its own bundle identifier.
+#
+# This is a three-step pipeline because a plain `xcodebuild test` cannot
+# install on a real device for this project. When the test action builds a
+# testable app, Xcode links the EmulatorKit Swift package product (used by
+# both the app and the test bundle) as a dynamic framework, and two things
+# break that only surface on hardware (the simulator hides both because it
+# shares the Mac filesystem):
+#
+#   1. The framework's CFBundleIdentifier is $(PRODUCT_BUNDLE_IDENTIFIER) —
+#      identical to the app's — so installd rejects the duplicate identifier
+#      ("DuplicateIdentifier", MIInstallerErrorDomain 57).
+#   2. The app's only useful LC_RPATH points at the build machine's
+#      .../PackageFrameworks directory instead of @executable_path/Frameworks,
+#      so on device dyld cannot find the embedded framework and the test
+#      runner crashes at launch ("Library not loaded: @rpath/EmulatorKit...").
+#
+# There is no build-setting toggle for either, so we build without installing,
+# rewrite the framework's id, add the missing rpath, re-sign, then install and
+# run. Runs in Release to match the shipping archive; ENABLE_TESTABILITY keeps
+# `@testable import Romm5TV` working.
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly device_id="${TVOS_DEVICE_ID:?Set TVOS_DEVICE_ID to the paired Apple TV identifier.}"
 readonly bundle_identifier="${TVOS_CORE_TEST_BUNDLE_IDENTIFIER:-games.romm.romm5.coretest}"
 readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/romm5-tvos-core-tests}"
+# Automatic signing needs the team; the test targets carry no team of their own.
+readonly development_team="${TVOS_DEVELOPMENT_TEAM:-CSDN779BKK}"
+# Which tests to run; override to widen or narrow the on-device selection.
+readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:Romm5TVTests/BundledCoreSmokeTests}"
 
 cd "$project_root"
 
-xcodebuild \
-  -project Romm5TV.xcodeproj \
-  -scheme Romm5TV \
-  -configuration Debug \
-  -destination "id=$device_id" \
-  -derivedDataPath "$derived_data" \
+readonly common_args=(
+  -project Romm5TV.xcodeproj
+  -scheme Romm5TV
+  -configuration Release
+  -destination "id=$device_id"
+  -derivedDataPath "$derived_data"
+)
+
+echo "==> build-for-testing (Release, testable, id=$bundle_identifier)"
+xcodebuild build-for-testing \
+  "${common_args[@]}" \
+  -allowProvisioningUpdates \
   PRODUCT_BUNDLE_IDENTIFIER="$bundle_identifier" \
+  DEVELOPMENT_TEAM="$development_team" \
+  CODE_SIGN_STYLE=Automatic \
   CODE_SIGNING_ALLOWED=YES \
-  -only-testing:Romm5TVTests/BundledCoreSmokeTests \
-  test
+  ENABLE_TESTABILITY=YES \
+  $test_selection
+
+readonly app="$derived_data/Build/Products/Release-appletvos/Romm5TV.app"
+[ -d "$app" ] || { echo "error: built app not found at $app" >&2; exit 1; }
+
+# Resolve the signing identity codesign already used for the app (written to a
+# temp file rather than piped, so a closed pipe cannot trip `set -o pipefail`).
+readonly cs_out="$(mktemp)"
+trap 'rm -f "$cs_out"' EXIT
+codesign -dvvv "$app" >"$cs_out" 2>&1 || true
+identity="$(sed -n 's/^Authority=\(Apple Development.*\)$/\1/p' "$cs_out" | head -1)"
+: "${identity:=Apple Development}"
+echo "==> re-signing identity: $identity"
+
+# Fix each embedded package framework whose bundle id collides with the app,
+# then make sure the app can find its frameworks on device.
+resealed=0
+for fw in "$app"/Frameworks/*PackageProduct.framework; do
+  [ -d "$fw" ] || continue
+  fw_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$fw/Info.plist" 2>/dev/null || true)"
+  [ "$fw_id" = "$bundle_identifier" ] || continue
+  suffix="$(basename "$fw" | sed 's/_.*//' | tr '[:upper:]' '[:lower:]')"
+  new_id="$bundle_identifier.$suffix"
+  echo "==> fixing duplicate id on $(basename "$fw"): $fw_id -> $new_id"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $new_id" "$fw/Info.plist"
+  codesign --force --timestamp=none --sign "$identity" "$fw"
+  resealed=1
+done
+
+# Xcode points the app's rpath at the build machine's PackageFrameworks dir;
+# add the on-device location so dyld can load the embedded frameworks. Ignore
+# the error if the rpath is already present.
+if otool -l "$app/$(basename "$app" .app)" | grep -q "@executable_path/Frameworks"; then
+  echo "==> @executable_path/Frameworks rpath already present"
+else
+  echo "==> adding @executable_path/Frameworks rpath"
+  install_name_tool -add_rpath @executable_path/Frameworks "$app/$(basename "$app" .app)"
+  resealed=1
+fi
+
+if [ "$resealed" = 1 ]; then
+  echo "==> re-sealing app bundle"
+  codesign --force --timestamp=none \
+    --preserve-metadata=entitlements,requirements,flags \
+    --sign "$identity" "$app"
+fi
+
+echo "==> test-without-building (install + run on $device_id)"
+xcodebuild test-without-building \
+  "${common_args[@]}" \
+  $test_selection

@@ -21,6 +21,8 @@
 		A0000000000000000000000D /* ControllerRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001D /* ControllerRouting.swift */; };
 		B00000000000000000000001 /* GameplayFullscreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000011 /* GameplayFullscreenUITests.swift */; };
 		D00000000000000000000001 /* BundledCoreSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000011 /* BundledCoreSmokeTests.swift */; };
+		D00000000000000000000004 /* ROMPreparationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000014 /* ROMPreparationTests.swift */; };
+		D00000000000000000000005 /* Romm5Domain in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000000094 /* Romm5Domain */; };
 		D00000000000000000000002 /* AnalyticsPrivacyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000012 /* AnalyticsPrivacyTests.swift */; };
 		D00000000000000000000003 /* ServerRomGameplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000013 /* ServerRomGameplayTests.swift */; };
 		C00000000000000000000001 /* ServerConnectionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000011 /* ServerConnectionCoordinator.swift */; };
@@ -61,6 +63,7 @@
 		A0000000000000000000001D /* ControllerRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerRouting.swift; sourceTree = "<group>"; };
 		B00000000000000000000011 /* GameplayFullscreenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplayFullscreenUITests.swift; sourceTree = "<group>"; };
 		D00000000000000000000011 /* BundledCoreSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledCoreSmokeTests.swift; sourceTree = "<group>"; };
+		D00000000000000000000014 /* ROMPreparationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ROMPreparationTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000012 /* AnalyticsPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsPrivacyTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000013 /* ServerRomGameplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRomGameplayTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000018 /* Romm5TVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Romm5TVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -85,6 +88,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000009 /* EmulatorKit in Frameworks */,
+				D00000000000000000000005 /* Romm5Domain in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -151,6 +155,7 @@
 				D00000000000000000000011 /* BundledCoreSmokeTests.swift */,
 				D00000000000000000000012 /* AnalyticsPrivacyTests.swift */,
 				D00000000000000000000013 /* ServerRomGameplayTests.swift */,
+				D00000000000000000000014 /* ROMPreparationTests.swift */,
 			);
 			path = Romm5TVTests;
 			sourceTree = "<group>";
@@ -206,6 +211,7 @@
 			name = Romm5TVTests;
 			packageProductDependencies = (
 				A00000000000000000000092 /* EmulatorKit */,
+				D00000000000000000000094 /* Romm5Domain */,
 			);
 			productName = Romm5TVTests;
 			productReference = A00000000000000000000018 /* Romm5TVTests.xctest */;
@@ -370,6 +376,7 @@
 				D00000000000000000000001 /* BundledCoreSmokeTests.swift in Sources */,
 				D00000000000000000000002 /* AnalyticsPrivacyTests.swift in Sources */,
 				D00000000000000000000003 /* ServerRomGameplayTests.swift in Sources */,
+				D00000000000000000000004 /* ROMPreparationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -437,7 +444,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -458,7 +465,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Romm5TV/Info.plist;
@@ -602,6 +609,11 @@
 			productName = EmulatorKit;
 		};
 		A00000000000000000000093 /* Romm5Domain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A00000000000000000000091 /* XCLocalSwiftPackageReference "Packages/Romm5Shared" */;
+			productName = Romm5Domain;
+		};
+		D00000000000000000000094 /* Romm5Domain */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A00000000000000000000091 /* XCLocalSwiftPackageReference "Packages/Romm5Shared" */;
 			productName = Romm5Domain;

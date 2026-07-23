@@ -88,8 +88,25 @@ final class ServerRomGameplayTests: XCTestCase {
         var ran: [String] = []
         for (core, rom) in byCore.sorted(by: { $0.value.platformSlug < $1.value.platformSlug }) {
             let data = try await client.downloadROM(rom, accessToken: token)
-            let romURL = systemDirectory.appending(path: rom.fileName, directoryHint: .notDirectory)
-            try data.write(to: romURL, options: .atomic)
+            let downloadURL = systemDirectory.appending(path: rom.fileName, directoryHint: .notDirectory)
+            try data.write(to: downloadURL, options: .atomic)
+            let stagingDirectory = systemDirectory
+                .appending(path: "expanded-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+            // Library ROMs are frequently stored zipped, so take the app's real
+            // preparation path: the core must see exactly what it sees in the app.
+            let romURL: URL
+            do {
+                romURL = try ServerConnectionCoordinator.playableURL(
+                    forDownloadAt: downloadURL,
+                    core: core,
+                    stagingDirectory: stagingDirectory
+                )
+            } catch {
+                ran.append("\(core.rawValue): archive unusable (\(error.localizedDescription))")
+                try? FileManager.default.removeItem(at: downloadURL)
+                continue
+            }
 
             do {
                 // Any crash inside the core here aborts the whole run and points
@@ -105,7 +122,8 @@ final class ServerRomGameplayTests: XCTestCase {
                 // A clean rejection is not a crash; record it but do not fail.
                 ran.append("\(core.rawValue): load rejected (\(error.localizedDescription))")
             }
-            try? FileManager.default.removeItem(at: romURL)
+            try? FileManager.default.removeItem(at: downloadURL)
+            try? FileManager.default.removeItem(at: stagingDirectory)
         }
 
         print("[ServerRomGameplayTests] exercised: \(ran.sorted().joined(separator: ", "))")

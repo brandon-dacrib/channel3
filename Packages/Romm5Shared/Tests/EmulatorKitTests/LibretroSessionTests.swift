@@ -90,3 +90,26 @@ private final class BundleMarker {}
 
     #expect(detector.update(pressedBindings: [.menu], shortcuts: shortcuts).isEmpty)
 }
+
+@Test func coresThatLoadArchivesThemselvesAreDistinguishedFromCoresThatNeedAnExpandedROM() {
+    // MAME-family romsets are defined by their zip and DOSBox Pure mounts one
+    // as a drive, so those archives must reach the core untouched.
+    #expect(BundledLibretroCore.mame2003Plus.acceptsArchivedContent)
+    #expect(BundledLibretroCore.mame2003.acceptsArchivedContent)
+    #expect(BundledLibretroCore.fbneo.acceptsArchivedContent)
+    #expect(BundledLibretroCore.dosboxPure.acceptsArchivedContent)
+
+    #expect(!BundledLibretroCore.gambatte.acceptsArchivedContent)
+    #expect(!BundledLibretroCore.mgba.acceptsArchivedContent)
+    #expect(!BundledLibretroCore.bsnes.acceptsArchivedContent)
+    #expect(!BundledLibretroCore.puae.acceptsArchivedContent)
+}
+
+@Test func everyBundledCoreDeclaresLowercasedContentExtensions() {
+    for core in BundledLibretroCore.allCases {
+        let extensions = core.contentExtensions
+        #expect(!extensions.isEmpty, "\(core.displayName) declares no content extensions")
+        #expect(extensions.allSatisfy { $0 == $0.lowercased() && !$0.hasPrefix(".") })
+        #expect(Set(extensions).count == extensions.count, "\(core.displayName) repeats an extension")
+    }
+}

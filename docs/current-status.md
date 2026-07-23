@@ -66,6 +66,17 @@ video frames, controller input, and audio submission.
   `fs_slug` before `slug` and falling back to `url_logo` or RomM's default icon.
   The transparent system/controller artwork is aspect-fit in a vertical card, and
   every platform display name is constrained to one line.
+- Zipped library files are expanded before launch. RomM serves whatever was uploaded,
+  and libretro cores have no unarchiver, so a `.zip` previously reached the core as raw
+  archive bytes and failed with "the bundled core rejected this ROM". The app now
+  detects the archive by magic bytes and expands the playable entry with a bounded,
+  streaming ZIP reader in `Romm5Domain` (stored and DEFLATE entries, CRC-verified,
+  path traversal/symlink/decompression-bomb defenses, no partial file published).
+  The entry is chosen using the selected core's declared content extensions, and a
+  `.cue`/`.m3u` descriptor brings its companion tracks with it. Cores whose content
+  *is* an archive — MAME 2003/2003-Plus, FinalBurn Neo, DOSBox Pure — receive the zip
+  untouched. 7-Zip and RAR files are reported as unsupported instead of failing
+  cryptically.
 - Shared `EmulatorKit` libretro host, including frame rendering, input polling, and
   audio-frame submission.
 - Gambatte, bsnes, BlastEm, and Gearsystem source integrations, with their notices recorded in
@@ -130,6 +141,45 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### Zipped ROM handling, build 28 (July 23, 2026)
+
+RomM stores whatever the user uploaded, so many library entries are `.zip` files.
+Nothing expanded them: the download was handed to `retro_load_game` as-is and every
+core rejected the archive bytes, surfacing only "the bundled core rejected this ROM".
+
+Added `ROMArchive` to `Romm5Domain`: a read-only ZIP reader that keeps just the central
+directory in memory and streams entry contents through a fixed buffer to disk, so
+memory overhead stays independent of ROM size. It supports stored and DEFLATE entries
+(`Compression`, `COMPRESSION_ZLIB` raw DEFLATE), verifies each entry's CRC-32, and
+refuses ZIP64, encrypted, and other-method entries with a specific message. Archive
+defenses: traversal/absolute/drive-prefixed names are reduced to a safe relative path
+and re-checked against the destination root, symlink entries are skipped, entry-count
+and expanded-byte limits apply, output beyond an entry's declared size aborts, and a
+failed entry leaves no partial file behind.
+
+`ServerConnectionCoordinator.playableURL(forDownloadAt:core:stagingDirectory:)` decides
+per launch: pass the file through when it is not an archive; pass the **archive itself**
+through for cores whose content is a zip (MAME 2003/2003-Plus, FinalBurn Neo,
+DOSBox Pure, via the new `BundledLibretroCore.acceptsArchivedContent`); otherwise expand
+the playable entry beside the cached download and launch that. Entry choice is ranked by
+the core's new `contentExtensions` (mirroring each core's libretro `valid_extensions`),
+so a `.gb` beats a bundled `readme.txt` or cover scan; a selected `.cue`/`.m3u`
+descriptor expands its companion tracks too. A previously expanded file is reused only
+when its size matches the archive's declared size, so truncated leftovers are redone.
+7-Zip and RAR downloads now fail with "Store this ROM uncompressed or as a ZIP in RomM."
+
+`ServerRomGameplayTests` now runs downloaded server ROMs through this same preparation,
+so the on-device suite exercises what the app actually feeds a core.
+
+Verified: `swift test --package-path Packages/Romm5Shared` — 57 XCTest cases and 20
+Swift Testing cases pass, including 16 new `ROMArchiveTests` (stored/DEFLATE round
+trips, entry ranking, macOS metadata, traversal, symlinks, bombs, bad CRC, encrypted,
+unsupported method, limits, format probing). Full tvOS simulator suite on Apple TV 4K
+(3rd generation) passes, including 6 new `ROMPreparationTests` covering pass-through,
+expansion, arcade zip pass-through, expanded-file reuse, truncated-leftover repair, and
+the 7-Zip message. Real zipped-library playback on the paired Apple TV is still to be
+qualified on hardware.
 
 ### Platform-slug mapping fix and on-device server-ROM gameplay test, build 27 (July 22, 2026)
 

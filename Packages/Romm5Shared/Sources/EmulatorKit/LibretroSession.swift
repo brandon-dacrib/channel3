@@ -139,6 +139,55 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         }
     }
 
+    /// The content extensions each core accepts, mirroring the `valid_extensions`
+    /// line of its libretro info file. Used to pick the playable file out of a
+    /// ROM archive; it is a preference rather than a gate, so an unrecognized
+    /// extension still reaches the core.
+    public var contentExtensions: [String] {
+        switch self {
+        case .bsnes: ["sfc", "smc", "swc", "fig", "bs", "st"]
+        case .blastem: ["bin", "gen", "md", "smd"]
+        case .gearsystem: ["sms", "gg", "sg", "bin", "rom"]
+        case .fceumm, .nestopia: ["nes", "fds", "unf", "unif"]
+        case .gambatte: ["gb", "gbc", "dmg"]
+        case .mgba: ["gba", "gb", "gbc"]
+        case .opera: ["iso", "bin", "chd", "cue"]
+        // PUAE's info file lists `zip` only because RetroArch expands it first;
+        // the core itself wants the disk image, so it is deliberately absent.
+        case .puae: ["adf", "adz", "dms", "fdi", "ipf", "hdf", "hdz", "lha", "uae", "m3u", "cue", "ccd", "nrg", "mds", "iso", "chd"]
+        case .mame2003Plus, .mame2003, .fbneo: ["zip", "7z", "chd"]
+        case .stella2014: ["a26", "bin"]
+        case .atari800: ["xex", "atr", "atx", "cdm", "cas", "bin", "a52"]
+        case .prosystem: ["a78", "bin"]
+        case .virtualJaguar: ["j64", "jag", "rom", "abs", "cof", "bin", "prg"]
+        case .handy: ["lnx", "o"]
+        case .viceX64sc: ["d64", "d71", "d80", "d81", "d82", "g64", "x64", "t64", "tap", "prg", "p00", "crt", "bin", "m3u", "nib", "vsf"]
+        case .gearColeco: ["col", "cv", "bin", "rom"]
+        case .prboom: ["wad", "iwad", "pwad", "lmp"]
+        case .dosboxPure: ["zip", "dosz", "exe", "com", "bat", "iso", "cue", "ins", "img", "ima", "vhd", "m3u", "m3u8", "conf"]
+        case .mednafenNgp: ["ngp", "ngc", "npc"]
+        case .melonds: ["nds", "dsi"]
+        case .desmume: ["nds", "bin"]
+        case .mupen64plusNext, .parallelN64: ["n64", "v64", "z64", "bin", "ndd", "u1"]
+        case .mednafenPcfx: ["cue", "ccd", "toc", "chd"]
+        case .mednafenPsxHw: ["cue", "toc", "m3u", "ccd", "exe", "pbp", "chd"]
+        case .pcsxRearmed: ["bin", "cue", "img", "mdf", "pbp", "toc", "cbn", "m3u", "chd"]
+        case .ppsspp: ["elf", "iso", "cso", "prx", "pbp", "chd"]
+        case .picodrive: ["bin", "gen", "smd", "md", "32x", "cue", "iso", "sms", "68k", "chd", "m3u"]
+        case .mednafenPceFast: ["pce", "cue", "ccd", "iso", "img", "bin", "chd"]
+        case .mednafenSaturn, .yabause: ["cue", "toc", "ccd", "m3u", "chd", "iso", "bin"]
+        case .mednafenVb: ["vb", "vboy", "bin"]
+        case .mednafenWswan: ["ws", "wsc", "pc2"]
+        }
+    }
+
+    /// True when the core opens ZIP containers itself — MAME-family romsets are
+    /// *defined* by their zip, and DOSBox Pure mounts one as a drive. Their
+    /// content must be handed over untouched rather than expanded first.
+    public var acceptsArchivedContent: Bool {
+        contentExtensions.contains("zip")
+    }
+
     public func isAvailable(in bundle: Bundle = .main) -> Bool {
         let executableURL = bundle.bundleURL
             .appending(path: "Frameworks", directoryHint: .isDirectory)

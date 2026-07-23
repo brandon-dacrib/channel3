@@ -8,7 +8,11 @@ Safely turn an authorized RomM file into a validated local playable file while h
 
 - Streaming transfer, progress, cancellation, retry, and resumability where supported.
 - File selection validation, safe naming, hashing, and bundled-libretro-core compatibility checks.
-- Bounded ZIP/7z extraction and archive attack defenses.
+- Bounded ZIP/7z extraction and archive attack defenses. ZIP is implemented
+  (`Romm5Domain.ROMArchive`: streaming stored/DEFLATE expansion, CRC-32
+  verification, traversal/symlink/bomb/limit defenses, core-aware entry
+  selection, archive pass-through for MAME-family and DOSBox Pure). 7z and RAR
+  are refused with an actionable message rather than expanded.
 - iOS/iPadOS persistent download manifest, limits, repair, LRU eviction, and clear-cache behavior.
 - tvOS session staging, file leases, end-of-flow cleanup, and startup orphan sweep.
 
@@ -25,7 +29,7 @@ Safely turn an authorized RomM file into a validated local playable file while h
 
 1. Define the playable-file lease protocol and cleanup semantics.
 2. Build a fake streaming server and interruption/resume fixtures.
-3. Add malicious archive fixtures for traversal, absolute paths, symlinks, entry count, and decompressed size.
+3. ~~Add malicious archive fixtures for traversal, absolute paths, symlinks, entry count, and decompressed size.~~ Done for ZIP in `ROMArchiveTests`; fixtures are synthesized in-test so no archive is committed.
 4. Specify manifest repair after external deletion on iOS and crash leftovers on tvOS.
 5. Establish disk-space preflight and cleanup error behavior.
 

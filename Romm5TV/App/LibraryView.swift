@@ -669,7 +669,7 @@ struct LibraryView: View {
         }
         Task {
             do {
-                let romURL = try await connection.romURL(for: game)
+                let romURL = try await connection.romURL(for: game, core: core)
                 activeGame = GameLaunch(game: game, core: core, romURL: romURL)
             } catch {
                 Analytics.shared.trackCoreError(.romUnavailable, core: core)

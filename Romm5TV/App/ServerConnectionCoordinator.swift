@@ -1,4 +1,5 @@
 import Combine
+import EmulatorKit
 import Foundation
 import ImageIO
 import Romm5API
@@ -542,7 +543,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         return nil
     }
 
-    func romURL(for game: RomMGame) async throws -> URL {
+    func romURL(for game: RomMGame, core: BundledLibretroCore) async throws -> URL {
         guard let session, let origin = sessionOrigin else {
             throw RomMAPIError.network("Pair this Apple TV to launch games.")
         }
@@ -559,15 +560,59 @@ final class ServerConnectionCoordinator: ObservableObject {
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         let safeName = file.fileName.replacingOccurrences(of: "/", with: "-")
         let localURL = cacheDirectory.appending(path: "\(file.id)-\(safeName)", directoryHint: .notDirectory)
-        if FileManager.default.fileExists(atPath: localURL.path) { return localURL }
+        if !FileManager.default.fileExists(atPath: localURL.path) {
+            let data = try await libraryService.romFile(
+                origin: origin,
+                accessToken: session.accessToken,
+                game: game
+            )
+            try data.write(to: localURL, options: .atomic)
+        }
 
-        let data = try await libraryService.romFile(
-            origin: origin,
-            accessToken: session.accessToken,
-            game: game
+        return try Self.playableURL(
+            forDownloadAt: localURL,
+            core: core,
+            stagingDirectory: cacheDirectory.appending(
+                path: "\(file.id)-\(safeName)-expanded",
+                directoryHint: .isDirectory
+            )
         )
-        try data.write(to: localURL, options: .atomic)
-        return localURL
+    }
+
+    /// RomM serves whatever was uploaded, so a "ROM" is often a ZIP. Cores load
+    /// the bytes they are given and have no unarchiver, so an archive has to be
+    /// expanded here — except for the cores whose content *is* an archive.
+    static func playableURL(
+        forDownloadAt downloadURL: URL,
+        core: BundledLibretroCore,
+        stagingDirectory: URL
+    ) throws -> URL {
+        guard !core.acceptsArchivedContent else { return downloadURL }
+
+        switch ROMArchive.format(of: downloadURL) {
+        case .zip:
+            break
+        case .sevenZip:
+            throw ROMArchiveError.unsupportedFormat("7-Zip")
+        case .rar:
+            throw ROMArchiveError.unsupportedFormat("RAR")
+        case .other:
+            return downloadURL
+        }
+
+        let archive = try ROMArchive(fileURL: downloadURL)
+        let entry = try archive.playableEntry(preferredExtensions: core.contentExtensions)
+        let expectedURL = stagingDirectory.appending(path: entry.relativePath, directoryHint: .notDirectory)
+        // A previous launch of the same archive already expanded it; only an
+        // exact size match counts, so a truncated leftover is redone.
+        if let size = try? FileManager.default.attributesOfItem(atPath: expectedURL.path)[.size] as? UInt64,
+           size == entry.uncompressedSize {
+            return expectedURL
+        }
+        return try archive.extractPlayableFile(
+            preferredExtensions: core.contentExtensions,
+            into: stagingDirectory
+        )
     }
 
     /// The launch-time and exit-time state for one game's battery save. Carries

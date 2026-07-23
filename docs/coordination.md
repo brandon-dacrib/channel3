@@ -53,6 +53,7 @@ Add entries as `YYYY-MM-DD — decision — owner — affected workstreams`.
 - 2026-07-16 — use RomM's published EmulatorJS catalogue as the platform-to-core compatibility baseline. Core selection remains a typed, build-time allowlist; unqualified cores must fail with a clear missing-core message and are never downloaded at runtime — product — Library, Acquisition, Emulation, Core Integration, Quality.
 - 2026-07-16 — use the Apple TV simulator only for the current implementation and verification loop; maintain a single `games.romm.romm5` install on the designated simulator — product — Quality, Library, Emulation.
 - 2026-07-16 — controller gameplay shortcuts are persisted as two-button chords in app preferences; save points use each core's libretro serialization and are stored by RomM game/core identity under Application Support — Emulation runtime — Controller, Saves, Library, Quality.
+- 2026-07-23 — archive expansion is an acquisition-layer step, never an emulation one: the app expands a downloaded ZIP with `Romm5Domain.ROMArchive` and hands the core a plain file, except for cores that declare `acceptsArchivedContent` (MAME family, DOSBox Pure), which receive the archive untouched. Each core owns its accepted `contentExtensions`; the acquisition layer only consumes them to rank archive entries. Formats we cannot expand (7-Zip, RAR, ZIP64, encrypted) fail with an actionable message rather than reaching a core — Acquisition — Library, Emulation, Core Integration, Quality.
 
 ## Integration order
 

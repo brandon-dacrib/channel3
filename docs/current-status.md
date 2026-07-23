@@ -172,6 +172,10 @@ when its size matches the archive's declared size, so truncated leftovers are re
 `ServerRomGameplayTests` now runs downloaded server ROMs through this same preparation,
 so the on-device suite exercises what the app actually feeds a core.
 
+The Release archive passed both core-dSYM gates (24 core dSYMs plus the app dSYM) and
+was uploaded to internal TestFlight as build 28; the upload phase reported no
+missing-dSYM or symbol-upload warnings.
+
 Verified: `swift test --package-path Packages/Romm5Shared` — 57 XCTest cases and 20
 Swift Testing cases pass, including 16 new `ROMArchiveTests` (stored/DEFLATE round
 trips, entry ranking, macOS metadata, traversal, symlinks, bombs, bad CRC, encrypted,

@@ -182,9 +182,14 @@ the controller/gameplay plane.
 The Release archive passed both core-dSYM gates (24 core dSYMs plus the app dSYM) and
 was exported/uploaded to App Store Connect as build 29 from pushed commit `1f9a041`; the
 upload phase reported "Upload succeeded" with no missing-dSYM or symbol-upload warning.
-Internal TestFlight distribution only — external TestFlight and App Store distribution
-remain blocked by the release gates ([`app-store-release-gates.md`](app-store-release-gates.md),
-[`app-store-license-review.md`](app-store-license-review.md)).
+At the maintainer's explicit direction, build 29 was distributed to **both** the internal
+(`romm5 Internal`) and external (`external testers`) TestFlight groups — status "Testing",
+7 invites — knowingly overriding the STOP-SHIP external-distribution gate in
+[`app-store-release-gates.md`](app-store-release-gates.md). That gate's exit evidence
+remains unmet: no counsel opinion on the combined-work/"further restrictions" questions,
+no durable public exact-source URL referenced in metadata, and no written RomM
+trademark/isotipo grant (builds 27 and 28 were likewise distributed externally). Public
+App Store release is a separate step and was not undertaken.
 
 ### Zipped ROM handling, build 28 (July 23, 2026)
 

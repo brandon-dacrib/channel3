@@ -17,6 +17,9 @@ of a release for a particular change; otherwise use this checklist.
    either number by hand and never reuse an App Store Connect build number.
    `--dry-run` previews the numbers; `--set BUILD` jumps to an explicit build
    after a rejected upload; `--check` verifies the two are already in step.
+   Because each build now carries a new marketing version, Apple requires a
+   fresh Beta App Review (typically 24–48 h) before it reaches *external*
+   testers; internal testing is unaffected.
 4. Review `git diff --check` and the complete diff, commit intentionally, and
    push the current upstream branch.
 5. Archive the committed revision for `generic/platform=tvOS` using automatic

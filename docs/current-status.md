@@ -191,9 +191,28 @@ dSYM) and carries `CFBundleShortVersionString` 1.30 / `CFBundleVersion` 30 —
 the first build whose App Store Connect version distinguishes it from its
 predecessors. It was exported/uploaded to App Store Connect from pushed commit
 `5cc8049`; the upload reported "Upload succeeded" with no missing-dSYM or
-`Upload Symbols Failed` warning. This upload is internal TestFlight
-qualification of the versioning change itself; it carries no behavior change
-beyond the version string.
+`Upload Symbols Failed` warning. This upload carries no behavior change beyond
+the version string.
+
+Build 30 appears in App Store Connect under its own "Version 1.30" heading —
+the visible payoff, since builds 26–29 were all filed under one "Version 1.0".
+It was attached to both the internal (`romm5 Internal`, 1 tester) and external
+(`external testers`, 6 testers) groups at the maintainer's explicit direction,
+knowingly overriding the STOP-SHIP external-distribution gate in
+[`app-store-release-gates.md`](app-store-release-gates.md), whose exit evidence
+remains unmet (no counsel opinion on the combined-work/"further restrictions"
+questions, no durable public exact-source URL in metadata, no written RomM
+trademark/isotipo grant). Public App Store release was not undertaken.
+
+**New cost this change introduces:** build 30 sits at **"Waiting for Review"**
+rather than going straight to "Testing". Builds 27–29 all reported version 1.0,
+so each rode the existing Beta App Review approval for that version and reached
+external testers within seconds; changing the marketing version makes Apple
+treat 1.30 as a new version needing a fresh Beta App Review (typically
+24–48 h). Internal testers are unaffected — internal testing needs no review.
+Expect this per-version review wait on every future build now that the version
+advances with the build number; if a build must reach external testers
+immediately, that trade has to be weighed against the version clarity.
 
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 

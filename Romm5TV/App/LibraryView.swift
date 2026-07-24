@@ -30,6 +30,46 @@ public enum GameplayStartupPhase: Equatable {
     public var advancesFrames: Bool { self == .running }
 }
 
+/// Pure pause bookkeeping for the gameplay surface. The Apple TV remote's Menu
+/// press reaches the view on two independent paths — the microGamepad Menu
+/// handler and SwiftUI's `onExitCommand` — which can both fire for one physical
+/// press once the pause overlay re-enables focus routing. This type debounces so
+/// one press yields exactly one pause/resume decision, and it owns the
+/// paused flag so the view has a single source of truth to drive frame advance,
+/// active-play timing, and focus from.
+public struct GameplayPauseState: Equatable {
+    public enum MenuOutcome: Equatable {
+        case pause
+        case resume
+        case ignored
+    }
+
+    public private(set) var isPaused = false
+    private var lastMenuHandledAt: Date?
+    private let debounce: TimeInterval
+
+    public init(debounce: TimeInterval = 0.3) {
+        self.debounce = debounce
+    }
+
+    /// Decides what a Menu press means while the core is running. Presses within
+    /// `debounce` of the last handled one are ignored (the double-path guard);
+    /// otherwise it toggles between pause and resume based on the current state.
+    /// The caller applies the outcome via `setPaused` so this type stays the one
+    /// owner of the flag.
+    public mutating func menuPress(at now: Date = Date()) -> MenuOutcome {
+        if let lastMenuHandledAt, now.timeIntervalSince(lastMenuHandledAt) < debounce {
+            return .ignored
+        }
+        lastMenuHandledAt = now
+        return isPaused ? .resume : .pause
+    }
+
+    public mutating func setPaused(_ paused: Bool) {
+        isPaused = paused
+    }
+}
+
 struct LibraryView: View {
     private struct GameLaunch: Identifiable {
         let id = UUID()
@@ -724,6 +764,13 @@ private struct LibraryGameView: View {
         case fresh
     }
 
+    /// Actions offered by the in-gameplay pause overlay.
+    private enum PauseAction: Hashable {
+        case resume
+        case reset
+        case exit
+    }
+
     let game: RomMGame
     let core: BundledLibretroCore
     let romURL: URL
@@ -747,8 +794,11 @@ private struct LibraryGameView: View {
     @State private var activeDuration: TimeInterval = 0
     @State private var hasEndedSession = false
     @State private var hasReportedFirstFrame = false
+    @State private var pauseState = GameplayPauseState()
+    @State private var showingResetConfirmation = false
     @FocusState private var gameIsFocused: Bool
     @FocusState private var resumeChoiceFocus: ResumeChoice?
+    @FocusState private var pauseFocus: PauseAction?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -787,7 +837,7 @@ private struct LibraryGameView: View {
         .accessibilityIdentifier("gameplay-surface")
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
-        .focusable(startupPhase.acceptsGameplayInput)
+        .focusable(startupPhase.acceptsGameplayInput && !pauseState.isPaused)
         .focusEffectDisabled()
         .focused($gameIsFocused)
         .onAppear { load() }
@@ -797,22 +847,24 @@ private struct LibraryGameView: View {
         }
         .onReceive(clock) { _ in
             recordActiveTick()
-            guard startupPhase.advancesFrames else { return }
+            guard startupPhase.advancesFrames, !pauseState.isPaused else { return }
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
             refreshDisplay(controllerInput.inputsForNextFrame())
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
         .onTapGesture { step(primary: true) }
-        .onChange(of: controllerRouting.remoteBackCount) { _, _ in endSession() }
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in handleMenuPress() }
         .onExitCommand {
             if !controllerInput.isSystemBackControlPressed() {
-                endSession()
+                handleMenuPress()
             }
         }
         .overlay(alignment: .center) {
             if startupPhase == .awaitingResumeChoice {
                 resumeChoicePrompt
+            } else if pauseState.isPaused {
+                pauseOverlay
             }
         }
     }
@@ -944,7 +996,7 @@ private struct LibraryGameView: View {
     private func recordActiveTick() {
         let now = Date()
         defer { lastActiveTick = now }
-        guard scenePhase == .active, startupPhase == .running, session != nil,
+        guard scenePhase == .active, startupPhase == .running, !pauseState.isPaused, session != nil,
               let lastActiveTick else { return }
         activeDuration += min(max(now.timeIntervalSince(lastActiveTick), 0), 0.25)
     }
@@ -1043,6 +1095,77 @@ private struct LibraryGameView: View {
         return false
     }
 
+    /// The Apple TV remote's Menu button is the intended pause/back control
+    /// during gameplay. It arrives on two paths — the microGamepad Menu handler
+    /// (`remoteBackCount`) and SwiftUI's `onExitCommand` — which can both fire
+    /// for a single press once the pause overlay re-enables focus routing.
+    /// Debounce so one physical press is one toggle.
+    private func handleMenuPress() {
+        // Before the core is running (loading or the resume prompt), Menu backs
+        // out to the library as it always has. Once running, Menu toggles pause.
+        guard startupPhase == .running else {
+            endSession()
+            return
+        }
+        switch pauseState.menuPress() {
+        case .pause: pauseGameplay()
+        case .resume: resumeGameplay()
+        case .ignored: break
+        }
+    }
+
+    private func pauseGameplay() {
+        guard !pauseState.isPaused else { return }
+        pauseState.setPaused(true)
+        recordActiveTick()
+        // Hand input back to the focus engine so the overlay is navigable by the
+        // remote and any connected gamepad; emulation frames stop advancing.
+        controllerRouting.endGameplay()
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .resume
+        }
+    }
+
+    private func resumeGameplay() {
+        guard pauseState.isPaused else { return }
+        showingResetConfirmation = false
+        pauseState.setPaused(false)
+        // Drop any input pressed while navigating the overlay so it does not
+        // leak into the first resumed frame, then reclaim direct gamepad input.
+        _ = controllerInput.consumePendingShortcutActions()
+        controllerInput.prepareForGameplay()
+        controllerRouting.beginGameplay()
+        gameIsFocused = true
+        beginPlayTiming()
+    }
+
+    /// Swap the overlay to its destructive-reset confirmation, defaulting focus
+    /// to the safe Cancel action once that button exists.
+    private func presentResetConfirmation() {
+        showingResetConfirmation = true
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .resume
+        }
+    }
+
+    private func dismissResetConfirmation() {
+        showingResetConfirmation = false
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .reset
+        }
+    }
+
+    private func performReset() {
+        session?.reset()
+        showingResetConfirmation = false
+        refreshDisplay()
+        resumeGameplay()
+        showShortcutStatus("Game reset")
+    }
+
     private func createSavePoint() {
         guard let session else { return }
         do {
@@ -1109,6 +1232,43 @@ private struct LibraryGameView: View {
             try? await Task.sleep(for: .seconds(2))
             if shortcutStatusID == statusID { shortcutStatus = nil }
         }
+    }
+
+    @ViewBuilder private var pauseOverlay: some View {
+        VStack(spacing: 20) {
+            Text(showingResetConfirmation ? "Reset Game?" : "Paused")
+                .font(.title2.bold())
+            if showingResetConfirmation {
+                Text("This restarts \(game.displayName) from the beginning. Unsaved progress is lost.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                VStack(spacing: 14) {
+                    Button("Reset", role: .destructive) { performReset() }
+                        .focused($pauseFocus, equals: .reset)
+                    Button("Cancel") { dismissResetConfirmation() }
+                        .focused($pauseFocus, equals: .resume)
+                }
+                .padding(.top, 8)
+            } else {
+                Text(game.displayName)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                VStack(spacing: 14) {
+                    Button("Resume") { resumeGameplay() }
+                        .focused($pauseFocus, equals: .resume)
+                    Button("Reset") { presentResetConfirmation() }
+                        .focused($pauseFocus, equals: .reset)
+                    Button("Exit", role: .destructive) { endSession() }
+                        .focused($pauseFocus, equals: .exit)
+                }
+                .padding(.top, 8)
+            }
+        }
+        .padding(32)
+        .frame(maxWidth: 520)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityIdentifier("gameplay-pause-overlay")
     }
 
     @ViewBuilder private var resumeChoicePrompt: some View {

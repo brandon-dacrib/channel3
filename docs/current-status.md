@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** July 23, 2026
+**Updated:** July 24, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -113,6 +113,13 @@ video frames, controller input, and audio submission.
   Gameplay also supports adjustable two-button shortcuts for exit, creating a
   persistent save point, and loading that save point; shortcut buttons are suppressed
   from the core while their chord is held, following each button's current mapping.
+- An in-gameplay pause overlay. The Apple TV remote's Menu button pauses a running
+  game and shows Resume, Reset (with a destructive confirmation), and Exit; pressing
+  Menu again resumes. While paused, emulation frames stop advancing and active-play
+  time does not accumulate, and input is handed back to the focus engine so the overlay
+  is navigable by the remote or a gamepad. The gamepad B button still never leaves the
+  app — only Exit (or the exit chord) ends gameplay. Menu still backs out to the library
+  during loading and the resume prompt, before the core is running.
 - tvOS input ownership routing through a root `GCEventViewController`: gameplay uses
   direct Game Controller input, while library/settings use normal tvOS focus routing.
 - The Apple TV remote remains the intended back/exit path during gameplay; gamepad B
@@ -141,6 +148,36 @@ on a real Apple TV, so this is treated as simulator-only host behavior rather th
 hardware or app-level mapping defect.
 
 ## Verification performed
+
+### In-gameplay pause overlay, build 29 (July 24, 2026)
+
+Gameplay had no explicit control plane: the remote's Menu button (and the exit chord)
+ended the session immediately, with no way to pause, restart, or intentionally quit
+from a menu. Menu now toggles an overlay offering Resume, Reset (with a destructive
+confirmation defaulting focus to Cancel), and Exit.
+
+The paused flag lives in a pure `GameplayPauseState` value type. The Menu press reaches
+the gameplay view on two independent paths — the microGamepad Menu handler
+(`remoteBackCount`) and SwiftUI's `onExitCommand`, both active once the overlay
+re-enables focus routing — so `GameplayPauseState` debounces (0.3 s) to make one physical
+press exactly one pause/resume decision, and owns the flag so the view drives frame
+advance, active-play timing, and focus from a single source of truth. Pausing calls
+`ControllerRoutingCoordinator.endGameplay()` so the overlay is navigable by the remote or
+a gamepad, stops advancing frames, and excludes paused wall-clock from the reported
+active-play duration; resuming discards any input pressed while navigating the overlay,
+reclaims direct gamepad input, and re-enters direct routing. Reset calls
+`LibretroSession.reset()` (`retro_reset`). Before the core is running, Menu still backs
+out to the library as before. "Change Controller" was intentionally deferred to the
+input-architecture hardening (Next steps #5), which owns controller assignment.
+
+Verified: `xcodebuild … -only-testing:Romm5TVTests/GameplayPauseStateTests test` on
+Apple TV 4K (3rd generation) — 5 new `GameplayPauseStateTests` pass (first-press pauses,
+same-press second delivery within the debounce is ignored, a press after the debounce
+resumes, distinct presses toggle pause/resume, starts unpaused), and the full app target
+compiles and installs on the simulator. Real-hardware qualification of the overlay
+(remote Menu pause/resume, gamepad navigation of the overlay, Reset, and Exit on a
+physical Apple TV with a controller) is still outstanding, consistent with the rest of
+the controller/gameplay plane.
 
 ### Zipped ROM handling, build 28 (July 23, 2026)
 
@@ -770,9 +807,10 @@ before handing content to the core)._
    connect/disconnect and resume behavior, plus the build-25 button-remapping UI with a
    physical controller (real-hardware qualification of remapped input is still outstanding).
    Runnable checklist: [`controller-hardware-test.md`](controller-hardware-test.md).
-3. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
-   Reset (with confirmation), Change Controller, and Exit. Keep the remote Back route
-   available without allowing a gamepad face button to leave the app.
+3. **Finish the gameplay control plane.** The pause overlay (Resume, Reset with
+   confirmation, Exit; remote Back preserved, gamepad B never leaves the app) shipped in
+   build 29. Remaining: qualify it on a physical Apple TV, and revisit "Change Controller"
+   once controller assignment is reworked in #5.
 4. **Complete the audio/device spike.** Confirm audible output, route changes,
    interruption behavior, and repeated launch/exit stability on real Apple TV.
 5. **Harden shared input architecture.** Replace the prototype provider with the

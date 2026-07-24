@@ -769,6 +769,7 @@ before handing content to the core)._
    Start, Select, remote Back, and the rule that B never exits gameplay. Exercise
    connect/disconnect and resume behavior, plus the build-25 button-remapping UI with a
    physical controller (real-hardware qualification of remapped input is still outstanding).
+   Runnable checklist: [`controller-hardware-test.md`](controller-hardware-test.md).
 3. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
    Reset (with confirmation), Change Controller, and Exit. Keep the remote Back route
    available without allowing a gamepad face button to leave the app.
@@ -777,7 +778,9 @@ before handing content to the core)._
 5. **Harden shared input architecture.** Replace the prototype provider with the
    registry, normalized snapshots, neutral-input latch, mapping persistence by
    controller layout family, and automated mapping tests described in
-   [`controller-support.md`](controller-support.md).
+   [`controller-support.md`](controller-support.md). Mapping-persistence redesign
+   (key by platform button-set × controller family, not per core):
+   [`controller-mapping-schema.md`](controller-mapping-schema.md).
 6. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
    details, choose a compatible file/core, then connect Play to session-scoped acquisition.
 7. **Extract shared features into the iOS/iPadOS shell.** The iOS target still stops at a

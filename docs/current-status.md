@@ -221,8 +221,23 @@ there until a full release, and the script was renamed
 `Scripts/bump-build-number.sh` and reduced to owning the build number only. A
 24–48 h review hold per build was not worth distinguishable TestFlight version
 strings while builds ship this frequently. Build 30 remains in App Store Connect
-as version 1.30 with both groups attached; the next upload will be build 31
-under version 1.0 again.
+as version 1.30 with both groups attached.
+
+### Build 31 (July 24, 2026)
+
+The first build under the restored scheme, and a deliberate test of it: no
+behavior change, only `CURRENT_PROJECT_VERSION` 30 → 31 with `MARKETING_VERSION`
+held at 1.0. The Release archive passed both core-dSYM gates (24 core dSYMs plus
+the app dSYM) and carries `CFBundleShortVersionString` 1.0 /
+`CFBundleVersion` 31; it was exported/uploaded from pushed commit `474d24b` and
+the upload reported "Upload succeeded" with no missing-dSYM or `Upload Symbols
+Failed` warning.
+
+**App Store Connect accepts a lower marketing version with a higher build
+number.** This was the open risk when reverting: build 31 (version 1.0) uploaded
+cleanly after build 30 (version 1.30). Only build-number uniqueness is enforced,
+so the revert costs nothing at upload time and build 31 files under the existing
+"Version 1.0" heading.
 
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 

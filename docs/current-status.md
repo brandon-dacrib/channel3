@@ -239,6 +239,22 @@ cleanly after build 30 (version 1.30). Only build-number uniqueness is enforced,
 so the revert costs nothing at upload time and build 31 files under the existing
 "Version 1.0" heading.
 
+**The revert works as intended.** Build 31 was attached to both the internal
+(`romm5 Internal`, 1 tester) and external (`external testers`, 6 testers) groups
+and reached status **"Testing"** within seconds — no Beta App Review hold,
+exactly as builds 27–29 behaved and in direct contrast to build 30. Sharing the
+already-approved 1.0 version is what buys that. External distribution again
+knowingly overrides the STOP-SHIP gate in
+[`app-store-release-gates.md`](app-store-release-gates.md) at the maintainer's
+direction; its exit evidence remains unmet (no counsel opinion on the
+combined-work/"further restrictions" questions, no durable public exact-source
+URL in metadata, no written RomM trademark/isotipo grant). Public App Store
+release was not undertaken.
+
+Build 30 was pulled from review at the maintainer's direction and is back to
+"Ready to Submit", so version 1.30 never reached testers and cannot appear to
+supersede build 31. It remains in App Store Connect as the only 1.30 build.
+
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 
 Gameplay had no explicit control plane: the remote's Menu button (and the exit chord)

@@ -179,6 +179,13 @@ compiles and installs on the simulator. Real-hardware qualification of the overl
 physical Apple TV with a controller) is still outstanding, consistent with the rest of
 the controller/gameplay plane.
 
+The Release archive passed both core-dSYM gates (24 core dSYMs plus the app dSYM) and
+was exported/uploaded to App Store Connect as build 29 from pushed commit `1f9a041`; the
+upload phase reported "Upload succeeded" with no missing-dSYM or symbol-upload warning.
+Internal TestFlight distribution only — external TestFlight and App Store distribution
+remain blocked by the release gates ([`app-store-release-gates.md`](app-store-release-gates.md),
+[`app-store-license-review.md`](app-store-license-review.md)).
+
 ### Zipped ROM handling, build 28 (July 23, 2026)
 
 RomM stores whatever the user uploaded, so many library entries are `.zip` files.

@@ -735,8 +735,11 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   acquisition and gameplay work. Battery-save (SRAM) sync, save-state (`/api/states`)
   sync, play-session/play-history writes, and device-aware negotiation are all
   implemented and shipped (builds 15–27); tvOS session files are session-scoped and
-  cleaned up automatically. The open thread here is the GB/GBA launch crash suspected
-  in the save-state resume path — see Next steps #1.
+  cleaned up automatically. The GB/GBA "launch crash" was resolved in build 28: RomM
+  serves many library files as `.zip`, and the download went straight into
+  `retro_load_game`, which has no unarchiver, so every zipped game failed. The launch
+  path now expands the playable entry (`Romm5Domain.ROMArchive`) before handing content
+  to the core — see [`rom-acquisition-and-storage.md`](workstreams/rom-acquisition-and-storage.md).
 - Hostname discovery depends on the LAN resolving `romm` through a DHCP-provided DNS
   search domain or publishing `romm.local` through mDNS. A Docker
   `container_name: romm` alone is only a Docker-network name and does not advertise
@@ -752,39 +755,32 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 ## Next steps
 
 _Completed and removed from this list: bundled-core dSYM generation/archival (done in
-build 23), and saves + play-history sync (SRAM, save-state, sessions — builds 15–27).
-The active investigation is the GB/GBA launch crash (#1)._
+build 23), saves + play-history sync (SRAM, save-state, sessions — builds 15–27), and
+the GB/GBA "launch crash" (build 28 — zipped ROMs went straight into `retro_load_game`,
+which has no unarchiver; the launch path now expands archives via `Romm5Domain.ROMArchive`
+before handing content to the core)._
 
-1. **Resolve the GB/GBA launch crash.** On-device `ServerRomGameplayTests` (build 27)
-   proved Gambatte (GB/GBC) and mGBA (GBA) render 180 real-ROM frames without crashing,
-   so this is **not** a general core fault. The untested suspects are the save-state
-   resume path (`prepareStateResume` → RASTATE unwrap → `retro_unserialize`/`loadState`)
-   and specific commercial ROM content. Next: extend the on-device suite to pull a real
-   RomM save state for a GB/GBA title and exercise the resume path, and/or capture a
-   symbolicated crash log from an affected launch (now feasible since build 23's core
-   dSYMs). See [`on-device-testing.md`](on-device-testing.md) and the
-   `gb-gba-launch-crash-investigation` learning.
-2. **Re-test controller capture in the updated simulator build.** In Controller
+1. **Re-test controller capture in the updated simulator build.** In Controller
    Mapping, choose Detect Select and press the intended `-`/View control. Record the
    raw callback count, element name, and whether a binding is selected. If it remains
    absent, capture the exact controller model and test its supported connection/profile
    mode; do not treat the Share/Capture control as Select.
-3. **Run the controller test on a physical Apple TV.** Confirm A/B/X/Y, D-pad,
+2. **Run the controller test on a physical Apple TV.** Confirm A/B/X/Y, D-pad,
    Start, Select, remote Back, and the rule that B never exits gameplay. Exercise
    connect/disconnect and resume behavior, plus the build-25 button-remapping UI with a
    physical controller (real-hardware qualification of remapped input is still outstanding).
-4. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
+3. **Finish the gameplay control plane.** Add an explicit pause overlay with Resume,
    Reset (with confirmation), Change Controller, and Exit. Keep the remote Back route
    available without allowing a gamepad face button to leave the app.
-5. **Complete the audio/device spike.** Confirm audible output, route changes,
+4. **Complete the audio/device spike.** Confirm audible output, route changes,
    interruption behavior, and repeated launch/exit stability on real Apple TV.
-6. **Harden shared input architecture.** Replace the prototype provider with the
+5. **Harden shared input architecture.** Replace the prototype provider with the
    registry, normalized snapshots, neutral-input latch, mapping persistence by
    controller layout family, and automated mapping tests described in
    [`controller-support.md`](controller-support.md).
-7. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
+6. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
    details, choose a compatible file/core, then connect Play to session-scoped acquisition.
-8. **Extract shared features into the iOS/iPadOS shell.** The iOS target still stops at a
+7. **Extract shared features into the iOS/iPadOS shell.** The iOS target still stops at a
    thin shell; port the tvOS library and gameplay UI onto the shared packages.
 
 ## Local-content rule

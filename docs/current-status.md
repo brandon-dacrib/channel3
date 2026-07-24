@@ -149,23 +149,26 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
-### Marketing version derived from the build number, build 30 (July 24, 2026)
+### Build-number automation, and why the version stays 1.0, build 30 (July 24, 2026)
 
-Every build so far shipped as marketing version 1.0, so App Store Connect listed
-29 builds that were indistinguishable by version and step 3 of the release
-workflow was a hand edit of two `CURRENT_PROJECT_VERSION` lines. The marketing
-version is now derived from the build number: build 30 ships as version 1.30.
+Step 3 of the release workflow was a hand edit of two `CURRENT_PROJECT_VERSION`
+lines, and every build shipped as marketing version 1.0, so App Store Connect
+listed 29 builds indistinguishable by version. Build 30 tried deriving the
+marketing version from the build number — it shipped as 1.30 — and that
+experiment was **reverted**: see "Cost that reverted the version scheme" below.
+The build-number automation was kept.
 
-`Scripts/bump-build-version.sh` owns both numbers. It reads
-`CURRENT_PROJECT_VERSION` and `MARKETING_VERSION` from every configuration in
-`Romm5TV.xcodeproj`, refuses to proceed unless the configurations agree,
-increments the build (or takes `--set BUILD`), and writes
-`<existing major>.<build>` as the marketing version to both the tvOS project and
-`project-ios.yml`, then regenerates `Romm5iOS.xcodeproj` — so the iOS shell no
-longer defaults to 1.0/1. `--check` gates an archive on the two already being in
-step, `--dry-run` previews, and lowering the build number is refused because App
-Store Connect build numbers are never reused. `Romm5TV/Info.plist` already reads
-both values from the build settings, so no plist change was needed.
+`Scripts/bump-build-number.sh` owns `CURRENT_PROJECT_VERSION` and deliberately
+never touches `MARKETING_VERSION`. It reads both settings from every
+configuration in `Romm5TV.xcodeproj`, refuses to proceed unless the
+configurations agree, increments the build (or takes `--set BUILD`), writes it
+to the tvOS project and `project-ios.yml`, then regenerates
+`Romm5iOS.xcodeproj` — so the iOS shell tracks the same build number instead of
+defaulting to 1. `--check` verifies the tvOS project and the iOS spec agree and
+gates an archive; `--dry-run` previews; reusing or lowering the build number is
+refused because App Store Connect build numbers are never reused.
+`Romm5TV/Info.plist` already reads both values from the build settings, so no
+plist change was needed.
 
 Adding the version settings to `project-ios.yml` also required correcting spec
 drift: commit `5fcb28b` hand-edited the generated `Romm5iOS.xcodeproj` to rename
@@ -175,16 +178,17 @@ FCEumm embed, so the spec now describes that phase (`basedOnDependencyAnalysis:
 false` plus both core output paths) and regenerates byte-identically apart from
 the version settings.
 
-Verified: `Scripts/test-bump-build-version.sh` passes — it exercises the script
+Verified: `Scripts/test-bump-build-number.sh` passes — it exercises the script
 against copies of the real project files (increment, `--set`, `--dry-run` leaves
 files untouched, both configurations rewritten rather than only the first match,
-`--check`, refusal to lower the build, and refusal when configurations
-disagree); it now runs first in `Scripts/ci-build.sh`. `swift test
---package-path Packages/Romm5Shared` passes (20 tests, 2 suites). The bump
-itself moved both projects from build 29/1.0 to build 30/1.30, `--check`
-confirms agreement, and a Debug simulator build of Romm5TV succeeds with the
-built `Romm5TV.app` reporting `CFBundleShortVersionString` 1.30 and
-`CFBundleVersion` 30.
+`MARKETING_VERSION` left untouched at both 1.0 and a non-1.0 value, `--check`,
+refusal to reuse or lower the build, refusal on a stale iOS spec, and refusal
+when configurations disagree); it now runs first in `Scripts/ci-build.sh`.
+`swift test --package-path Packages/Romm5Shared` passes (20 tests, 2 suites).
+The build-30 archive was produced while the derived-version scheme was still in
+place, and a Debug simulator build of Romm5TV at that point reported
+`CFBundleShortVersionString` 1.30 / `CFBundleVersion` 30. After the revert both
+projects read version 1.0, build 30, and `--check` confirms agreement.
 
 The Release archive passed both core-dSYM gates (24 core dSYMs plus the app
 dSYM) and carries `CFBundleShortVersionString` 1.30 / `CFBundleVersion` 30 —
@@ -204,15 +208,21 @@ remains unmet (no counsel opinion on the combined-work/"further restrictions"
 questions, no durable public exact-source URL in metadata, no written RomM
 trademark/isotipo grant). Public App Store release was not undertaken.
 
-**New cost this change introduces:** build 30 sits at **"Waiting for Review"**
-rather than going straight to "Testing". Builds 27–29 all reported version 1.0,
-so each rode the existing Beta App Review approval for that version and reached
-external testers within seconds; changing the marketing version makes Apple
-treat 1.30 as a new version needing a fresh Beta App Review (typically
-24–48 h). Internal testers are unaffected — internal testing needs no review.
-Expect this per-version review wait on every future build now that the version
-advances with the build number; if a build must reach external testers
-immediately, that trade has to be weighed against the version clarity.
+**Cost that reverted the version scheme:** build 30 landed at **"Waiting for
+Review"** rather than going straight to "Testing". Builds 27–29 all reported
+version 1.0, so each rode the existing Beta App Review approval for that version
+and reached external testers within seconds; changing the marketing version made
+Apple treat 1.30 as a new version needing a fresh Beta App Review (typically
+24–48 h). Internal testers were unaffected — internal testing needs no review.
+
+At the maintainer's direction, the derived-version scheme was therefore reverted
+the same day: `MARKETING_VERSION` returns to 1.0 in both projects and stays
+there until a full release, and the script was renamed
+`Scripts/bump-build-number.sh` and reduced to owning the build number only. A
+24–48 h review hold per build was not worth distinguishable TestFlight version
+strings while builds ship this frequently. Build 30 remains in App Store Connect
+as version 1.30 with both groups attached; the next upload will be build 31
+under version 1.0 again.
 
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 

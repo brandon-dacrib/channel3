@@ -177,7 +177,7 @@ platform-runtime failures.
   Xcode's archive output and fails when UUIDs differ. This resolves the
   per-framework `Upload Symbols Failed` warnings seen through build 22 and
   restores useful symbolication for crashes inside a bundled core.
-- TestFlight flow: run `Scripts/bump-build-version.sh`, archive Release for
+- TestFlight flow: run `Scripts/bump-build-number.sh`, archive Release for
   `generic/platform=tvOS`, then `xcodebuild -exportArchive` with
   `.build/ExportOptions.plist` (`method=app-store-connect`,
   `destination=upload`, automatic signing).

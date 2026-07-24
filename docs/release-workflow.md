@@ -10,22 +10,26 @@ of a release for a particular change; otherwise use this checklist.
    indicate a new defect. Before archiving, run
    `Scripts/test-core-dsym-pipeline.sh` and
    `Scripts/verify-core-dsyms.sh --artifacts .build/cores`.
-3. Run `bash Scripts/bump-build-version.sh`. It increments
-   `CURRENT_PROJECT_VERSION` in both Debug and Release settings, sets
-   `MARKETING_VERSION` to `<major>.<build>` so build 30 ships as version 1.30,
-   updates `project-ios.yml`, and regenerates `Romm5iOS.xcodeproj`. Never edit
-   either number by hand and never reuse an App Store Connect build number.
-   `--dry-run` previews the numbers; `--set BUILD` jumps to an explicit build
-   after a rejected upload; `--check` verifies the two are already in step.
-   Because each build now carries a new marketing version, Apple requires a
-   fresh Beta App Review (typically 24–48 h) before it reaches *external*
-   testers; internal testing is unaffected.
+3. Run `bash Scripts/bump-build-number.sh`. It increments
+   `CURRENT_PROJECT_VERSION` in both Debug and Release settings, updates
+   `project-ios.yml`, and regenerates `Romm5iOS.xcodeproj`. Never edit the build
+   number by hand and never reuse an App Store Connect build number. `--dry-run`
+   previews; `--set BUILD` jumps to an explicit build after a rejected upload;
+   `--check` verifies the tvOS project and the iOS spec agree.
+
+   **`MARKETING_VERSION` stays 1.0 until a full release** — the script never
+   touches it. A changed marketing version makes App Store Connect treat the
+   build as a new version and hold it for a fresh Beta App Review (~24–48 h)
+   before external testers can install it; builds that share an already-approved
+   version skip review and go live in seconds. Build 30 shipped as 1.30 and paid
+   that cost, which is why the scheme was reverted. Bump the marketing version
+   deliberately, at a real release, not per build.
 4. Review `git diff --check` and the complete diff, commit intentionally, and
    push the current upstream branch.
 5. Archive the committed revision for `generic/platform=tvOS` using automatic
    signing and archive/derived-data paths outside synced folders. Run
-   `Scripts/bump-build-version.sh --check` first; the archive must carry a
-   marketing version that matches its build number.
+   `Scripts/bump-build-number.sh --check` first, so the tvOS project and the
+   iOS spec cannot drift apart unnoticed.
 6. Before export, run
    `Scripts/verify-core-dsyms.sh --archive <path-to-Romm5TV.xcarchive>`. The
    archive must contain 25 matching, valid dSYM bundles: the app plus all 24

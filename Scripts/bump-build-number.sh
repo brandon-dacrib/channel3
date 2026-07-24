@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# Increments the build number and derives the marketing version from it, so an
-# upload is always version <major>.<build> (build 29 ships as version 1.29).
-# Keeps the tvOS project and the iOS XcodeGen spec on the same numbers.
+# Increments the build number for the next upload, across both tvOS
+# configurations and the iOS XcodeGen spec.
+#
+# It deliberately never touches MARKETING_VERSION. The marketing version stays
+# 1.0 until a full release: changing it makes App Store Connect treat the build
+# as a new version and hold it for a fresh Beta App Review (~24-48 h) before it
+# reaches external testers, which builds sharing an already-approved version
+# skip entirely. Build 30 shipped as 1.30 and paid that cost once; see
+# docs/current-status.md.
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,14 +17,14 @@ readonly ios_project="$project_root/Romm5iOS.xcodeproj"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: bump-build-version.sh [--set BUILD] [--check] [--dry-run]
+Usage: bump-build-number.sh [--set BUILD] [--check] [--dry-run] [--no-generate]
 
-  (no flags)    Increment the build number by one and set the marketing
-                version to <major>.<build>.
+  (no flags)    Increment the build number by one.
   --set BUILD   Use BUILD as the build number instead of incrementing.
-  --check       Verify every configuration agrees and the marketing version
-                already matches the build number. Changes nothing.
-  --dry-run     Print the numbers that would be written and stop.
+  --check       Verify every configuration agrees on the build number and the
+                marketing version, and that the iOS spec matches. Changes
+                nothing.
+  --dry-run     Print the number that would be written and stop.
   --no-generate Leave Romm5iOS.xcodeproj stale instead of regenerating it.
 EOF
   exit 64
@@ -65,16 +71,21 @@ require_single_value() {
   printf '%s' "$values"
 }
 
+spec_value() {
+  sed -nE "s/^[[:space:]]*$1: '?([^']+)'?[[:space:]]*$/\1/p" "$ios_spec"
+}
+
 current_build="$(require_single_value CURRENT_PROJECT_VERSION)"
 current_marketing="$(require_single_value MARKETING_VERSION)"
 [[ "$current_build" =~ ^[0-9]+$ ]] || { echo "CURRENT_PROJECT_VERSION is not an integer: $current_build" >&2; exit 1; }
-major="${current_marketing%%.*}"
-[[ "$major" =~ ^[0-9]+$ ]] || { echo "MARKETING_VERSION has no numeric major: $current_marketing" >&2; exit 1; }
 
 if [[ "$mode" == 'check' ]]; then
-  expected="$major.$current_build"
-  if [[ "$current_marketing" != "$expected" ]]; then
-    echo "Version $current_marketing does not match build $current_build (expected $expected)" >&2
+  if [[ "$(spec_value CURRENT_PROJECT_VERSION)" != "$current_build" ]]; then
+    echo "$ios_spec build $(spec_value CURRENT_PROJECT_VERSION) does not match $current_build" >&2
+    exit 1
+  fi
+  if [[ "$(spec_value MARKETING_VERSION)" != "$current_marketing" ]]; then
+    echo "$ios_spec version $(spec_value MARKETING_VERSION) does not match $current_marketing" >&2
     exit 1
   fi
   echo "OK: version $current_marketing, build $current_build"
@@ -86,35 +97,28 @@ if [[ -n "$explicit_build" ]]; then
 else
   new_build=$((current_build + 1))
 fi
-new_marketing="$major.$new_build"
 
-echo "version $current_marketing (build $current_build) -> version $new_marketing (build $new_build)"
+echo "build $current_build -> $new_build (version stays $current_marketing)"
 [[ "$dry_run" == 'no' ]] || exit 0
 
-if ((new_build < current_build)); then
-  echo "Refusing to lower the build number: App Store Connect build numbers are never reused" >&2
+if ((new_build <= current_build)); then
+  echo "Refusing to reuse or lower the build number: App Store Connect build numbers are never reused" >&2
   exit 1
 fi
 
-rewrite_setting() {
-  local file="$1" setting="$2" value="$3"
-  sed -i '' -E "s/^([[:space:]]*)$setting = [^;]+;/\1$setting = $value;/" "$file"
-}
-
-rewrite_setting "$tv_project" CURRENT_PROJECT_VERSION "$new_build"
-rewrite_setting "$tv_project" MARKETING_VERSION "$new_marketing"
-
+sed -i '' -E "s/^([[:space:]]*)CURRENT_PROJECT_VERSION = [^;]+;/\1CURRENT_PROJECT_VERSION = $new_build;/" "$tv_project"
 # The iOS project is generated, so the spec is the source of truth for it.
 sed -i '' -E "s/^([[:space:]]*)CURRENT_PROJECT_VERSION: .*/\1CURRENT_PROJECT_VERSION: $new_build/" "$ios_spec"
-sed -i '' -E "s/^([[:space:]]*)MARKETING_VERSION: .*/\1MARKETING_VERSION: '$new_marketing'/" "$ios_spec"
 
-if [[ "$(unique_setting_values CURRENT_PROJECT_VERSION)" != "$new_build" ]] ||
-  [[ "$(unique_setting_values MARKETING_VERSION)" != "$new_marketing" ]]; then
+if [[ "$(unique_setting_values CURRENT_PROJECT_VERSION)" != "$new_build" ]]; then
   echo "Failed to rewrite $tv_project" >&2
   exit 1
 fi
-grep -q "CURRENT_PROJECT_VERSION: $new_build\$" "$ios_spec" || { echo "Failed to rewrite $ios_spec" >&2; exit 1; }
-grep -q "MARKETING_VERSION: '$new_marketing'\$" "$ios_spec" || { echo "Failed to rewrite $ios_spec" >&2; exit 1; }
+if [[ "$(unique_setting_values MARKETING_VERSION)" != "$current_marketing" ]]; then
+  echo "MARKETING_VERSION changed unexpectedly in $tv_project" >&2
+  exit 1
+fi
+[[ "$(spec_value CURRENT_PROJECT_VERSION)" == "$new_build" ]] || { echo "Failed to rewrite $ios_spec" >&2; exit 1; }
 
 if [[ "$generate" == 'no' ]]; then
   :
@@ -125,4 +129,4 @@ else
   echo "xcodegen not installed: regenerate $(basename "$ios_project") before building iOS" >&2
 fi
 
-echo "Set version $new_marketing, build $new_build"
+echo "Set build $new_build, version $current_marketing"

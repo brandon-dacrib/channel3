@@ -186,6 +186,15 @@ confirms agreement, and a Debug simulator build of Romm5TV succeeds with the
 built `Romm5TV.app` reporting `CFBundleShortVersionString` 1.30 and
 `CFBundleVersion` 30.
 
+The Release archive passed both core-dSYM gates (24 core dSYMs plus the app
+dSYM) and carries `CFBundleShortVersionString` 1.30 / `CFBundleVersion` 30 —
+the first build whose App Store Connect version distinguishes it from its
+predecessors. It was exported/uploaded to App Store Connect from pushed commit
+`5cc8049`; the upload reported "Upload succeeded" with no missing-dSYM or
+`Upload Symbols Failed` warning. This upload is internal TestFlight
+qualification of the versioning change itself; it carries no behavior change
+beyond the version string.
+
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 
 Gameplay had no explicit control plane: the remote's Menu button (and the exit chord)

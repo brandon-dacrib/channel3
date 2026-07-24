@@ -10,12 +10,19 @@ of a release for a particular change; otherwise use this checklist.
    indicate a new defect. Before archiving, run
    `Scripts/test-core-dsym-pipeline.sh` and
    `Scripts/verify-core-dsyms.sh --artifacts .build/cores`.
-3. Increment `CURRENT_PROJECT_VERSION` in both Debug and Release settings. Never
-   reuse an App Store Connect build number.
+3. Run `bash Scripts/bump-build-version.sh`. It increments
+   `CURRENT_PROJECT_VERSION` in both Debug and Release settings, sets
+   `MARKETING_VERSION` to `<major>.<build>` so build 30 ships as version 1.30,
+   updates `project-ios.yml`, and regenerates `Romm5iOS.xcodeproj`. Never edit
+   either number by hand and never reuse an App Store Connect build number.
+   `--dry-run` previews the numbers; `--set BUILD` jumps to an explicit build
+   after a rejected upload; `--check` verifies the two are already in step.
 4. Review `git diff --check` and the complete diff, commit intentionally, and
    push the current upstream branch.
 5. Archive the committed revision for `generic/platform=tvOS` using automatic
-   signing and archive/derived-data paths outside synced folders.
+   signing and archive/derived-data paths outside synced folders. Run
+   `Scripts/bump-build-version.sh --check` first; the archive must carry a
+   marketing version that matches its build number.
 6. Before export, run
    `Scripts/verify-core-dsyms.sh --archive <path-to-Romm5TV.xcarchive>`. The
    archive must contain 25 matching, valid dSYM bundles: the app plus all 24

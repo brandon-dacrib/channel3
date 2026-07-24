@@ -149,6 +149,43 @@ hardware or app-level mapping defect.
 
 ## Verification performed
 
+### Marketing version derived from the build number, build 30 (July 24, 2026)
+
+Every build so far shipped as marketing version 1.0, so App Store Connect listed
+29 builds that were indistinguishable by version and step 3 of the release
+workflow was a hand edit of two `CURRENT_PROJECT_VERSION` lines. The marketing
+version is now derived from the build number: build 30 ships as version 1.30.
+
+`Scripts/bump-build-version.sh` owns both numbers. It reads
+`CURRENT_PROJECT_VERSION` and `MARKETING_VERSION` from every configuration in
+`Romm5TV.xcodeproj`, refuses to proceed unless the configurations agree,
+increments the build (or takes `--set BUILD`), and writes
+`<existing major>.<build>` as the marketing version to both the tvOS project and
+`project-ios.yml`, then regenerates `Romm5iOS.xcodeproj` — so the iOS shell no
+longer defaults to 1.0/1. `--check` gates an archive on the two already being in
+step, `--dry-run` previews, and lowering the build number is refused because App
+Store Connect build numbers are never reused. `Romm5TV/Info.plist` already reads
+both values from the build settings, so no plist change was needed.
+
+Adding the version settings to `project-ios.yml` also required correcting spec
+drift: commit `5fcb28b` hand-edited the generated `Romm5iOS.xcodeproj` to rename
+the core-embed phase, mark it always-out-of-date, and add the FCEumm output
+path, without updating the spec. Regenerating would have silently dropped the
+FCEumm embed, so the spec now describes that phase (`basedOnDependencyAnalysis:
+false` plus both core output paths) and regenerates byte-identically apart from
+the version settings.
+
+Verified: `Scripts/test-bump-build-version.sh` passes — it exercises the script
+against copies of the real project files (increment, `--set`, `--dry-run` leaves
+files untouched, both configurations rewritten rather than only the first match,
+`--check`, refusal to lower the build, and refusal when configurations
+disagree); it now runs first in `Scripts/ci-build.sh`. `swift test
+--package-path Packages/Romm5Shared` passes (20 tests, 2 suites). The bump
+itself moved both projects from build 29/1.0 to build 30/1.30, `--check`
+confirms agreement, and a Debug simulator build of Romm5TV succeeds with the
+built `Romm5TV.app` reporting `CFBundleShortVersionString` 1.30 and
+`CFBundleVersion` 30.
+
 ### In-gameplay pause overlay, build 29 (July 24, 2026)
 
 Gameplay had no explicit control plane: the remote's Menu button (and the exit chord)

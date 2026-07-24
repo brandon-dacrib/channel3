@@ -19,14 +19,19 @@ targets:
       - package: Romm5Shared
         product: Romm5API
     preBuildScripts:
-      - name: Embed Gambatte core
+      - name: Embed Bundled Libretro Cores
         script: bash "$PROJECT_DIR/Scripts/embed-ios-libretro-cores.sh"
+        basedOnDependencyAnalysis: false
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/GambatteCore.framework/GambatteCore
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/FCEummCore.framework/FCEummCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: games.romm.romm5.ios
         PRODUCT_NAME: Romm5iOS
+        # Both values are maintained by Scripts/bump-build-version.sh.
+        CURRENT_PROJECT_VERSION: 30
+        MARKETING_VERSION: '1.30'
         SWIFT_VERSION: 6.0
         TARGETED_DEVICE_FAMILY: '1,2'
         GENERATE_INFOPLIST_FILE: YES

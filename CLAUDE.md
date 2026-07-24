@@ -34,6 +34,10 @@ bash Scripts/build-gambatte-core.sh   # GB/GBC
 bash Scripts/build-fceumm-core.sh     # NES
 bash Scripts/build-blastem-core.sh    # Genesis/Mega Drive
 bash Scripts/build-libretro-cores.sh  # all other cores, including bsnes and Gearsystem
+
+# Bump the build number for a release; the marketing version follows it
+# (build 30 ships as version 1.30). Never edit either number by hand.
+bash Scripts/bump-build-version.sh            # --dry-run, --set BUILD, --check
 ```
 
 ## Fix completion

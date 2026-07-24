@@ -81,7 +81,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = B9C4FEE8F7A3898B0D929345 /* Build configuration list for PBXNativeTarget "Romm5iOS" */;
 			buildPhases = (
-				2E7D305480B395009E2C9FB1 /* Embed Gambatte core */,
+				CEF61B3B6A7A712D4464B4F1 /* Embed Bundled Libretro Cores */,
 				EFBF1BFF4D9EA125EBB18B46 /* Sources */,
 				67DFD7E6EAA46C9D044B9E1D /* Frameworks */,
 			);
@@ -137,7 +137,7 @@
 /* End PBXProject section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		2E7D305480B395009E2C9FB1 /* Embed Bundled Libretro Cores */ = {
+		CEF61B3B6A7A712D4464B4F1 /* Embed Bundled Libretro Cores */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -234,6 +234,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -243,6 +244,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.30;
 				PRODUCT_BUNDLE_IDENTIFIER = games.romm.romm5.ios;
 				PRODUCT_NAME = Romm5iOS;
 				SDKROOT = iphoneos;
@@ -320,6 +322,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -329,6 +332,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.30;
 				PRODUCT_BUNDLE_IDENTIFIER = games.romm.romm5.ios;
 				PRODUCT_NAME = Romm5iOS;
 				SDKROOT = iphoneos;

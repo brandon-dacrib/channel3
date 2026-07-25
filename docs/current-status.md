@@ -310,8 +310,25 @@ The Release archive passed both core-dSYM gates (24 core dSYMs plus the app
 dSYM) and carries `CFBundleShortVersionString` 1.0 / `CFBundleVersion` 32; it
 was exported and uploaded to App Store Connect from pushed commit `05f23cd`,
 and the upload phase reported "Upload succeeded" with no missing-dSYM and no
-`Upload Symbols Failed` warning. TestFlight group distribution for build 32 had
-not been performed at the time of this entry.
+`Upload Symbols Failed` warning.
+
+Build 32 was attached to both the internal (`romm5 Internal`) and external
+(`external testers`, 7 testers) groups and reached status **"Testing"** within
+seconds — 8 invites, no Beta App Review hold, matching builds 27–29 and 31 and
+confirming again that sharing the already-approved 1.0 marketing version is what
+avoids the 24–48 h review that build 30 incurred as 1.30. Tester-facing **What to
+Test** notes were set on the build, covering the detail screen, the file picker,
+download progress with Cancel, and the shaded unplayable cards, and stating
+plainly that none of it has been qualified on real Apple TV hardware — focus
+behavior leaving the detail screen, focus movement past greyed-out cards, and LAN
+download progress are called out as the most useful things for testers to report.
+
+External distribution again knowingly overrides the STOP-SHIP gate in
+[`app-store-release-gates.md`](app-store-release-gates.md) at the maintainer's
+explicit direction; that gate's exit evidence remains unmet (no counsel opinion
+on the combined-work/"further restrictions" questions, no durable public
+exact-source URL referenced in metadata, no written RomM trademark/isotipo
+grant). Public App Store release is a separate step and was not undertaken.
 
 ### Build 31 (July 24, 2026)
 

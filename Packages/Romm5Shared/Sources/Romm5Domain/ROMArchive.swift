@@ -84,8 +84,10 @@ public struct ROMArchive {
     private let limits: Limits
 
     /// File extensions that never name playable content, so they are ignored
-    /// when picking an entry out of a multi-file archive.
-    private static let ignoredExtensions: Set<String> = [
+    /// when picking an entry out of a multi-file archive. Also used by the ROM
+    /// detail screen to keep manuals and cover scans out of the file picker, so
+    /// both selection paths agree on what counts as content.
+    public static let ignoredExtensions: Set<String> = [
         "txt", "nfo", "diz", "md", "html", "htm", "url", "log",
         "jpg", "jpeg", "png", "gif", "bmp", "pdf",
         "sfv", "md5", "sha1", "xml", "dat", "ds_store"
@@ -94,7 +96,7 @@ public struct ROMArchive {
     /// Descriptor formats that name their own companion files. When one of
     /// these is selected the whole archive is expanded so the referenced
     /// tracks land beside it.
-    private static let descriptorExtensions: Set<String> = [
+    public static let descriptorExtensions: Set<String> = [
         "cue", "m3u", "m3u8", "gdi", "ccd", "toc", "pbp"
     ]
 

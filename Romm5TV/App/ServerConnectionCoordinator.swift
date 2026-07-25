@@ -543,12 +543,21 @@ final class ServerConnectionCoordinator: ObservableObject {
         return nil
     }
 
-    func romURL(for game: RomMGame, core: BundledLibretroCore) async throws -> URL {
+    /// Acquires `file` and returns something the core can actually open.
+    ///
+    /// `file` is supplied by the caller rather than inferred: a RomM entry can
+    /// hold several files (multi-disc sets, a ROM shipped beside its manual),
+    /// and which one to boot is a user-visible choice made on the ROM detail
+    /// screen. `progress` reports the download as a 0...1 fraction and is called
+    /// off the main actor.
+    func romURL(
+        for game: RomMGame,
+        file: RomMGameFile,
+        core: BundledLibretroCore,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> URL {
         guard let session, let origin = sessionOrigin else {
             throw RomMAPIError.network("Pair this Apple TV to launch games.")
-        }
-        guard let file = game.launchFile else {
-            throw RomMAPIError.invalidPayload
         }
 
         let cacheDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -560,13 +569,31 @@ final class ServerConnectionCoordinator: ObservableObject {
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         let safeName = file.fileName.replacingOccurrences(of: "/", with: "-")
         let localURL = cacheDirectory.appending(path: "\(file.id)-\(safeName)", directoryHint: .notDirectory)
-        if !FileManager.default.fileExists(atPath: localURL.path) {
-            let data = try await libraryService.romFile(
-                origin: origin,
-                accessToken: session.accessToken,
-                game: game
+        if FileManager.default.fileExists(atPath: localURL.path) {
+            progress(1)
+        } else {
+            // Stream to a sibling and move it into place only once complete. A
+            // cancelled or failed transfer must never leave a truncated file
+            // that the existence check above would then treat as a cached ROM.
+            let partialURL = cacheDirectory.appending(
+                path: "\(file.id)-\(safeName).partial",
+                directoryHint: .notDirectory
             )
-            try data.write(to: localURL, options: .atomic)
+            try? FileManager.default.removeItem(at: partialURL)
+            do {
+                try await libraryService.downloadROMFile(
+                    origin: origin,
+                    accessToken: session.accessToken,
+                    file: file,
+                    to: partialURL,
+                    progress: progress
+                )
+            } catch {
+                try? FileManager.default.removeItem(at: partialURL)
+                throw error
+            }
+            try? FileManager.default.removeItem(at: localURL)
+            try FileManager.default.moveItem(at: partialURL, to: localURL)
         }
 
         return try Self.playableURL(

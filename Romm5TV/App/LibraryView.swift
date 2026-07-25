@@ -70,17 +70,94 @@ public struct GameplayPauseState: Equatable {
     }
 }
 
+/// Drives one ROM acquisition for the detail screen: download, archive
+/// expansion, and the failure/cancel paths around them.
+///
+/// This is a reference type rather than view state because the download reports
+/// progress from a URLSession delegate off the main actor, and a `@State`
+/// binding cannot be handed across actor boundaries safely.
+@MainActor
+final class ROMAcquisition: ObservableObject {
+    enum Phase: Equatable {
+        case idle
+        case downloading(Double)
+        /// Expanding an archive and choosing the entry to boot. No fraction is
+        /// available and it is normally brief, so this shows an indeterminate
+        /// spinner rather than a bar that would jump.
+        case preparing
+        case failed(String)
+
+        var isBusy: Bool {
+            switch self {
+            case .downloading, .preparing: true
+            case .idle, .failed: false
+            }
+        }
+    }
+
+    @Published private(set) var phase: Phase = .idle
+    private var task: Task<Void, Never>?
+
+    func start(
+        game: RomMGame,
+        file: RomMGameFile,
+        core: BundledLibretroCore,
+        connection: ServerConnectionCoordinator,
+        onReady: @escaping (URL) -> Void
+    ) {
+        task?.cancel()
+        phase = .downloading(0)
+        task = Task { [weak self] in
+            do {
+                let romURL = try await connection.romURL(
+                    for: game,
+                    file: file,
+                    core: core,
+                    progress: { [weak self] fraction in self?.report(fraction) }
+                )
+                guard !Task.isCancelled else { return }
+                self?.phase = .idle
+                onReady(romURL)
+            } catch is CancellationError {
+                self?.phase = .idle
+            } catch {
+                guard !Task.isCancelled else { return }
+                Analytics.shared.trackCoreError(.romUnavailable, core: core)
+                self?.phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        phase = .idle
+    }
+
+    /// Called from the download delegate's queue. Redraws only on whole-percent
+    /// changes — URLSession reports every chunk, which is far more often than a
+    /// progress bar needs.
+    private nonisolated func report(_ fraction: Double) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard case let .downloading(current) = phase else { return }
+            if fraction >= 1 {
+                // The bytes are in; what remains is expansion.
+                phase = .preparing
+                return
+            }
+            guard Int(fraction * 100) != Int(current * 100) else { return }
+            phase = .downloading(fraction)
+        }
+    }
+}
+
 struct LibraryView: View {
     private struct GameLaunch: Identifiable {
         let id = UUID()
         let game: RomMGame
         let core: BundledLibretroCore
         let romURL: URL
-    }
-
-    private struct LaunchError: Identifiable {
-        let id = UUID()
-        let message: String
     }
 
     private enum Destination: String, CaseIterable, Identifiable {
@@ -110,7 +187,7 @@ struct LibraryView: View {
     @State private var selectedPlatform: RomMPlatform?
     @State private var selectedCollection: RomMCollection?
     @State private var activeGame: GameLaunch?
-    @State private var launchError: LaunchError?
+    @State private var detailGame: RomMGame?
 
     init() {
         _showingServerConnection = State(
@@ -136,13 +213,16 @@ struct LibraryView: View {
                 .navigationDestination(isPresented: $showingServerConnection) {
                     ServerConnectionView()
                 }
-                .alert("Could not start game", isPresented: Binding(
-                    get: { launchError != nil },
-                    set: { if !$0 { launchError = nil } }
-                )) {
-                    Button("OK", role: .cancel) { launchError = nil }
-                } message: {
-                    Text(launchError?.message ?? "Unknown error")
+                // `navigationDestination(item:)` pops back to the exact card the
+                // user came from, so grid position and focus survive the round
+                // trip into details and back.
+                .navigationDestination(item: $detailGame) { game in
+                    ROMDetailView(
+                        game: game,
+                        support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                    ) { core, romURL in
+                        activeGame = GameLaunch(game: game, core: core, romURL: romURL)
+                    }
                 }
             }
 
@@ -374,11 +454,13 @@ struct LibraryView: View {
     }
 
     private func featuredHero(_ game: RomMGame) -> some View {
-        Button { launch(game) } label: {
+        let support = platformSupport(forRomMPlatformSlug: game.platformSlug)
+        return Button { detailGame = game } label: {
             ZStack(alignment: .bottomLeading) {
                 RomMArtwork(path: game.coverPath, cornerRadius: 32)
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
+                    .unplayableShading(support.isPlayable)
                     .overlay {
                         LinearGradient(
                             colors: [.clear, .black.opacity(0.88)],
@@ -393,8 +475,14 @@ struct LibraryView: View {
                         .foregroundStyle(.white.opacity(0.82))
                     Text(game.displayName)
                         .font(.system(size: 42, weight: .bold, design: .rounded))
-                    Label("View Game", systemImage: "play.circle.fill")
-                        .font(.headline)
+                    if let reason = support.shortReason {
+                        Label(reason, systemImage: "slash.circle")
+                            .font(.headline)
+                            .foregroundStyle(.orange)
+                    } else {
+                        Label("View Game", systemImage: "play.circle.fill")
+                            .font(.headline)
+                    }
                 }
                 .foregroundStyle(.white)
                 .padding(34)
@@ -402,7 +490,8 @@ struct LibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         }
         .buttonStyle(.plain)
-        .contextMenu { GameActionMenu(game: game) }
+        .disabled(!support.isPlayable)
+        .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
     }
 
     @ViewBuilder
@@ -413,7 +502,10 @@ struct LibraryView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 24) {
                         ForEach(games) { game in
-                            GameCard(game: game) { launch(game) }
+                            GameCard(
+                                game: game,
+                                support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                            ) { detailGame = game }
                                 .frame(width: 235)
                         }
                     }
@@ -432,7 +524,10 @@ struct LibraryView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 22) {
                         ForEach(connection.platforms.prefix(12)) { platform in
-                            PlatformCard(platform: platform) {
+                            PlatformCard(
+                                platform: platform,
+                                support: platformSupport(for: platform)
+                            ) {
                                 destination = .platforms
                                 selectedPlatform = platform
                                 connection.browse(platform: platform)
@@ -489,7 +584,10 @@ struct LibraryView: View {
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
                             ForEach(connection.platforms) { platform in
-                                PlatformCard(platform: platform) {
+                                PlatformCard(
+                                    platform: platform,
+                                    support: platformSupport(for: platform)
+                                ) {
                                     selectedPlatform = platform
                                     connection.browse(platform: platform)
                                 }
@@ -630,7 +728,10 @@ struct LibraryView: View {
     private func gameGrid(_ games: [RomMGame]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 26)], spacing: 32) {
             ForEach(games) { game in
-                GameCard(game: game) { launch(game) }
+                GameCard(
+                    game: game,
+                    support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                ) { detailGame = game }
             }
         }
     }
@@ -696,28 +797,129 @@ struct LibraryView: View {
         }
     }
 
-    private func launch(_ game: RomMGame) {
-        guard let core = bundledCore(forRomMPlatformSlug: game.platformSlug) else {
-            Analytics.shared.trackCoreError(.unsupportedPlatform, platformSlug: game.platformSlug)
-            launchError = LaunchError(message: "No bundled Libretro core is available for \(game.platformName).")
-            return
-        }
-        guard core.isAvailable() else {
-            Analytics.shared.trackCoreError(.coreNotBundled, core: core, platformSlug: game.platformSlug)
-            launchError = LaunchError(message: "\(core.displayName) supports \(game.platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet.")
-            return
-        }
-        Task {
-            do {
-                let romURL = try await connection.romURL(for: game, core: core)
-                activeGame = GameLaunch(game: game, core: core, romURL: romURL)
-            } catch {
-                Analytics.shared.trackCoreError(.romUnavailable, core: core)
-                launchError = LaunchError(message: error.localizedDescription)
-            }
+}
+
+/// Whether this build can actually play a RomM platform, and why not when it
+/// cannot.
+///
+/// The library shows every platform RomM reports rather than filtering the
+/// unplayable ones out: a hidden platform is indistinguishable from a library
+/// that failed to load, and it leaves the user hunting for games that are
+/// plainly on their server. An unplayable platform therefore stays visible but
+/// shaded and unfocusable, with the reason printed on the card — the
+/// explanation has to be readable *without* selecting, because selecting is
+/// exactly what is being denied.
+public enum PlatformSupport: Equatable {
+    /// A qualified core for this platform ships in this build.
+    case supported(BundledLibretroCore)
+    /// RomM's EmulatorJS catalogue names a core for this platform, but that core
+    /// has not cleared the project's source, licensing, tvOS build, and runtime
+    /// gates, so it is not in the bundle.
+    case coreNotBundled(BundledLibretroCore)
+    /// No core is mapped for the platform at all.
+    case unmappedPlatform
+
+    public var core: BundledLibretroCore? {
+        switch self {
+        case let .supported(core), let .coreNotBundled(core): core
+        case .unmappedPlatform: nil
         }
     }
 
+    public var isPlayable: Bool {
+        if case .supported = self { return true }
+        return false
+    }
+
+    /// Terse caption for a shaded card, where there is room for a few words.
+    public var shortReason: String? {
+        switch self {
+        case .supported: nil
+        case .coreNotBundled: "Core not in this build"
+        case .unmappedPlatform: "No bundled core"
+        }
+    }
+
+    /// Full explanation for the detail screen and the launch-guard alert.
+    public func explanation(platformName: String) -> String? {
+        switch self {
+        case .supported:
+            nil
+        case let .coreNotBundled(core):
+            "\(core.displayName) supports \(platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet."
+        case .unmappedPlatform:
+            "No bundled Libretro core is available for \(platformName)."
+        }
+    }
+}
+
+public func platformSupport(
+    forRomMPlatformSlug platformSlug: String,
+    in bundle: Bundle = .main
+) -> PlatformSupport {
+    guard let core = bundledCore(forRomMPlatformSlug: platformSlug) else { return .unmappedPlatform }
+    return core.isAvailable(in: bundle) ? .supported(core) : .coreNotBundled(core)
+}
+
+/// RomM reports a platform's API slug and its filesystem slug, and installs vary
+/// in which one matches the catalogue. Try the API slug first, then fall back to
+/// the filesystem slug so a library organised by folder name is not written off
+/// as unsupported.
+public func platformSupport(
+    for platform: RomMPlatform,
+    in bundle: Bundle = .main
+) -> PlatformSupport {
+    let bySlug = platformSupport(forRomMPlatformSlug: platform.slug, in: bundle)
+    if bySlug.core != nil { return bySlug }
+    if let fsSlug = platform.fsSlug, !fsSlug.isEmpty {
+        let byFileSystemSlug = platformSupport(forRomMPlatformSlug: fsSlug, in: bundle)
+        if byFileSystemSlug.core != nil { return byFileSystemSlug }
+    }
+    return bySlug
+}
+
+/// Orders a RomM entry's files by how likely each is to be the one to boot,
+/// best first, and drops the files that never hold content.
+///
+/// A RomM entry is whatever was uploaded: a multi-disc set, a ROM beside its
+/// manual and cover scan, or a single file. The previous launch path took
+/// `files.first(where: \.isTopLevel) ?? files.first` and gave no way to correct
+/// it, so a two-disc game booted whichever disc RomM happened to list first.
+/// Ranking mirrors `ROMArchive.playableEntry` so an archive's contents and a
+/// server-side file list are judged by the same rules.
+public func rankedLaunchFiles(
+    _ files: [RomMGameFile],
+    core: BundledLibretroCore
+) -> [RomMGameFile] {
+    let preferred = Set(core.contentExtensions.map { $0.lowercased() })
+    let candidates = files.filter { !ROMArchive.ignoredExtensions.contains($0.launchExtension) }
+    // Everything looked like a manual — rank the raw list rather than telling
+    // the user the entry has no files at all.
+    let ranked = candidates.isEmpty ? files : candidates
+
+    return ranked.sorted { lhs, rhs in
+        let lhsRank = launchRank(lhs, preferred: preferred)
+        let rhsRank = launchRank(rhs, preferred: preferred)
+        if lhsRank != rhsRank { return lhsRank < rhsRank }
+        if lhs.isTopLevel != rhs.isTopLevel { return lhs.isTopLevel }
+        return lhs.fileName.localizedStandardCompare(rhs.fileName) == .orderedAscending
+    }
+}
+
+/// Lower sorts first: a descriptor the core declares, then a core-declared
+/// extension, then any other descriptor, then anything else.
+private func launchRank(_ file: RomMGameFile, preferred: Set<String>) -> Int {
+    let ext = file.launchExtension
+    if preferred.contains(ext), ROMArchive.descriptorExtensions.contains(ext) { return 0 }
+    if preferred.contains(ext) { return 1 }
+    if ROMArchive.descriptorExtensions.contains(ext) { return 2 }
+    return 3
+}
+
+extension RomMGameFile {
+    var launchExtension: String {
+        (fileName as NSString).pathExtension.lowercased()
+    }
 }
 
 public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibretroCore? {
@@ -1292,8 +1494,303 @@ private struct LibraryGameView: View {
     }
 }
 
+/// The ten-foot ROM detail screen: what the game is, which core will run it,
+/// which file will boot, and Play.
+///
+/// Play is the default-focused control so the common case is still one press
+/// from the card. Everything else on the screen exists because the previous
+/// straight-to-gameplay path had nowhere to put it: the file choice was silent,
+/// the download was a bare spinner, and the summary RomM already sends was
+/// decoded and dropped.
+struct ROMDetailView: View {
+    let game: RomMGame
+    let support: PlatformSupport
+    let onReady: (BundledLibretroCore, URL) -> Void
+
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @StateObject private var acquisition = ROMAcquisition()
+    @State private var selectedFile: RomMGameFile?
+    @Namespace private var detailScope
+
+    /// Files worth offering, best guess first. Falls back to the raw list when
+    /// no core is resolved, so an unplayable platform still shows what is there.
+    private var candidates: [RomMGameFile] {
+        guard let core = support.core else { return game.files }
+        return rankedLaunchFiles(game.files, core: core)
+    }
+
+    private var launchFile: RomMGameFile? { selectedFile ?? candidates.first }
+
+    var body: some View {
+        ScrollView {
+            HStack(alignment: .top, spacing: 48) {
+                RomMArtwork(path: game.coverPath, cornerRadius: 24)
+                    .frame(width: 360, height: 480)
+                    .unplayableShading(support.isPlayable)
+
+                VStack(alignment: .leading, spacing: 26) {
+                    header
+                    playArea
+                    filePicker
+                    summary
+                    actions
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+        .focusScope(detailScope)
+        .task {
+            // Recorded once per detail view rather than once per card render:
+            // a shaded card in a grid is not an attempt to play, but opening
+            // the detail screen for it is a real encounter with a gap.
+            switch support {
+            case .supported:
+                break
+            case let .coreNotBundled(core):
+                Analytics.shared.trackCoreError(
+                    .coreNotBundled,
+                    core: core,
+                    platformSlug: game.platformSlug
+                )
+            case .unmappedPlatform:
+                Analytics.shared.trackCoreError(
+                    .unsupportedPlatform,
+                    platformSlug: game.platformSlug
+                )
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(game.displayName)
+                .font(.system(size: 46, weight: .bold, design: .rounded))
+                .lineLimit(3)
+
+            HStack(spacing: 10) {
+                Text(game.platformName)
+                if case let .supported(core) = support {
+                    Text("·")
+                    Text("Plays with \(core.displayName)")
+                }
+            }
+            .font(.title3)
+            .foregroundStyle(.secondary)
+
+            if let lastPlayed = Self.lastPlayedDescription(game.lastPlayed) {
+                Label(lastPlayed, systemImage: "clock")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var playArea: some View {
+        if case let .supported(core) = support {
+            switch acquisition.phase {
+            case .idle:
+                Button {
+                    guard let launchFile else { return }
+                    acquisition.start(
+                        game: game,
+                        file: launchFile,
+                        core: core,
+                        connection: connection
+                    ) { romURL in
+                        onReady(core, romURL)
+                    }
+                } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .font(.title3.bold())
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 8)
+                }
+                .disabled(launchFile == nil)
+                .prefersDefaultFocus(in: detailScope)
+                .accessibilityIdentifier("rom-detail-play")
+
+            case let .downloading(fraction):
+                VStack(alignment: .leading, spacing: 14) {
+                    ProgressView(value: fraction) {
+                        Text("Downloading")
+                    } currentValueLabel: {
+                        Text(fraction, format: .percent.precision(.fractionLength(0)))
+                    }
+                    .frame(maxWidth: 520)
+                    .accessibilityIdentifier("rom-detail-progress")
+
+                    Button("Cancel") { acquisition.cancel() }
+                }
+
+            case .preparing:
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text("Preparing…").font(.title3)
+                }
+                .accessibilityIdentifier("rom-detail-preparing")
+
+            case let .failed(message):
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(message)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 620, alignment: .leading)
+                    Button {
+                        guard let launchFile else { return }
+                        acquisition.start(
+                            game: game,
+                            file: launchFile,
+                            core: core,
+                            connection: connection
+                        ) { romURL in
+                            onReady(core, romURL)
+                        }
+                    } label: {
+                        Label("Try Again", systemImage: "arrow.clockwise")
+                    }
+                    .prefersDefaultFocus(in: detailScope)
+                }
+            }
+        } else {
+            unsupportedNotice
+        }
+    }
+
+    private var unsupportedNotice: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: "slash.circle")
+                .font(.title2)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Not playable on this Apple TV")
+                    .font(.headline)
+                Text(support.explanation(platformName: game.platformName) ?? "")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 660, alignment: .leading)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("rom-detail-unsupported")
+    }
+
+    @ViewBuilder private var filePicker: some View {
+        if candidates.count > 1 {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("File").font(.headline)
+                Text("RomM has \(candidates.count) files for this game. Choose which one to boot.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(candidates) { candidate in
+                            let isSelected = candidate.id == launchFile?.id
+                            Button { selectedFile = candidate } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    Text(candidate.fileName).lineLimit(1)
+                                }
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 13)
+                                .background(
+                                    .white.opacity(isSelected ? 0.20 : 0.06),
+                                    in: Capsule()
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollIndicators(.hidden)
+            }
+            // Changing the file mid-transfer would leave the download running
+            // against the file the user just moved away from.
+            .disabled(acquisition.phase.isBusy)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        let text = (game.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("About").font(.headline)
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 820, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if support.isPlayable {
+            HStack(spacing: 18) {
+                Button {
+                    connection.toggleFavorite(game)
+                } label: {
+                    Label(
+                        connection.isFavorite(game) ? "Remove Favorite" : "Add Favorite",
+                        systemImage: connection.isFavorite(game) ? "heart.slash" : "heart"
+                    )
+                }
+                Menu {
+                    GameActionMenu(game: game)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+    }
+
+    /// RomM sends an ISO-8601 timestamp; the shelf only needs how long ago.
+    static func lastPlayedDescription(
+        _ raw: String?,
+        now: Date = Date()
+    ) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = parser.date(from: raw) ?? {
+            let fallback = ISO8601DateFormatter()
+            fallback.formatOptions = [.withInternetDateTime]
+            return fallback.date(from: raw)
+        }()
+        guard let date else { return nil }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return "Last played \(formatter.localizedString(for: date, relativeTo: now))"
+    }
+}
+
+/// Shading applied to a card whose platform this build cannot play. Desaturating
+/// as well as dimming matters on a ten-foot display: cover art is colourful
+/// enough that opacity alone still reads as "available, just further away".
+private struct UnplayableShading: ViewModifier {
+    let isPlayable: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .saturation(isPlayable ? 1 : 0)
+            .opacity(isPlayable ? 1 : 0.32)
+    }
+}
+
+private extension View {
+    func unplayableShading(_ isPlayable: Bool) -> some View {
+        modifier(UnplayableShading(isPlayable: isPlayable))
+    }
+}
+
 private struct GameCard: View {
     let game: RomMGame
+    let support: PlatformSupport
     let action: () -> Void
     @EnvironmentObject private var connection: ServerConnectionCoordinator
 
@@ -1303,7 +1800,7 @@ private struct GameCard: View {
                 RomMArtwork(path: game.coverPath, cornerRadius: 18)
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .overlay(alignment: .topTrailing) {
-                        if connection.isFavorite(game) {
+                        if connection.isFavorite(game), support.isPlayable {
                             Image(systemName: "heart.fill")
                                 .foregroundStyle(.white)
                                 .padding(10)
@@ -1311,22 +1808,43 @@ private struct GameCard: View {
                                 .padding(10)
                         }
                     }
+                    .unplayableShading(support.isPlayable)
+                    .overlay {
+                        if !support.isPlayable {
+                            Image(systemName: "slash.circle")
+                                .font(.system(size: 44))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+
                 Text(game.displayName)
                     .font(.headline)
                     .lineLimit(1)
-                Text(game.platformName)
+                    .opacity(support.isPlayable ? 1 : 0.55)
+
+                // The reason replaces the platform name rather than joining it:
+                // a shaded card has one thing worth saying, and it stays at full
+                // contrast so it is legible across the room.
+                Text(support.shortReason ?? game.platformName)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(support.isPlayable ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                     .lineLimit(1)
             }
         }
         .buttonStyle(.plain)
-        .contextMenu { GameActionMenu(game: game) }
+        .disabled(!support.isPlayable)
+        .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
+        .accessibilityLabel(
+            support.isPlayable
+                ? Text(game.displayName)
+                : Text("\(game.displayName), unavailable. \(support.shortReason ?? "")")
+        )
     }
 }
 
 private struct PlatformCard: View {
     let platform: RomMPlatform
+    let support: PlatformSupport
     let action: () -> Void
 
     var body: some View {
@@ -1335,6 +1853,14 @@ private struct PlatformCard: View {
                 PlatformArtwork(platform: platform)
                     .frame(maxWidth: .infinity)
                     .frame(height: 118)
+                    .unplayableShading(support.isPlayable)
+                    .overlay {
+                        if !support.isPlayable {
+                            Image(systemName: "slash.circle")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
 
                 Text(platform.displayName)
                     .font(.headline)
@@ -1342,19 +1868,37 @@ private struct PlatformCard: View {
                     .minimumScaleFactor(0.30)
                     .allowsTightening(true)
                     .frame(maxWidth: .infinity)
+                    .opacity(support.isPlayable ? 1 : 0.55)
 
-                Text("\(platform.romCount) games")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if let reason = support.shortReason {
+                    Text(reason)
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    Text("\(platform.romCount) games")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 224)
-            .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(
+                .white.opacity(support.isPlayable ? 0.075 : 0.03),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
         }
         .buttonStyle(.plain)
+        .disabled(!support.isPlayable)
+        .accessibilityLabel(
+            support.isPlayable
+                ? Text("\(platform.displayName), \(platform.romCount) games")
+                : Text("\(platform.displayName), unavailable. \(support.shortReason ?? "")")
+        )
     }
 }
 

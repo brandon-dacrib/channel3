@@ -164,7 +164,7 @@ public struct RomMCollection: Identifiable, Equatable, Sendable, Decodable {
     }
 }
 
-public enum RomMGameStatus: String, CaseIterable, Codable, Equatable, Sendable {
+public enum RomMGameStatus: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
     case incomplete
     case finished
     case completed100 = "completed_100"
@@ -182,7 +182,7 @@ public enum RomMGameStatus: String, CaseIterable, Codable, Equatable, Sendable {
     }
 }
 
-public struct RomMGameUserProperties: Equatable, Sendable, Codable {
+public struct RomMGameUserProperties: Equatable, Hashable, Sendable, Codable {
     public var backlogged: Bool?
     public var nowPlaying: Bool?
     public var hidden: Bool?
@@ -216,7 +216,7 @@ public struct RomMGameUserProperties: Equatable, Sendable, Codable {
     }
 }
 
-public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
+public struct RomMGame: Identifiable, Equatable, Hashable, Sendable, Decodable {
     public let id: Int
     public let name: String?
     public let fileName: String
@@ -297,7 +297,7 @@ public struct RomMGame: Identifiable, Equatable, Sendable, Decodable {
     }
 }
 
-public struct RomMGameFile: Identifiable, Equatable, Sendable, Decodable {
+public struct RomMGameFile: Identifiable, Equatable, Hashable, Sendable, Decodable {
     public let id: Int
     public let fileName: String
     public let isTopLevel: Bool
@@ -491,7 +491,13 @@ public protocol RomMLibraryServing: Sendable {
     func platforms(origin: ServerOrigin, accessToken: String) async throws -> [RomMPlatform]
     func collections(origin: ServerOrigin, accessToken: String) async throws -> [RomMCollection]
     func games(origin: ServerOrigin, accessToken: String, query: RomMGameQuery) async throws -> RomMGamePage
-    func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data
+    func downloadROMFile(
+        origin: ServerOrigin,
+        accessToken: String,
+        file: RomMGameFile,
+        to destination: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
     func updateLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
     func removeLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
@@ -746,6 +752,37 @@ public struct SystemDNSSearchDomainProvider: DNSSearchDomainProviding {
 
 public protocol HTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
+
+    /// Streams a response body straight to `destination` instead of buffering it
+    /// in memory, reporting fractional progress as it goes. ROM downloads are the
+    /// one request in this client whose body is unbounded — a CD-based title is
+    /// hundreds of megabytes, which an Apple TV cannot afford to hold in RAM.
+    ///
+    /// On a non-success status the body is a small JSON error rather than
+    /// content, so it is returned in memory and `destination` is left untouched.
+    /// A `nil` error body means the transfer succeeded.
+    func download(
+        _ request: URLRequest,
+        to destination: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (HTTPURLResponse, Data?)
+}
+
+public extension HTTPTransport {
+    /// Buffering fallback so a transport only has to implement `data(for:)`.
+    /// Correct but memory-hungry, and it can only report 0% then 100%; the
+    /// URLSession transport overrides it with a true streaming implementation.
+    func download(
+        _ request: URLRequest,
+        to destination: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (HTTPURLResponse, Data?) {
+        let (data, response) = try await data(for: request)
+        guard (200...299).contains(response.statusCode) else { return (response, data) }
+        try data.write(to: destination, options: .atomic)
+        progress(1)
+        return (response, nil)
+    }
 }
 
 public struct URLSessionHTTPTransport: HTTPTransport {
@@ -762,6 +799,70 @@ public struct URLSessionHTTPTransport: HTTPTransport {
         }
         return (data, httpResponse)
     }
+
+    public func download(
+        _ request: URLRequest,
+        to destination: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (HTTPURLResponse, Data?) {
+        let delegate = DownloadProgressDelegate(onProgress: progress)
+        let (temporaryURL, response) = try await downloadSession.download(for: request, delegate: delegate)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw RomMServerError.invalidResponse
+        }
+        guard (200...299).contains(httpResponse.statusCode) else {
+            let body = (try? Data(contentsOf: temporaryURL)) ?? Data()
+            try? FileManager.default.removeItem(at: temporaryURL)
+            return (httpResponse, body)
+        }
+        // URLSession hands back a temporary file it owns; it has to be moved out
+        // before this call returns or the session reclaims it.
+        try? FileManager.default.removeItem(at: destination)
+        try FileManager.default.moveItem(at: temporaryURL, to: destination)
+        progress(1)
+        return (httpResponse, nil)
+    }
+
+    /// `URLSession.shared` does not deliver per-task delegate callbacks, so a
+    /// shared-session transport would report no progress at all until the whole
+    /// file had landed — which is precisely the wait this progress exists to
+    /// explain. Downloads therefore run on a dedicated session unless the caller
+    /// injected one of their own.
+    private var downloadSession: URLSession {
+        session === URLSession.shared ? Self.defaultDownloadSession : session
+    }
+
+    private static let defaultDownloadSession = URLSession(configuration: .default)
+}
+
+/// Bridges `URLSessionDownloadTask` byte counts to a progress closure. The
+/// task-completion side is handled by the async `download(for:delegate:)` call,
+/// so this only forwards progress.
+private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let onProgress: @Sendable (Double) -> Void
+
+    init(onProgress: @escaping @Sendable (Double) -> Void) {
+        self.onProgress = onProgress
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        // A chunked response reports an unknown total; leave progress alone
+        // rather than animating a bar that means nothing.
+        guard totalBytesExpectedToWrite > 0 else { return }
+        onProgress(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {}
 }
 
 public struct RomMServerClient: RomMServerValidating, Sendable {
@@ -1184,20 +1285,36 @@ extension RomMServerClient: RomMLibraryServing {
         return collection
     }
 
-    public func romFile(origin: ServerOrigin, accessToken: String, game: RomMGame) async throws -> Data {
-        guard let file = game.launchFile else { throw RomMAPIError.invalidPayload }
+    public func downloadROMFile(
+        origin: ServerOrigin,
+        accessToken: String,
+        file: RomMGameFile,
+        to destination: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws {
         // A ROM filename is a single path component; allowing a slash here
         // would let a server-provided name alter the API route.
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/")
         let fileName = file.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? file.fileName
-        let (data, response) = try await send(
-            origin.apiURL(path: "roms/\(file.id)/files/content/\(fileName)"),
-            method: "GET",
-            accessToken: accessToken
-        )
-        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
-        return data
+        var request = URLRequest(url: origin.apiURL(path: "roms/\(file.id)/files/content/\(fileName)"))
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        // Deliberately not clamped to `requestTimeout`: that budget sizes JSON
+        // API calls, and a multi-hundred-megabyte ROM would abort under it.
+        // `timeoutInterval` here is the idle-between-packets timeout.
+        request.timeoutInterval = 60
+
+        let response: HTTPURLResponse
+        let errorBody: Data?
+        do {
+            (response, errorBody) = try await transport.download(request, to: destination, progress: progress)
+        } catch let error as RomMAPIError {
+            throw error
+        } catch {
+            throw RomMAPIError.network(error.localizedDescription)
+        }
+        if let errorBody { throw apiError(response: response, data: errorBody) }
     }
 }
 

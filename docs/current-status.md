@@ -223,6 +223,89 @@ there until a full release, and the script was renamed
 strings while builds ship this frequently. Build 30 remains in App Store Connect
 as version 1.30 with both groups attached.
 
+### ROM details, file selection, streamed downloads, and unplayable-platform shading, build 32 (July 25, 2026)
+
+Four changes to the path between a library card and a running game.
+
+**A native ROM detail screen.** Selecting a game used to call `launch(_:)` and go
+straight to gameplay, so RomM metadata the client already decodes had nowhere to
+appear — `RomMGame.summary` was parsed and dropped, referenced nowhere in the
+view layer. `ROMDetailView` now sits between the card and gameplay: cover art,
+title, platform, **which core will run it** ("Plays with Gambatte"), relative
+last-played, the summary, favorite/status actions, and Play. Play is
+`prefersDefaultFocus` inside a `focusScope`, so the common case is still one
+press from the card, and the screen is reached with `navigationDestination(item:)`
+so popping back restores the originating card's grid position and focus.
+
+**File selection is no longer a coin flip.** The launch path took
+`files.first(where: \.isTopLevel) ?? files.first` with no way to correct it, so a
+multi-disc set booted whichever file RomM happened to list first and a ROM
+uploaded beside its manual could boot the manual. `rankedLaunchFiles(_:core:)`
+orders an entry's files by the chosen core's `contentExtensions`, ranking a
+core-declared descriptor (`.cue`, `.m3u`) above a core-declared ROM extension
+above any other descriptor, tie-broken by `is_top_level` then name. Files whose
+extensions never hold content are dropped from the candidate list, reusing the
+now-public `ROMArchive.ignoredExtensions` and `descriptorExtensions` so a
+server-side file list and an archive's contents are judged by identical rules.
+When an entry has more than one candidate the detail screen shows a focusable
+picker; the ranking only decides the *default*.
+
+**ROM downloads stream to disk with real progress.** `romFile` returned `Data`:
+the entire ROM was buffered in memory before being written, and the UI showed a
+bare untitled spinner. A Saturn or PlayStation disc image meant a several-hundred-
+megabyte allocation on an Apple TV and a silent multi-minute wait.
+`HTTPTransport` gained `download(_:to:progress:)`, implemented over
+`URLSessionDownloadTask` with a per-task delegate so bytes go straight to disk
+and progress is reported as a fraction; a default protocol extension keeps the
+buffering behavior for any transport that only implements `data(for:)`.
+`RomMLibraryServing.romFile` is replaced by `downloadROMFile(origin:accessToken:
+file:to:progress:)`, which also takes the caller's chosen file rather than
+re-deriving it. The detail screen renders a labelled percentage bar and a Cancel
+button. Two durability details: the transfer lands on a `.partial` sibling and is
+moved into place only on success, so an interrupted download can never be
+mistaken for a cached ROM by the existence check that guards re-download; and a
+non-2xx response is returned as an in-memory error body rather than written out,
+so a JSON error is never left on disk looking like a game.
+
+**Unplayable platforms are shown, shaded, and unselectable.** Previously a
+platform with no bundled core looked identical to a playable one until the user
+selected it and got an alert. `PlatformSupport` (`supported`, `coreNotBundled`,
+`unmappedPlatform`) now resolves once from the platform slug — falling back to
+`fs_slug`, since installs differ in which slug matches the catalogue — and drives
+both the cards and the detail screen. An unplayable platform or game card is
+desaturated and dimmed (desaturation matters: on a ten-foot display, opacity
+alone still reads as "available, just further away"), carries a `slash.circle`
+badge, replaces its subtitle with the reason in orange, and is `.disabled`, which
+on tvOS removes it from focus traversal entirely. The platforms stay **visible**
+deliberately: hiding them is indistinguishable from a library that failed to
+load, and it leaves the user hunting for games plainly present on their server.
+Because the card can no longer be selected, the reason has to be legible without
+selecting it, which is why it is printed on the card rather than shown in an
+alert. The `core_error` analytics that the old launch guards emitted now fire
+once when a detail screen for an unsupported platform is opened — a real
+encounter with the gap — rather than once per card render.
+
+`RomMGame`, `RomMGameFile`, `RomMGameUserProperties`, and `RomMGameStatus` gained
+`Hashable` for `navigationDestination(item:)`.
+
+Verified: `swift test --package-path Packages/Romm5Shared` — 58 XCTest cases
+(up from 57: the buffering ROM-download test became a streaming test plus a new
+error-path test asserting nothing is written to disk on a 404) and 20 Swift
+Testing cases pass. Full `Romm5TVTests` on Apple TV 4K (3rd generation): 35
+tests, 0 failures, 1 skipped (`ServerRomGameplayTests`, which needs a paired
+server), including 10 new `ROMDetailSelectionTests` covering extension ranking,
+descriptor preference, multi-disc candidates staying selectable, the
+documents-only fallback, all three `PlatformSupport` cases with their user-facing
+strings, `fs_slug` fallback, and last-played parsing. `Romm5TVUITests` pass (4
+tests, 1 skipped). The tvOS Debug simulator build and the iOS shell build both
+succeed.
+
+Not verified: none of this has run on real Apple TV hardware. Focus restoration
+through `navigationDestination(item:)`, the focus behavior of a `.disabled` card
+in a populated grid, and download-progress behavior against a real server over
+LAN all need the physical device, and are the first things to check in the next
+hardware session.
+
 ### Build 31 (July 24, 2026)
 
 The first build under the restored scheme, and a deliberate test of it: no
@@ -886,7 +969,8 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   fixture-tested, but an approval has not yet been completed against the user's real
   account. Local-login/OIDC approval, granted-scope behavior, token revocation, and
   real-library artwork should be exercised next on the live install.
-- The native shell currently stops at list/card browsing for details. ROM network
+- Browsing now runs card → ROM detail → Play (build 32), with core-aware file
+  selection and a streamed download that reports progress. ROM network
   acquisition and gameplay work. Battery-save (SRAM) sync, save-state (`/api/states`)
   sync, play-session/play-history writes, and device-aware negotiation are all
   implemented and shipped (builds 15–27); tvOS session files are session-scoped and
@@ -910,10 +994,13 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 ## Next steps
 
 _Completed and removed from this list: bundled-core dSYM generation/archival (done in
-build 23), saves + play-history sync (SRAM, save-state, sessions — builds 15–27), and
-the GB/GBA "launch crash" (build 28 — zipped ROMs went straight into `retro_load_game`,
+build 23), saves + play-history sync (SRAM, save-state, sessions — builds 15–27), the
+GB/GBA "launch crash" (build 28 — zipped ROMs went straight into `retro_load_game`,
 which has no unarchiver; the launch path now expands archives via `Romm5Domain.ROMArchive`
-before handing content to the core)._
+before handing content to the core), and native ROM details + Play handoff (build 32 —
+detail screen, core-aware file selection, streamed downloads with progress, and
+shaded unselectable cards for platforms with no bundled core; real-hardware focus
+and download qualification folded into #2/#4 below)._
 
 1. **Re-test controller capture in the updated simulator build.** In Controller
    Mapping, choose Detect Select and press the intended `-`/View control. Record the
@@ -937,10 +1024,17 @@ before handing content to the core)._
    [`controller-support.md`](controller-support.md). Mapping-persistence redesign
    (key by platform button-set × controller family, not per core):
    [`controller-mapping-schema.md`](controller-mapping-schema.md).
-6. **Add native ROM details and Play handoff.** Preserve focus when entering and leaving
-   details, choose a compatible file/core, then connect Play to session-scoped acquisition.
+6. **Qualify the build-32 library flow on a physical Apple TV.** Confirm that
+   returning from the ROM detail screen restores the originating card's focus and
+   grid position, that a `.disabled` unplayable card is genuinely skipped during
+   focus traversal without stranding focus at a row edge, and that download
+   progress advances smoothly against the real server over LAN (including Cancel
+   mid-transfer leaving no `.partial` file behind).
 7. **Extract shared features into the iOS/iPadOS shell.** The iOS target still stops at a
    thin shell; port the tvOS library and gameplay UI onto the shared packages.
+   Per `library-experience.md`, iPhone/iPad may expose Downloads and manual
+   Download actions that tvOS deliberately does not — the new streaming
+   `downloadROMFile` progress reporting is the piece that makes those possible.
 
 ## Local-content rule
 

@@ -349,30 +349,55 @@ final class RomMServerClientTests: XCTestCase {
     func testDownloadsRomFileUsingAnEscapedSinglePathComponent() async throws {
         let transport = StubTransport(statusCode: 200, body: "rom-data")
         let client = RomMServerClient(transport: transport)
-        let game = try JSONDecoder().decode(RomMGame.self, from: Data("""
-        {
-          "id":42,
-          "fs_name_no_tags":"Super / Example.sfc",
-            "platform_display_name":"Super Nintendo",
-            "platform_slug":"snes",
-            "created_at":"2026-07-16T00:00:00Z",
-            "files":[
-              {"id":41,"file_name":"Read Me.txt","is_top_level":false},
-              {"id":84,"file_name":"Super / Example.sfc","is_top_level":true}
-            ]
-        }
+        let file = try JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":84,"file_name":"Super / Example.sfc","is_top_level":true}
         """.utf8))
+        let destination = FileManager.default.temporaryDirectory
+            .appending(path: "rom-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+        defer { try? FileManager.default.removeItem(at: destination) }
 
-        let data = try await client.romFile(
+        let reported = ProgressRecorder()
+        try await client.downloadROMFile(
             origin: ServerOrigin("https://romm.example.com"),
             accessToken: "rmm_token",
-            game: game
+            file: file,
+            to: destination,
+            progress: { reported.record($0) }
         )
 
-        XCTAssertEqual(data, Data("rom-data".utf8))
+        // The ROM lands on disk rather than coming back in memory.
+        XCTAssertEqual(try Data(contentsOf: destination), Data("rom-data".utf8))
+        XCTAssertEqual(reported.values.last, 1)
         let request = await transport.lastRequest
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
         XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/84/files/content/Super%20%2F%20Example.sfc")
+    }
+
+    func testFailedRomDownloadSurfacesTheServerErrorAndWritesNothing() async throws {
+        let transport = StubTransport(statusCode: 404, body: #"{"detail":"ROM not found"}"#)
+        let client = RomMServerClient(transport: transport)
+        let file = try JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":84,"file_name":"Example.sfc","is_top_level":true}
+        """.utf8))
+        let destination = FileManager.default.temporaryDirectory
+            .appending(path: "rom-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        do {
+            try await client.downloadROMFile(
+                origin: ServerOrigin("https://romm.example.com"),
+                accessToken: "rmm_token",
+                file: file,
+                to: destination,
+                progress: { _ in }
+            )
+            XCTFail("Expected the 404 to throw")
+        } catch let error as RomMAPIError {
+            XCTAssertEqual(error, .httpStatus(404, "ROM not found"))
+        }
+
+        // A JSON error body must never be left behind looking like a ROM.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
     }
 
     func testValidatesRomM5Heartbeat() async throws {
@@ -776,6 +801,25 @@ private actor StubValidator: RomMServerValidating {
         attemptedOrigins.append(origin)
         guard origin == validOrigin else { throw RomMServerError.notRomM }
         return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
+    }
+}
+
+/// Collects progress callbacks, which arrive on whatever queue the transport
+/// reports from.
+private final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Double] = []
+
+    func record(_ fraction: Double) {
+        lock.lock()
+        defer { lock.unlock() }
+        storage.append(fraction)
+    }
+
+    var values: [Double] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
     }
 }
 

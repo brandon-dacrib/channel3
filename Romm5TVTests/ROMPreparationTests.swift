@@ -1,5 +1,6 @@
 import EmulatorKit
 import Foundation
+import Romm5API
 import Romm5Domain
 @testable import Romm5TV
 import XCTest
@@ -188,6 +189,146 @@ final class ROMPreparationTests: XCTestCase {
             }
         }
         return state ^ 0xFFFF_FFFF
+    }
+}
+
+/// Covers the two decisions the ROM detail screen makes before Play: which of a
+/// RomM entry's files boots, and whether the platform can be played at all.
+@MainActor
+final class ROMDetailSelectionTests: XCTestCase {
+    // MARK: - File ranking
+
+    func testCoreDeclaredExtensionOutranksABundledManual() {
+        let files = [
+            file(id: 1, "Read Me.txt", isTopLevel: true),
+            file(id: 2, "Cover.png"),
+            file(id: 3, "Example.gb")
+        ]
+
+        let ranked = rankedLaunchFiles(files, core: .gambatte)
+
+        // The manual and the cover scan are not launch candidates at all, so
+        // the picker never offers them and Play cannot default to one.
+        XCTAssertEqual(ranked.map(\.id), [3])
+    }
+
+    func testDescriptorOutranksTheTracksItReferences() {
+        let files = [
+            file(id: 1, "Example (Track 01).bin"),
+            file(id: 2, "Example.cue"),
+            file(id: 3, "Example (Track 02).bin")
+        ]
+
+        let ranked = rankedLaunchFiles(files, core: .pcsxRearmed)
+
+        // A .cue names its own tracks; booting a raw track instead is the
+        // classic way a disc game starts at the wrong place or not at all.
+        XCTAssertEqual(ranked.first?.id, 2)
+    }
+
+    func testEveryDiscOfAMultiDiscSetStaysSelectable() {
+        let files = [
+            file(id: 1, "Example (Disc 1).cue", isTopLevel: true),
+            file(id: 2, "Example (Disc 2).cue")
+        ]
+
+        let ranked = rankedLaunchFiles(files, core: .pcsxRearmed)
+
+        // Both discs must remain in the list: the old launch path took
+        // `files.first(where: \.isTopLevel)` and gave no way to reach disc 2.
+        XCTAssertEqual(ranked.count, 2)
+        XCTAssertEqual(Set(ranked.map(\.id)), [1, 2])
+        XCTAssertEqual(ranked.first?.id, 1, "The top-level file breaks the tie")
+    }
+
+    func testAnEntryOfOnlyDocumentsStillOffersItsFiles() {
+        let files = [file(id: 1, "Read Me.txt"), file(id: 2, "Scan.png")]
+
+        let ranked = rankedLaunchFiles(files, core: .gambatte)
+
+        // Better to offer a doomed choice than to claim the entry has no files.
+        XCTAssertEqual(Set(ranked.map(\.id)), [1, 2])
+    }
+
+    func testRankingPrefersTheExtensionTheChosenCoreDeclares() {
+        let files = [file(id: 1, "Example.gg"), file(id: 2, "Example.sms")]
+
+        // Gearsystem declares both; mGBA declares neither, so it must not
+        // silently reorder them into a false preference.
+        XCTAssertEqual(rankedLaunchFiles(files, core: .gearsystem).count, 2)
+        XCTAssertEqual(rankedLaunchFiles(files, core: .mgba).map(\.id), [1, 2])
+    }
+
+    // MARK: - Platform support
+
+    func testUnmappedPlatformIsReportedAsUnplayableWithAReason() {
+        let support = platformSupport(forRomMPlatformSlug: "sega-pico")
+
+        XCTAssertEqual(support, .unmappedPlatform)
+        XCTAssertFalse(support.isPlayable)
+        XCTAssertNil(support.core)
+        XCTAssertNotNil(support.shortReason)
+        XCTAssertEqual(
+            support.explanation(platformName: "Sega Pico"),
+            "No bundled Libretro core is available for Sega Pico."
+        )
+    }
+
+    func testMappedButUnbundledCoreIsUnplayableAndNamesTheCore() {
+        // The test bundle carries no core frameworks, so this exercises the
+        // "catalogue knows a core, this build does not ship it" branch.
+        let support = platformSupport(
+            forRomMPlatformSlug: "gb",
+            in: Bundle(for: ROMDetailSelectionTests.self)
+        )
+
+        XCTAssertEqual(support, .coreNotBundled(.gambatte))
+        XCTAssertFalse(support.isPlayable)
+        XCTAssertEqual(support.core, .gambatte)
+        XCTAssertEqual(
+            support.explanation(platformName: "Game Boy"),
+            "Gambatte supports Game Boy in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet."
+        )
+    }
+
+    func testBundledPlatformIsPlayableAndCarriesNoReason() {
+        let support = platformSupport(forRomMPlatformSlug: "gb")
+
+        XCTAssertEqual(support, .supported(.gambatte))
+        XCTAssertTrue(support.isPlayable)
+        XCTAssertNil(support.shortReason)
+        XCTAssertNil(support.explanation(platformName: "Game Boy"))
+    }
+
+    func testPlatformSupportFallsBackToTheFilesystemSlug() throws {
+        // RomM installs differ in which slug matches the catalogue; a library
+        // organised by folder name must not be written off as unsupported.
+        let platform = try JSONDecoder().decode(RomMPlatform.self, from: Data("""
+        {"id":1,"slug":"gameboy-custom","fs_slug":"gb","name":"Game Boy","rom_count":3}
+        """.utf8))
+
+        XCTAssertEqual(platformSupport(for: platform), .supported(.gambatte))
+    }
+
+    // MARK: - Last played
+
+    func testLastPlayedReadsBothTimestampShapesRomMSends() {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let anHourEarlier = "2026-05-29T10:26:40Z"
+
+        XCTAssertNotNil(ROMDetailView.lastPlayedDescription(anHourEarlier, now: now))
+        XCTAssertNotNil(
+            ROMDetailView.lastPlayedDescription("2026-05-29T10:26:40.123Z", now: now)
+        )
+        XCTAssertNil(ROMDetailView.lastPlayedDescription(nil, now: now))
+        XCTAssertNil(ROMDetailView.lastPlayedDescription("", now: now))
+        XCTAssertNil(ROMDetailView.lastPlayedDescription("never", now: now))
+    }
+
+    private func file(id: Int, _ name: String, isTopLevel: Bool = false) -> RomMGameFile {
+        try! JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":\(id),"file_name":"\(name)","is_top_level":\(isTopLevel)}
+        """.utf8))
     }
 }
 

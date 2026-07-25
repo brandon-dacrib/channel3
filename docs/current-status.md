@@ -306,6 +306,13 @@ in a populated grid, and download-progress behavior against a real server over
 LAN all need the physical device, and are the first things to check in the next
 hardware session.
 
+The Release archive passed both core-dSYM gates (24 core dSYMs plus the app
+dSYM) and carries `CFBundleShortVersionString` 1.0 / `CFBundleVersion` 32; it
+was exported and uploaded to App Store Connect from pushed commit `05f23cd`,
+and the upload phase reported "Upload succeeded" with no missing-dSYM and no
+`Upload Symbols Failed` warning. TestFlight group distribution for build 32 had
+not been performed at the time of this entry.
+
 ### Build 31 (July 24, 2026)
 
 The first build under the restored scheme, and a deliberate test of it: no

@@ -314,9 +314,11 @@ and the upload phase reported "Upload succeeded" with no missing-dSYM and no
 
 Build 32 was attached to both the internal (`romm5 Internal`) and external
 (`external testers`, 7 testers) groups and reached status **"Testing"** within
-seconds — 8 invites, no Beta App Review hold, matching builds 27–29 and 31 and
+seconds — no Beta App Review hold, matching builds 27–29 and 31 and
 confirming again that sharing the already-approved 1.0 marketing version is what
-avoids the 24–48 h review that build 30 incurred as 1.30. Tester-facing **What to
+avoids the 24–48 h review that build 30 incurred as 1.30. It did **not** reach
+testers at that point, however; see "Build 1.30 (30) masked the 1.0 line" below.
+Tester-facing **What to
 Test** notes were set on the build, covering the detail screen, the file picker,
 download progress with Cancel, and the shaded unplayable cards, and stating
 plainly that none of it has been qualified on real Apple TV hardware — focus
@@ -329,6 +331,34 @@ explicit direction; that gate's exit evidence remains unmet (no counsel opinion
 on the combined-work/"further restrictions" questions, no durable public
 exact-source URL referenced in metadata, no written RomM trademark/isotipo
 grant). Public App Store release is a separate step and was not undertaken.
+
+#### Build 1.30 (30) masked the 1.0 line (found and fixed July 26, 2026)
+
+Build 32 was reported live on July 25, but it never actually reached anyone: the
+maintainer found it missing from TestFlight on the paired Apple TV. App Store
+Connect was not at fault — build 32 showed status **"Testing"** with both groups
+attached and **What to Test** populated, exactly as recorded.
+
+The cause was build 30, the abandoned `1.30` versioning experiment. It was still
+un-expired and attached to both groups, and TestFlight orders builds by marketing
+version, so `1.30` outranked `1.0` and the client filed builds 31 and 32
+underneath it instead of offering them as the newest build. The console showed
+this plainly once looked at: build 30 had 8 invites and 2 installs, while builds
+31 and 32 — both correctly distributed — sat at **0 invites and 0 installs**.
+
+Expiring build `1.30 (30)` fixed it, and the effect was immediate and visible:
+builds 31 and 32 both went from 0 invites to **8 invites** the moment build 30
+expired, which confirms the mechanism rather than merely being consistent with
+it. Build 32 is now the top version for all 8 testers. Build 30 is gone from the
+two devices that had it installed; it had no behavior change from build 29, so
+nothing testable was lost.
+
+The durable lesson reinforces
+[`version-tracks-build-number`](../Scripts/bump-build-number.sh): a one-off
+marketing version above `1.0` does not just cost a Beta App Review, it silently
+suppresses every subsequent `1.0` build in the TestFlight client until it is
+expired. Any future version experiment must be expired as soon as it is
+abandoned, not merely superseded.
 
 ### Build 31 (July 24, 2026)
 

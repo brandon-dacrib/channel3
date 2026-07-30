@@ -35,6 +35,77 @@ Environment knobs (all optional except `TVOS_DEVICE_ID`):
 | `TVOS_CORE_TEST_SELECTION` | both smoke + server-ROM classes | `-only-testing:` selection to narrow/widen the run. |
 | `ROMM_ORIGIN` / `ROMM_USERNAME` / `ROMM_PASSWORD` | unset | Credentials for `ServerRomGameplayTests`; unset ⇒ that test skips itself. |
 
+## Preconditions: exactly what must be true before a device run
+
+Work through these in order. Each step has a command that either passes or tells
+you which one failed — do not skip to the script and read the error backwards.
+
+**1. The Apple TV is awake and on the same network as the Mac.**
+It sleeps aggressively; a sleeping Apple TV is the single most common cause of a
+failed run. Wake it with the remote and confirm:
+
+```bash
+xcrun devicectl list devices | grep 'Living Room'
+```
+
+Must report `available (paired)`. If it reports `unavailable` or is absent, the
+device is asleep, on another network, or unpaired.
+
+**2. Developer mode is enabled and the OS is known.**
+
+```bash
+xcrun devicectl device info details --device "$TVOS_DEVICE_ID" \
+  | grep -E 'developerModeStatus|osVersionNumber'
+```
+
+`developerModeStatus: enabled` is required. Enable it on the Apple TV under
+**Settings → General → Developer** (the menu appears only after Xcode has tried
+to use the device at least once).
+
+**3. `xcodebuild` can see the device — not just `devicectl`.**
+These are different discovery mechanisms and they disagree regularly. This is
+the check that matters, because the script uses `xcodebuild`:
+
+```bash
+xcodebuild -project Romm5TV.xcodeproj -scheme Romm5TV -showdestinations \
+  | grep "$TVOS_DEVICE_ID"
+```
+
+If `devicectl` lists the device but this does not, `xcodebuild` reports
+`Unable to find a destination matching the provided destination specifier` even
+though everything looks healthy. Fixes, in increasing order of effort:
+
+- Open Xcode and leave **Window → Devices and Simulators** open; this wakes the
+  discovery daemon that the CLI relies on. Re-run the check.
+- Confirm the Apple TV appears there without a "preparing" or "unavailable"
+  badge. First-time and post-OS-update pairings copy a symbol set to the Mac and
+  the device is genuinely unusable until that finishes — it can take minutes.
+- Re-pair: **Settings → Remotes and Devices → Remote App and Devices** on the
+  Apple TV, then reconnect from Xcode.
+
+**4. Signing works for a device build.** The test targets carry no team of their
+own; the script passes `DEVELOPMENT_TEAM` (default `CSDN779BKK`) and
+`-allowProvisioningUpdates`. A signing failure here surfaces as a build error
+naming a provisioning profile, not as a device problem.
+
+**5. Credentials, only if you want the server-ROM suite.** Without
+`ROMM_ORIGIN`/`ROMM_USERNAME`/`ROMM_PASSWORD` that test skips itself and the run
+still reports success — a green run proves nothing about cores unless the log
+shows `==> baked ROMM_ORIGIN into the test bundle Info.plist`.
+
+**6. The paired RomM server has at least one ROM per bundled platform.**
+`ServerRomGameplayTests` now fails when a bundled, non-firmware-blocked core has
+no matching ROM, so a thin library reports as a coverage failure. That is
+intentional: an untested core must not read as a passing one.
+
+### Reading the result
+
+A run is only meaningful if the output contains all three of:
+
+- `==> forwarded`/`==> baked` lines for each credential (else the suite skipped),
+- `[ServerRomGameplayTests] exercised:` naming each core and its frame count,
+- no `no server ROM for …` coverage failure.
+
 ## Why a plain `xcodebuild test` cannot install on device
 
 `Scripts/test-tvos-device-cores.sh` is a three-step pipeline, not a single

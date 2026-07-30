@@ -1,3 +1,4 @@
+import CoreGraphics
 import EmulatorKit
 import Foundation
 @testable import Romm5TV
@@ -88,6 +89,121 @@ final class BundledCoreSmokeTests: XCTestCase {
         XCTAssertTrue(explanation.contains("colecovision.rom"), explanation)
         XCTAssertTrue(explanation.contains("ColecoVision"), explanation)
         XCTAssertTrue(PlatformSupport.supported(.gambatte).isPlayable)
+    }
+
+    /// The blank-frame detector is the assertion every "this core works" claim
+    /// now rests on, so it is tested against synthetic frames rather than
+    /// trusted. A detector stuck at `true` would silently restore the old
+    /// framesRendered-only behaviour.
+    func testFrameContentInspectorDistinguishesBlankFromDrawnFrames() throws {
+        func image(_ draw: (CGContext) -> Void) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 64, height: 64,
+                bitsPerComponent: 8, bytesPerRow: 64 * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            draw(context)
+            return try XCTUnwrap(context.makeImage())
+        }
+
+        let black = try image { context in
+            context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        XCTAssertFalse(FrameContentInspector.hasVisibleContent(black), "solid black must read as blank")
+
+        // A uniform non-black fill is still a blank screen: VICE's blue BASIC
+        // border and a stalled core both fill the frame with one colour, and
+        // only the presence of *variation* separates them.
+        let blue = try image { context in
+            context.setFillColor(CGColor(red: 0.2, green: 0.2, blue: 0.7, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        XCTAssertFalse(FrameContentInspector.hasVisibleContent(blue), "a uniform fill must read as blank")
+
+        let drawn = try image { context in
+            context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 16, y: 16, width: 32, height: 32))
+        }
+        XCTAssertTrue(FrameContentInspector.hasVisibleContent(drawn), "a drawn shape must read as content")
+
+        // A single lit pixel is the weakest real picture. The sparse grid may
+        // legitimately miss it; what must not happen is a false *positive*.
+        let sparse = try image { context in
+            context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 32, y: 32, width: 4, height: 4))
+        }
+        XCTAssertTrue(FrameContentInspector.hasVisibleContent(sparse), "a 4px block on the grid must be seen")
+    }
+
+    /// Boots VICE with a synthesized, empty disk image and asks the only
+    /// question that matters for the "Commodore 64 just black screens" report:
+    /// does this core draw *anything* through our frontend?
+    ///
+    /// A C64 does not need media to produce a picture — the KERNAL/BASIC ROMs
+    /// (which VICE embeds) paint the READY prompt on power-on, so a blank disk
+    /// is enough to separate "the core cannot render here" from "this game or
+    /// launch path is at fault". The image is 683 blocks of zeroes: a formatted
+    /// floppy's structure, no content, generated at runtime and never committed.
+    ///
+    /// **This currently fails, and the failure is the point.** It reproduces the
+    /// user report with no ROM, no server, and no hardware. Diagnosis from the
+    /// core's own log: the machine is healthy — VIC-II initialises, the CPU
+    /// resets, autostart attaches the disk, and 384x272 frames arrive — but
+    /// every pixel is #000000 because VICE's colour resources are set to 0:
+    ///
+    ///     Set resource: VICIIColorSaturation => 0   (VICE factory default 1000)
+    ///     Set resource: VICIIColorContrast   => 0
+    ///     Set resource: VICIIColorBrightness => 0
+    ///     Set resource: VICIIColorGamma      => 0
+    ///
+    /// Zeroed brightness/contrast/saturation collapse the computed palette to
+    /// black. They are zero because `LibretroHost.c` answers
+    /// `RETRO_ENVIRONMENT_GET_VARIABLE` with `false`: vice-libretro's `GET_VAR`
+    /// macro only assigns when that call succeeds, so its option struct stays
+    /// zero-initialised and then overwrites VICE's own defaults.
+    ///
+    /// The fix belongs in the host (implement `SET_VARIABLES`/`GET_VARIABLE` so
+    /// cores receive their declared defaults) and affects every bundled core,
+    /// so it is deliberately not made here. Marked as an expected failure in
+    /// strict mode: when the host is fixed, this test reports an *unexpected
+    /// pass* and must have the expectation removed.
+    @MainActor
+    func testCommodore64CoreDrawsAPictureFromAnEmptyDisk() throws {
+        XCTExpectFailure(
+            "VICE renders black: the host never answers GET_VARIABLE, so the core's "
+                + "zeroed colour options overwrite VICE's factory defaults."
+        )
+        let core = BundledLibretroCore.viceX64sc
+        guard core.isAvailable() else { throw XCTSkip("VICE is not embedded in this build.") }
+
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "vice-boot-probe-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // 683 blocks x 256 bytes: the size of a single-sided 1541 disk.
+        let diskURL = directory.appending(path: "probe.d64", directoryHint: .notDirectory)
+        try Data(repeating: 0, count: 683 * 256).write(to: diskURL, options: .atomic)
+
+        let session = try LibretroSession(core: core, romURL: diskURL, systemDirectoryURL: directory)
+        // Long enough to clear KERNAL boot and the autostart attempt that an
+        // empty disk cannot satisfy; the READY screen should be up well before.
+        for _ in 0..<1_200 { session.step(GameInput()) }
+
+        XCTAssertGreaterThan(session.framesRendered, 0, "VICE produced no frames at all")
+        let frame = try XCTUnwrap(session.frame, "VICE reported frames but exposed no image")
+        XCTAssertTrue(
+            FrameContentInspector.hasVisibleContent(frame),
+            "VICE ran \(session.framesRendered) frames from a blank disk but drew a flat screen "
+                + "(\(FrameContentInspector.describe(frame))) — the C64 black screen is a "
+                + "core/frontend fault, not a bad ROM"
+        )
     }
 
     @MainActor

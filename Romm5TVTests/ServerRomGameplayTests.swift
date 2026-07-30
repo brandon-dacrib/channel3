@@ -45,48 +45,11 @@ final class ServerRomGameplayTests: XCTestCase {
         }
     }
 
-    /// Whether the frame carries an actual picture rather than one flat colour.
-    /// This is the assertion the old `framesRendered > 0` check was missing: a
-    /// core with no BIOS, a failed autostart, or a stalled CPU still calls
-    /// `video_refresh` every frame, so counting frames proves only that the
-    /// core is spinning — not that anything was drawn.
-    ///
-    /// A sparse grid is deliberate. The question is "is there any variation at
-    /// all", so a few hundred samples answers it as well as a full scan and
-    /// keeps the on-device run quick.
+    /// Whether the frame carries an actual picture. See `FrameContentInspector`
+    /// — it is a named, separately tested type because every "this platform
+    /// works" claim rests on it.
     private func frameHasVisibleContent(_ image: CGImage) -> Bool {
-        let width = image.width
-        let height = image.height
-        guard width > 0, height > 0 else { return false }
-
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        guard let context = CGContext(
-            data: &pixels,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return false }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        let steps = 16
-        var first: (UInt8, UInt8, UInt8)?
-        for row in 0..<steps {
-            for column in 0..<steps {
-                let x = column * width / steps
-                let y = row * height / steps
-                let offset = (y * width + x) * 4
-                let sample = (pixels[offset], pixels[offset + 1], pixels[offset + 2])
-                guard let reference = first else {
-                    first = sample
-                    continue
-                }
-                if sample != reference { return true }
-            }
-        }
-        return false
+        FrameContentInspector.hasVisibleContent(image)
     }
 
     /// Reads a credential from, in order: the process environment and

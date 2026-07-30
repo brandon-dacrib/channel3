@@ -219,12 +219,40 @@ suites, 20 Swift Testing in 2 suites, 0 failures), and `BundledCoreSmokeTests` p
 0 failures, including the three new firmware-gating tests.
 
 **Outstanding:** the full-inventory on-device run against the paired RomM server has
-not yet been performed with the new assertions, so tier 2 above is still unproved and
-the C64 root cause is still unnamed. That run is the next step and is expected to fail
-— naming which cores render blank is its purpose. One lead: the host returns `false`
-for `RETRO_ENVIRONMENT_GET_VARIABLE` (`LibretroHostC/LibretroHost.c`), so no core
-option is ever honored and every core runs on its internal defaults; for VICE that
-governs autostart and model selection.
+not yet been performed with the new assertions, so tier 2 above is still unproved.
+
+### Commodore 64 black screen: root cause found (July 30, 2026)
+
+Reproduced with **no ROM, no server, and no hardware**.
+`testCommodore64CoreDrawsAPictureFromAnEmptyDisk` boots VICE from a synthesized
+empty D64 (683 blocks of zeroes, generated at runtime) on the simulator. A C64 needs
+no media to draw — the embedded KERNAL/BASIC paint READY on power-on — so a blank
+disk cleanly separates "the core cannot render here" from "this game is at fault".
+
+The core is healthy: VIC-II initialises as MOS6569R3, the CPU resets, autostart
+attaches the disk, and 384x272 frames arrive at the host. Every pixel is `#000000`.
+The core's own log names why:
+
+```
+Set resource: VICIIColorSaturation => 0     (VICE factory default: 1000)
+Set resource: VICIIColorContrast   => 0
+Set resource: VICIIColorBrightness => 0
+Set resource: VICIIColorGamma      => 0
+```
+
+Zeroed saturation/contrast/brightness collapse the computed palette to black.
+
+The chain: `LibretroHost.c` answers `RETRO_ENVIRONMENT_GET_VARIABLE` with `false`
+(and does not implement `SET_VARIABLES`). vice-libretro's `GET_VAR` macro only
+assigns when that call succeeds, so its `vice_opt` struct stays zero-initialised and
+then overwrites VICE's own factory defaults. **This is a host defect, not a VICE
+defect** — the C64 core is fine, and the same missing plumbing means *no* bundled
+core has ever received a core option or its declared defaults.
+
+Not fixed here: implementing `SET_VARIABLES`/`GET_VARIABLE` changes option handling
+for all 24 cores at once and deserves its own change and its own qualification run.
+The test records the defect via `XCTExpectFailure` in strict mode, so the suite stays
+green now and reports an *unexpected pass* the moment the host is fixed.
 
 ### Build-number automation, and why the version stays 1.0, build 30 (July 24, 2026)
 

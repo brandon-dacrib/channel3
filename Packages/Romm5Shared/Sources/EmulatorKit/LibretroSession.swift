@@ -188,6 +188,33 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         contentExtensions.contains("zip")
     }
 
+    /// System-directory firmware a core cannot boot without. romm5 distributes
+    /// no BIOS files and has no way for the user to supply them, so a core
+    /// listed here can never run a game in this app and the platform must be
+    /// blocked *before* launch rather than left to black-screen.
+    ///
+    /// Only cores verified against their vendored source appear here, and only
+    /// hard requirements. Cores that fall back to a built-in replacement are
+    /// deliberately absent even though their compatibility suffers for it:
+    /// PCSX-ReARMed uses its HLE BIOS, melonDS its bundled FreeBIOS, PUAE the
+    /// embedded AROS Kickstart, and VICE embeds the C64 KERNAL/BASIC/chargen
+    /// outright. Those boot, so they stay playable.
+    public var requiredBIOSFileNames: [String] {
+        switch self {
+        // Gearcoleco logs "BIOS not found" and keeps running, so a missing
+        // BIOS reaches the user as a black screen rather than an error.
+        case .gearColeco: ["colecovision.rom", "coleco.rom"]
+        case .mednafenSaturn: ["sega_101.bin", "mpr-17933.bin"]
+        case .mednafenPcfx: ["pcfx.rom"]
+        default: []
+        }
+    }
+
+    /// Whether this core needs firmware romm5 does not and cannot provide.
+    public var requiresExternalBIOS: Bool {
+        !requiredBIOSFileNames.isEmpty
+    }
+
     public func isAvailable(in bundle: Bundle = .main) -> Bool {
         let executableURL = bundle.bundleURL
             .appending(path: "Frameworks", directoryHint: .isDirectory)

@@ -37,6 +37,7 @@ final class AnalyticsPrivacyTests: XCTestCase {
     func testCoreErrorVocabularyIsExactlyTheApprovedSet() {
         XCTAssertEqual(Analytics.CoreErrorCategory.unsupportedPlatform.rawValue, "unsupported_platform")
         XCTAssertEqual(Analytics.CoreErrorCategory.coreNotBundled.rawValue, "core_not_bundled")
+        XCTAssertEqual(Analytics.CoreErrorCategory.requiresBIOS.rawValue, "requires_bios")
         XCTAssertEqual(Analytics.CoreErrorCategory.sessionStartFailed.rawValue, "session_start_failed")
         XCTAssertEqual(Analytics.CoreErrorCategory.romUnavailable.rawValue, "rom_unavailable")
     }

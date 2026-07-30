@@ -1,3 +1,4 @@
+import CoreGraphics
 import EmulatorKit
 import Foundation
 @testable import Romm5TV
@@ -21,17 +22,72 @@ import XCTest
 /// selects this class. Credentials come only from the environment; nothing is
 /// written to the repository.
 final class ServerRomGameplayTests: XCTestCase {
-    /// Cores whose `retro_load_game` needs firmware we do not ship. Loading a
-    /// ROM without it fails cleanly (a throw, not a crash), which is not the
-    /// signal this test is looking for, so they are skipped rather than run.
-    private static let requiresBIOS: Set<BundledLibretroCore> = [
-        .pcsxRearmed, .melonds, .opera, .mednafenPcfx, .mednafenSaturn
-    ]
+    /// The cores this run is expected to cover. Anything bundled and not
+    /// firmware-blocked must produce a real picture; a core that quietly has no
+    /// ROM on the server is a coverage hole, not a pass. `requiresExternalBIOS`
+    /// is the single source of truth for the skips (`BundledLibretroCore`), so
+    /// the test and the app's launch gate can never disagree.
+    private static func coresUnderTest() -> [BundledLibretroCore] {
+        BundledLibretroCore.allCases.filter { $0.isAvailable() && !$0.requiresExternalBIOS }
+    }
 
-    /// How many frames to advance per game. Startup crashes surface on the
-    /// first frames or in AV-info, so a few seconds at 60 Hz is ample without
-    /// making the on-device run long.
-    private static let framesPerGame = 180
+    /// How many frames to advance before judging the picture. A cartridge
+    /// console draws within a handful of frames, but a machine that boots to a
+    /// prompt and *then* autostarts media needs far longer: a C64 loading a
+    /// `.d64` spends seconds in KERNAL boot and drive load before the game
+    /// appears. Judging those at 180 frames would report a blank screen for a
+    /// core that was merely still booting.
+    private static func framesPerGame(for core: BundledLibretroCore) -> Int {
+        switch core {
+        // Home computers: power-on ROM boot, then autostart from disk/tape.
+        case .viceX64sc, .puae, .atari800, .dosboxPure: 1_200
+        default: 180
+        }
+    }
+
+    /// Whether the frame carries an actual picture rather than one flat colour.
+    /// This is the assertion the old `framesRendered > 0` check was missing: a
+    /// core with no BIOS, a failed autostart, or a stalled CPU still calls
+    /// `video_refresh` every frame, so counting frames proves only that the
+    /// core is spinning — not that anything was drawn.
+    ///
+    /// A sparse grid is deliberate. The question is "is there any variation at
+    /// all", so a few hundred samples answers it as well as a full scan and
+    /// keeps the on-device run quick.
+    private func frameHasVisibleContent(_ image: CGImage) -> Bool {
+        let width = image.width
+        let height = image.height
+        guard width > 0, height > 0 else { return false }
+
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(
+            data: &pixels,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return false }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let steps = 16
+        var first: (UInt8, UInt8, UInt8)?
+        for row in 0..<steps {
+            for column in 0..<steps {
+                let x = column * width / steps
+                let y = row * height / steps
+                let offset = (y * width + x) * 4
+                let sample = (pixels[offset], pixels[offset + 1], pixels[offset + 2])
+                guard let reference = first else {
+                    first = sample
+                    continue
+                }
+                if sample != reference { return true }
+            }
+        }
+        return false
+    }
 
     /// Reads a credential from, in order: the process environment and
     /// `-key value` launch arguments (both work on the simulator), then the
@@ -69,11 +125,11 @@ final class ServerRomGameplayTests: XCTestCase {
 
         // One representative game per bundled core, so adding more ROMs for an
         // already-covered platform does not lengthen the run.
+        let expected = Set(Self.coresUnderTest())
         var byCore: [BundledLibretroCore: RomMTestHTTPClient.ROM] = [:]
         for rom in roms {
             guard let core = bundledCore(forRomMPlatformSlug: rom.platformSlug),
-                  core.isAvailable(),
-                  !Self.requiresBIOS.contains(core),
+                  expected.contains(core),
                   byCore[core] == nil else { continue }
             byCore[core] = rom
         }
@@ -112,11 +168,19 @@ final class ServerRomGameplayTests: XCTestCase {
                 // Any crash inside the core here aborts the whole run and points
                 // straight at `core` — exactly the launch fault we are hunting.
                 let session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
-                for _ in 0..<Self.framesPerGame { session.step(GameInput()) }
+                let frames = Self.framesPerGame(for: core)
+                for _ in 0..<frames { session.step(GameInput()) }
+                let label = "\(core.rawValue) [\(rom.platformSlug)/\(rom.fileName)]"
                 if session.framesRendered == 0 {
-                    failures.append("\(core.rawValue) [\(rom.platformSlug)/\(rom.fileName)]: loaded but rendered no frames")
-                } else {
+                    failures.append("\(label): loaded but rendered no frames")
+                } else if let image = session.frame, frameHasVisibleContent(image) {
                     ran.append("\(core.rawValue) (\(session.framesRendered) frames)")
+                } else {
+                    // The failure this suite previously could not see: the core
+                    // runs, but the screen is blank after a full boot window.
+                    failures.append(
+                        "\(label): ran \(session.framesRendered) frames but the picture stayed blank"
+                    )
                 }
             } catch {
                 // A clean rejection is not a crash; record it but do not fail.
@@ -126,7 +190,22 @@ final class ServerRomGameplayTests: XCTestCase {
             try? FileManager.default.removeItem(at: stagingDirectory)
         }
 
+        // A core with no ROM on the server is not a pass. Reporting it as a
+        // failure is the point: VICE stayed unverified across five builds
+        // precisely because an uncovered core produced no output at all.
+        let uncovered = expected.subtracting(byCore.keys).map(\.rawValue).sorted()
+        if !uncovered.isEmpty {
+            failures.append(
+                "no server ROM for \(uncovered.joined(separator: ", ")) — "
+                    + "these cores ship but remain unverified against real content"
+            )
+        }
+
         print("[ServerRomGameplayTests] exercised: \(ran.sorted().joined(separator: ", "))")
+        print("[ServerRomGameplayTests] skipped (needs BIOS we do not ship): "
+            + BundledLibretroCore.allCases
+                .filter { $0.isAvailable() && $0.requiresExternalBIOS }
+                .map(\.rawValue).sorted().joined(separator: ", "))
         XCTAssertTrue(failures.isEmpty, "server-ROM gameplay failures: \(failures.joined(separator: "; "))")
     }
 }

@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** July 24, 2026
+**Updated:** July 30, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -96,6 +96,10 @@ video frames, controller input, and audio submission.
   unresolved non-commercial license terms — see the evaluation record in
   [`license.md`](license.md). Snes9x and Genesis Plus GX were also removed from every
   build/embed/runtime path; bsnes, BlastEm, and Gearsystem replace their supported systems.
+- Platforms blocked on firmware romm5 does not distribute (ColecoVision, Sega Saturn,
+  PC-FX) are shaded with "Needs BIOS files" rather than launching into a black screen.
+  See the core verification tiers below for what each core actually needs, and note
+  that bundling a core proves far less than the platform list implies.
 - The libretro host now registers the single-sample audio callback (forwarding into
   the batch buffer) and advertises frame-dupe support, both required by several of
   the newly bundled cores.
@@ -147,7 +151,80 @@ simulator, where macOS can consume it for screen recording. Start and Select bot
 on a real Apple TV, so this is treated as simulator-only host behavior rather than a
 hardware or app-level mapping defect.
 
+## Core verification tiers
+
+Bundling a core is not the same as qualifying it, and until now the two were
+recorded as if they were. This table is the authority on what has actually been
+proved; keep it current whenever a core is exercised or a submodule is bumped.
+
+**Tier 1 — verified against real ROM content on the paired Apple TV 4K** (build 27,
+July 22, 2026): BlastEm, bsnes, FCEUmm, Gambatte, Gearsystem, Beetle PCE Fast, mGBA,
+Stella 2014. Each loaded a real game from the paired RomM server and rendered frames.
+
+**Tier 2 — init-only.** Every remaining bundled core has passed
+`testEveryBundledCoreLoadsAndInitializes` (dynamic load, symbol resolution, callback
+registration, `retro_init`/`retro_deinit`) and nothing more. **This does not prove a
+game renders.** VICE x64sc (Commodore 64), PUAE, Atari800, ProSystem, Virtual Jaguar,
+Handy, PrBoom, DOSBox Pure, melonDS, PCSX-ReARMed, Beetle NGP/VB/WonderSwan sit here.
+
+**Tier 3 — cannot work as shipped (firmware romm5 does not distribute).** These cores
+build, load, and initialize, but cannot boot a game without console BIOS files that the
+app neither ships nor lets the user supply. They are now blocked before launch by
+`PlatformSupport.requiresBIOS`, sourced from `BundledLibretroCore.requiredBIOSFileNames`:
+
+| Core | Platform | Files it looks for | Behaviour when missing |
+| --- | --- | --- | --- |
+| Gearcoleco | ColecoVision | `colecovision.rom`, `coleco.rom` | Logs "BIOS not found" and **keeps running** — reaches the user as a black screen |
+| Beetle Saturn | Sega Saturn | `sega_101.bin`, `mpr-17933.bin` | Cannot boot |
+| Beetle PC-FX | PC-FX | `pcfx.rom` | Cannot boot |
+
+Cores with a built-in replacement stay playable and are deliberately *not* blocked:
+PCSX-ReARMed uses its HLE BIOS, melonDS its bundled FreeBIOS, PUAE the embedded AROS
+Kickstart, and VICE embeds the C64 KERNAL/BASIC/chargen (`USE_EMBEDDED` in the pinned
+submodule). Their game compatibility is reduced, which belongs in user-facing copy
+rather than a launch block.
+
 ## Verification performed
+
+### Core verification tiers and firmware gating (July 30, 2026)
+
+A user report that Commodore 64 "black screens, with no core for it" turned out to be
+half wrong and half a symptom of a real gap. The "no core" part is wrong: `vice_x64sc`
+ships, RomM's slug is `c64`, and `bundledCore(forRomMPlatformSlug:)` maps it. But the
+report exposed that only 8 of 24 cores had ever run real content, and that the
+on-device suite **could not detect a black screen at all** — it asserted
+`session.framesRendered > 0`, which a core rendering blank frames passes.
+
+Changes:
+
+- `ServerRomGameplayTests` now judges the *picture*, not the frame counter: it samples
+  a grid from `LibretroSession.frame` and fails when every sample is identical.
+- Frame budgets are per-core. A cartridge console is judged at 180 frames; machines
+  that boot to a prompt and then autostart media (VICE, PUAE, Atari800, DOSBox Pure)
+  get 1,200, because judging a C64 at 180 frames reports "blank" for a core that is
+  still in KERNAL boot.
+- A bundled, non-firmware-blocked core with **no matching ROM on the server is now a
+  failure**, not a silent skip. That silence is exactly how VICE stayed unverified
+  across five builds.
+- `BundledLibretroCore.requiredBIOSFileNames`/`requiresExternalBIOS` and the new
+  `PlatformSupport.requiresBIOS` case block ColecoVision, Saturn, and PC-FX before
+  launch with "Needs BIOS files" instead of letting them black-screen. Each filename
+  was read from the vendored core's own load path, and
+  `testOnlyFirmwareBlockedCoresRequireExternalBIOS` fails if a submodule bump changes
+  it. A `requires_bios` analytics category records the encounter.
+
+Verified: `swift test --package-path Packages/Romm5Shared` passes (58 XCTest in 3
+suites, 20 Swift Testing in 2 suites, 0 failures), and `BundledCoreSmokeTests` plus
+`AnalyticsPrivacyTests` pass on the Apple TV 4K (3rd generation) simulator — 16 tests,
+0 failures, including the three new firmware-gating tests.
+
+**Outstanding:** the full-inventory on-device run against the paired RomM server has
+not yet been performed with the new assertions, so tier 2 above is still unproved and
+the C64 root cause is still unnamed. That run is the next step and is expected to fail
+— naming which cores render blank is its purpose. One lead: the host returns `false`
+for `RETRO_ENVIRONMENT_GET_VARIABLE` (`LibretroHostC/LibretroHost.c`), so no core
+option is ever honored and every core runs on its internal defaults; for VICE that
+governs autostart and model selection.
 
 ### Build-number automation, and why the version stays 1.0, build 30 (July 24, 2026)
 

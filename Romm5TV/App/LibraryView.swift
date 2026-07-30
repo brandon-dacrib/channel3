@@ -816,12 +816,17 @@ public enum PlatformSupport: Equatable {
     /// has not cleared the project's source, licensing, tvOS build, and runtime
     /// gates, so it is not in the bundle.
     case coreNotBundled(BundledLibretroCore)
+    /// The core ships and loads, but cannot boot a game without firmware romm5
+    /// does not distribute and gives the user no way to supply. Blocking here
+    /// is the whole point: these cores accept the ROM and then render nothing,
+    /// so without this case the platform looks playable and fails silently.
+    case requiresBIOS(BundledLibretroCore)
     /// No core is mapped for the platform at all.
     case unmappedPlatform
 
     public var core: BundledLibretroCore? {
         switch self {
-        case let .supported(core), let .coreNotBundled(core): core
+        case let .supported(core), let .coreNotBundled(core), let .requiresBIOS(core): core
         case .unmappedPlatform: nil
         }
     }
@@ -836,6 +841,7 @@ public enum PlatformSupport: Equatable {
         switch self {
         case .supported: nil
         case .coreNotBundled: "Core not in this build"
+        case .requiresBIOS: "Needs BIOS files"
         case .unmappedPlatform: "No bundled core"
         }
     }
@@ -847,6 +853,13 @@ public enum PlatformSupport: Equatable {
             nil
         case let .coreNotBundled(core):
             "\(core.displayName) supports \(platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet."
+        case let .requiresBIOS(core):
+            """
+            \(core.displayName) cannot start \(platformName) without console \
+            firmware (\(core.requiredBIOSFileNames.joined(separator: " or "))). \
+            romm5 does not distribute BIOS files, so this platform cannot be \
+            played in this build.
+            """
         case .unmappedPlatform:
             "No bundled Libretro core is available for \(platformName)."
         }
@@ -858,7 +871,10 @@ public func platformSupport(
     in bundle: Bundle = .main
 ) -> PlatformSupport {
     guard let core = bundledCore(forRomMPlatformSlug: platformSlug) else { return .unmappedPlatform }
-    return core.isAvailable(in: bundle) ? .supported(core) : .coreNotBundled(core)
+    guard core.isAvailable(in: bundle) else { return .coreNotBundled(core) }
+    // Firmware is checked after availability: "the core is missing" is the more
+    // basic fact, and a core that is not in the build cannot want a BIOS.
+    return core.requiresExternalBIOS ? .requiresBIOS(core) : .supported(core)
 }
 
 /// RomM reports a platform's API slug and its filesystem slug, and installs vary
@@ -1551,6 +1567,12 @@ struct ROMDetailView: View {
             case let .coreNotBundled(core):
                 Analytics.shared.trackCoreError(
                     .coreNotBundled,
+                    core: core,
+                    platformSlug: game.platformSlug
+                )
+            case let .requiresBIOS(core):
+                Analytics.shared.trackCoreError(
+                    .requiresBIOS,
                     core: core,
                     platformSlug: game.platformSlug
                 )

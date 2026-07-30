@@ -114,6 +114,7 @@ final class Analytics: ObservableObject {
     enum CoreErrorCategory: String {
         case unsupportedPlatform = "unsupported_platform"
         case coreNotBundled = "core_not_bundled"
+        case requiresBIOS = "requires_bios"
         case sessionStartFailed = "session_start_failed"
         case romUnavailable = "rom_unavailable"
     }

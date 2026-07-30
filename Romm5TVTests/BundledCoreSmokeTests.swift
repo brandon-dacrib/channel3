@@ -51,6 +51,45 @@ final class BundledCoreSmokeTests: XCTestCase {
         XCTAssertEqual(bundledCore(forRomMPlatformSlug: "sms"), .gearsystem)
     }
 
+    /// The cores that cannot boot without firmware romm5 does not distribute.
+    /// Each filename was read from the vendored core's own load path, so this
+    /// test fails if a submodule bump changes what the core looks for.
+    func testOnlyFirmwareBlockedCoresRequireExternalBIOS() {
+        XCTAssertEqual(
+            Set(BundledLibretroCore.allCases.filter(\.requiresExternalBIOS)),
+            [.gearColeco, .mednafenSaturn, .mednafenPcfx]
+        )
+        XCTAssertEqual(BundledLibretroCore.gearColeco.requiredBIOSFileNames,
+                       ["colecovision.rom", "coleco.rom"])
+        XCTAssertEqual(BundledLibretroCore.mednafenSaturn.requiredBIOSFileNames,
+                       ["sega_101.bin", "mpr-17933.bin"])
+        XCTAssertEqual(BundledLibretroCore.mednafenPcfx.requiredBIOSFileNames, ["pcfx.rom"])
+    }
+
+    /// Cores that fall back to a built-in replacement BIOS must stay playable:
+    /// PCSX-ReARMed has an HLE BIOS, melonDS bundles FreeBIOS, PUAE embeds AROS,
+    /// and VICE embeds the C64 KERNAL/BASIC/chargen outright. Blocking these
+    /// would remove working platforms.
+    func testCoresWithBuiltInReplacementFirmwareStayPlayable() {
+        for core in [BundledLibretroCore.pcsxRearmed, .melonds, .puae, .viceX64sc] {
+            XCTAssertFalse(core.requiresExternalBIOS, "\(core.rawValue) should not be BIOS-blocked")
+        }
+    }
+
+    /// A firmware-blocked platform must be refused *before* launch. Gearcoleco
+    /// only logs "BIOS not found" and keeps running, so without this gate a
+    /// ColecoVision game looked playable and then rendered a black screen.
+    func testFirmwareBlockedPlatformIsNotPlayable() throws {
+        let support = PlatformSupport.requiresBIOS(.gearColeco)
+        XCTAssertFalse(support.isPlayable)
+        XCTAssertEqual(support.core, .gearColeco)
+        XCTAssertEqual(support.shortReason, "Needs BIOS files")
+        let explanation = try XCTUnwrap(support.explanation(platformName: "ColecoVision"))
+        XCTAssertTrue(explanation.contains("colecovision.rom"), explanation)
+        XCTAssertTrue(explanation.contains("ColecoVision"), explanation)
+        XCTAssertTrue(PlatformSupport.supported(.gambatte).isPlayable)
+    }
+
     @MainActor
     func testDeviceWideAutosaveInventoryIncludesEveryLocalGame() throws {
         let directory = FileManager.default.temporaryDirectory

@@ -87,6 +87,31 @@ Credentials come only from the caller's environment; they are written into the
 built test bundle under the derived-data path (`/tmp`) and are **never
 committed**. Nothing writes them into the repository.
 
+## Running the same suites on the simulator
+
+`Scripts/test-tvos-simulator-cores.sh` runs both suites on the tvOS simulator:
+
+```bash
+ROMM_ORIGIN='https://your-romm' ROMM_USERNAME=you ROMM_PASSWORD=… \
+  bash Scripts/test-tvos-simulator-cores.sh
+```
+
+It needs none of the device script's install workarounds, but it is still a
+three-step pipeline for one reason: **xcodebuild does not forward the shell
+environment to the test runner.** The credentials go into the generated
+`.xctestrun` and the run then reads from that file via `-xctestrun`. Passing
+`-project`/`-scheme` to `test-without-building` instead makes xcodebuild
+*regenerate* the `.xctestrun` from the scheme, silently discarding the injected
+credentials — the test skips itself and the run still reports success, which is
+the failure mode to watch for. (`TEST_RUNNER_*` build settings do not reach an
+app-hosted test bundle either.)
+
+Use the simulator to answer "does this core draw a picture?" — emulation logic
+is deterministic and identical, so a core that renders black on hardware renders
+black here, and iteration is far faster. Do **not** use it to qualify a core:
+the faults that motivated the device suite (the Beetle PCE Fast main-thread
+stack overflow, the reported GB/GBA launch crash) are device-only by nature.
+
 ## The test suites
 
 - **`Romm5TVTests/BundledCoreSmokeTests`** — content-free per-core qualification.

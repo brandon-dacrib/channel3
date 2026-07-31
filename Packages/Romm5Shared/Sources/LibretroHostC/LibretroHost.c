@@ -11,6 +11,8 @@
 #define RETRO_ENVIRONMENT_GET_CAN_DUPE 3
 #define RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY 9
 #define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
+#define RETRO_ENVIRONMENT_GET_VARIABLE 15
+#define RETRO_ENVIRONMENT_SET_VARIABLES 16
 #define RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE 17
 #define RETRO_ENVIRONMENT_GET_LOG_INTERFACE 27
 #define RETRO_ENVIRONMENT_SET_GEOMETRY 37
@@ -75,6 +77,20 @@ struct retro_game_info {
     const char *meta;
 };
 
+// A core option as declared through the legacy SET_VARIABLES interface. `value`
+// is "Human description; default|other|choices" — the first choice after the
+// semicolon is the default.
+struct retro_variable {
+    const char *key;
+    const char *value;
+};
+
+// One core option, reduced to the pair the host has to answer with.
+typedef struct {
+    char *key;
+    char *value;
+} Romm5CoreOption;
+
 struct Romm5LibretroSession {
     void *module;
     retro_set_environment_t set_environment;
@@ -111,6 +127,8 @@ struct Romm5LibretroSession {
     Romm5LibretroInput inputs[4];
     bool loaded;
     char system_directory[1024];
+    Romm5CoreOption *options;
+    size_t option_count;
 };
 
 static Romm5LibretroSession *active_session;
@@ -129,6 +147,77 @@ static void host_log(int level, const char *format, ...) {
     va_start(arguments, format);
     vfprintf(stderr, format, arguments);
     va_end(arguments);
+}
+
+static void release_core_options(Romm5LibretroSession *session) {
+    if (!session || !session->options) return;
+    for (size_t index = 0; index < session->option_count; index++) {
+        free(session->options[index].key);
+        free(session->options[index].value);
+    }
+    free(session->options);
+    session->options = NULL;
+    session->option_count = 0;
+}
+
+// Extracts the default choice from a SET_VARIABLES value string:
+// "Description; default|other|choices" -> "default". Returns NULL when the
+// string carries no choices, which leaves the option unanswered rather than
+// inventing a value.
+static char *copy_default_choice(const char *value) {
+    if (!value) return NULL;
+    const char *choices = strstr(value, "; ");
+    // Some cores omit the description and supply only the choice list.
+    choices = choices ? choices + 2 : value;
+    if (*choices == '\0') return NULL;
+    const char *end = strchr(choices, '|');
+    const size_t length = end ? (size_t)(end - choices) : strlen(choices);
+    if (length == 0) return NULL;
+    char *copy = malloc(length + 1);
+    if (!copy) return NULL;
+    memcpy(copy, choices, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+// Records the options a core declares, keeping each option's default. Without
+// this the host answered GET_VARIABLE with `false` and cores fell back to
+// whatever their own option struct happened to hold — for VICE that was a
+// zero-initialised struct whose zeroed brightness/contrast/saturation
+// overwrote VICE's factory defaults and rendered every C64 frame black.
+static void record_core_options(Romm5LibretroSession *session, const struct retro_variable *variables) {
+    release_core_options(session);
+    if (!variables) return;
+
+    size_t count = 0;
+    while (variables[count].key) count++;
+    if (count == 0) return;
+
+    session->options = calloc(count, sizeof(*session->options));
+    if (!session->options) return;
+
+    for (size_t index = 0; index < count; index++) {
+        char *value = copy_default_choice(variables[index].value);
+        if (!value) continue;
+        char *key = strdup(variables[index].key);
+        if (!key) {
+            free(value);
+            continue;
+        }
+        session->options[session->option_count].key = key;
+        session->options[session->option_count].value = value;
+        session->option_count++;
+    }
+}
+
+static const char *lookup_core_option(const Romm5LibretroSession *session, const char *key) {
+    if (!session || !key) return NULL;
+    for (size_t index = 0; index < session->option_count; index++) {
+        if (strcmp(session->options[index].key, key) == 0) {
+            return session->options[index].value;
+        }
+    }
+    return NULL;
 }
 
 static void set_error(char *error, size_t length, const char *format, ...) {
@@ -159,7 +248,22 @@ static bool environment(unsigned command, void *data) {
                 active_session->pixel_format = requested;
             }
             return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLES:
+            record_core_options(active_session, data);
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            if (!data) return false;
+            struct retro_variable *variable = data;
+            const char *value = lookup_core_option(active_session, variable->key);
+            // Declining an unknown key is correct: the core then keeps its own
+            // default rather than being handed an empty string.
+            if (!value) return false;
+            variable->value = value;
+            return true;
+        }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            // The host never changes an option after startup, so nothing is
+            // ever stale. Cores re-read everything on the first `retro_run`.
             if (data) *(bool *)data = false;
             return true;
         case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -510,6 +614,7 @@ void romm5_libretro_destroy(Romm5LibretroSession *session) {
         session->deinit();
         active_session = NULL;
     }
+    release_core_options(session);
     free(session->rom_data);
     free(session->frame);
     free(session->audio);

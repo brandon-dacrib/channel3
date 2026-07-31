@@ -221,7 +221,7 @@ suites, 20 Swift Testing in 2 suites, 0 failures), and `BundledCoreSmokeTests` p
 **Outstanding:** the full-inventory on-device run against the paired RomM server has
 not yet been performed with the new assertions, so tier 2 above is still unproved.
 
-### Commodore 64 black screen: root cause found (July 30, 2026)
+### Commodore 64 black screen: root cause found and fixed (July 30–31, 2026)
 
 Reproduced with **no ROM, no server, and no hardware**.
 `testCommodore64CoreDrawsAPictureFromAnEmptyDisk` boots VICE from a synthesized
@@ -242,17 +242,33 @@ Set resource: VICIIColorGamma      => 0
 
 Zeroed saturation/contrast/brightness collapse the computed palette to black.
 
-The chain: `LibretroHost.c` answers `RETRO_ENVIRONMENT_GET_VARIABLE` with `false`
-(and does not implement `SET_VARIABLES`). vice-libretro's `GET_VAR` macro only
-assigns when that call succeeds, so its `vice_opt` struct stays zero-initialised and
-then overwrites VICE's own factory defaults. **This is a host defect, not a VICE
-defect** — the C64 core is fine, and the same missing plumbing means *no* bundled
-core has ever received a core option or its declared defaults.
+The chain: `LibretroHost.c` answered `RETRO_ENVIRONMENT_GET_VARIABLE` with `false`
+and never implemented `SET_VARIABLES`. vice-libretro's `GET_VAR` macro only assigns
+when that call succeeds, so its `vice_opt` struct stayed zero-initialised and then
+overwrote VICE's own factory defaults. **This was a host defect, not a VICE defect** —
+the C64 core was fine, and the same missing plumbing meant *no* bundled core had ever
+received a core option or its declared defaults.
 
-Not fixed here: implementing `SET_VARIABLES`/`GET_VARIABLE` changes option handling
-for all 24 cores at once and deserves its own change and its own qualification run.
-The test records the defect via `XCTExpectFailure` in strict mode, so the suite stays
-green now and reports an *unexpected pass* the moment the host is fixed.
+**Fix.** The host now records the options a core declares through `SET_VARIABLES`,
+parsing each `"Description; default|other"` value for its default (and handling the
+bare, description-less form some cores emit), and answers `GET_VARIABLE` with that
+default. An undeclared key is still declined rather than answered with an empty
+string, because a successful call reads to a core as "the user chose this". Cores
+that use the newer v2 option interfaces are unaffected by the missing v2 handlers:
+`GET_CORE_OPTIONS_VERSION` still goes unanswered, so each core's own libretro-common
+shim converts its v2 definitions down to legacy `retro_variable` entries and calls
+`SET_VARIABLES` — which the host now honours.
+
+Verified: `testCommodore64CoreDrawsAPictureFromAnEmptyDisk` flipped from failing to
+passing on the same change (its strict `XCTExpectFailure` reported the unexpected
+pass, and the expectation was then removed so it stands as the regression guard).
+`CoreOptionTests` covers the host side directly against the fixture core — declared
+default, bare-form default, and the declined unknown key.
+
+**Consequence to qualify:** every bundled core now receives option values it has
+never seen in this app. That is the intended behaviour and matches what RetroArch
+does, but it changes 24 cores' startup at once, so the on-device inventory run is
+the gate before shipping this.
 
 ### Build-number automation, and why the version stays 1.0, build 30 (July 24, 2026)
 

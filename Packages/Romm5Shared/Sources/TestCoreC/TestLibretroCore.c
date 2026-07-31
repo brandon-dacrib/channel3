@@ -18,6 +18,17 @@
 #define RETRO_MEMORY_SAVE_RAM 0
 #define RETRO_PIXEL_FORMAT_RGB565 2
 #define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
+#define RETRO_ENVIRONMENT_GET_VARIABLE 15
+#define RETRO_ENVIRONMENT_SET_VARIABLES 16
+
+struct retro_variable {
+    const char *key;
+    const char *value;
+};
+
+// Where the core option probe results land in SRAM, past the bytes retro_run
+// uses for the controller-port snapshot.
+#define TEST_CORE_OPTION_RESULT_BASE 16
 
 typedef bool (*retro_environment_t)(unsigned, void *);
 typedef void (*retro_video_refresh_t)(const void *, unsigned, unsigned, size_t);
@@ -64,6 +75,42 @@ void retro_set_environment(retro_environment_t cb) {
     environment_cb = cb;
     unsigned format = RETRO_PIXEL_FORMAT_RGB565;
     if (cb) cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format);
+    // Declare options the way real cores do, including the bare form some
+    // cores emit without a description. A frontend that ignores this leaves
+    // every option unanswered — the defect that rendered the C64 black.
+    static const struct retro_variable variables[] = {
+        { "romm5_test_colour", "Colour; bright|dark" },
+        { "romm5_test_bare", "plain" },
+        { NULL, NULL }
+    };
+    if (cb) cb(RETRO_ENVIRONMENT_SET_VARIABLES, (void *)variables);
+}
+
+// Asks the host for each declared option and records what came back, so a host
+// test can assert on the answers rather than on the core's internals.
+static void probe_core_options(void) {
+    uint8_t *results = &sram[TEST_CORE_OPTION_RESULT_BASE];
+    results[0] = 0;
+    results[1] = 0;
+    results[2] = 0;
+    if (!environment_cb) return;
+
+    struct retro_variable variable = { "romm5_test_colour", NULL };
+    if (environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) {
+        results[0] = (uint8_t)(strcmp(variable.value, "bright") == 0);
+    }
+
+    variable.key = "romm5_test_bare";
+    variable.value = NULL;
+    if (environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value) {
+        results[1] = (uint8_t)(strcmp(variable.value, "plain") == 0);
+    }
+
+    // An undeclared key must be declined, not answered with an empty string:
+    // cores treat a successful call as "the user chose this".
+    variable.key = "romm5_test_undeclared";
+    variable.value = NULL;
+    results[2] = (uint8_t)(!environment_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &variable));
 }
 void retro_set_video_refresh(retro_video_refresh_t cb) { (void)cb; }
 void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
@@ -75,6 +122,7 @@ void retro_init(void) {
     // Seed a recognizable pattern so a "read without any write" still yields
     // deterministic, non-zero bytes.
     for (unsigned i = 0; i < TEST_CORE_SRAM_SIZE; i++) sram[i] = (uint8_t)i;
+    probe_core_options();
 }
 void retro_deinit(void) {}
 void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }

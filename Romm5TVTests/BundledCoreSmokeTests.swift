@@ -151,34 +151,26 @@ final class BundledCoreSmokeTests: XCTestCase {
     /// launch path is at fault". The image is 683 blocks of zeroes: a formatted
     /// floppy's structure, no content, generated at runtime and never committed.
     ///
-    /// **This currently fails, and the failure is the point.** It reproduces the
-    /// user report with no ROM, no server, and no hardware. Diagnosis from the
-    /// core's own log: the machine is healthy — VIC-II initialises, the CPU
-    /// resets, autostart attaches the disk, and 384x272 frames arrive — but
-    /// every pixel is #000000 because VICE's colour resources are set to 0:
+    /// This reproduced the reported "Commodore 64 just black screens" with no
+    /// ROM, no server, and no hardware, and it is the regression guard for the
+    /// host fix that resolved it. The machine was always healthy — VIC-II
+    /// initialised, the CPU reset, autostart attached the disk, 384x272 frames
+    /// arrived — but every pixel was #000000 because VICE's colour resources
+    /// were zero against its own factory default of 1000:
     ///
-    ///     Set resource: VICIIColorSaturation => 0   (VICE factory default 1000)
+    ///     Set resource: VICIIColorSaturation => 0
     ///     Set resource: VICIIColorContrast   => 0
     ///     Set resource: VICIIColorBrightness => 0
-    ///     Set resource: VICIIColorGamma      => 0
     ///
     /// Zeroed brightness/contrast/saturation collapse the computed palette to
-    /// black. They are zero because `LibretroHost.c` answers
+    /// black. They were zero because `LibretroHost.c` answered
     /// `RETRO_ENVIRONMENT_GET_VARIABLE` with `false`: vice-libretro's `GET_VAR`
-    /// macro only assigns when that call succeeds, so its option struct stays
-    /// zero-initialised and then overwrites VICE's own defaults.
-    ///
-    /// The fix belongs in the host (implement `SET_VARIABLES`/`GET_VARIABLE` so
-    /// cores receive their declared defaults) and affects every bundled core,
-    /// so it is deliberately not made here. Marked as an expected failure in
-    /// strict mode: when the host is fixed, this test reports an *unexpected
-    /// pass* and must have the expectation removed.
+    /// macro assigns only when that call succeeds, so its option struct stayed
+    /// zero-initialised and then overwrote VICE's defaults. The host now
+    /// records `SET_VARIABLES` and answers `GET_VARIABLE` with each option's
+    /// declared default, so this test fails again if that regresses.
     @MainActor
     func testCommodore64CoreDrawsAPictureFromAnEmptyDisk() throws {
-        XCTExpectFailure(
-            "VICE renders black: the host never answers GET_VARIABLE, so the core's "
-                + "zeroed colour options overwrite VICE's factory defaults."
-        )
         let core = BundledLibretroCore.viceX64sc
         guard core.isAvailable() else { throw XCTSkip("VICE is not embedded in this build.") }
 

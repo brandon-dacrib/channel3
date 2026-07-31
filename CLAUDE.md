@@ -70,7 +70,11 @@ Two app targets share one local Swift package:
 
 ### Libretro cores
 
-Every core is a git submodule under `Vendor/` pinned to an exact commit — the build scripts assert the checked-out SHA and fail otherwise. `Scripts/build-libretro-cores.sh` is the table-driven builder; BlastEm, Gambatte, and FCEUmm have dedicated scripts. Xcode build phases build any missing cores, embed the framework allowlist, and package legal notices/provenance. Per-core provenance manifests live in `LibretroCores/*-core.json`. Snes9x and Genesis Plus GX were removed over commercial-use prohibitions; do not reintroduce them. Deliberately unsupported platforms: N64 and PSP (cores need GL/Vulkan hardware rendering the software frontend can't host) and 3DO, Arcade, Sega CD/32X (cores dropped over non-commercial license terms — see `docs/license.md` before re-adding). See `docs/core-build-learnings.md` before touching core builds.
+Every core is a git submodule under `Vendor/` pinned to an exact commit — the build scripts assert the checked-out SHA and fail otherwise. `Scripts/build-libretro-cores.sh` is the table-driven builder; BlastEm, Gambatte, and FCEUmm have dedicated scripts. Xcode build phases build any missing cores, embed the framework allowlist, and package legal notices/provenance. Per-core provenance manifests live in `LibretroCores/*-core.json`. Snes9x and Genesis Plus GX were removed over commercial-use prohibitions; do not reintroduce them. Deliberately unsupported platforms: N64 and PSP (cores need GL/Vulkan hardware rendering the software frontend can't host) and 3DO, Arcade, Sega CD/32X (cores dropped over non-commercial license terms — see `docs/license.md` before re-adding). See `docs/core-build-learnings.md` before touching core builds, and
+`docs/core-verification-learnings.md` before touching the core test suites, the
+libretro host, or the ROM launch path — bundling a core proves almost nothing,
+and the traps there (frame budgets, core options, core path buffers, missing cue
+sheets) all produce failures that look like bad ROMs.
 
 ### Licensing ledger
 

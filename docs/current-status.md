@@ -257,11 +257,21 @@ This class of bug is invisible to a smoke test and looks exactly like a bad ROM,
 `CueSheetSynthesisTests` covers both the mode detection and the path budget, including
 the cue *and* the image it references.
 
-Result: `pcsxRearmed` renders a real picture in 5 frames. Nine cores now pass with real
-content — blastem, bsnes, fceumm, gambatte, gearsystem, mednafenPceFast, mgba,
-pcsxRearmed, stella2014 — and the run's only remaining failure is the coverage gap
-(12 bundled cores have no matching ROM on the paired server, including VICE, so the
-Commodore 64 still has not run a real game).
+Result: `pcsxRearmed` renders a real picture in 5 frames **on the simulator**, where the
+whole run is otherwise clean — nine cores drawing real content and no core failures.
+
+**PlayStation is not yet confirmed on hardware.** The Apple TV run dropped the disc
+image mid-transfer (`pcsxRearmed: download failed (The network connection was lost.)`),
+so eight cores were verified on device and PS1 was not. That is a network limitation,
+not a core fault, and the per-core download handling added in the same change did its
+job: the run recorded the failure against that core and carried on instead of losing
+the other twenty cores' coverage. Re-run to confirm PS1 on device.
+
+Verified on the Apple TV 4K this run: blastem (21 frames), bsnes (303), fceumm (18),
+gambatte (3), gearsystem (22), mednafenPceFast (1), mgba (77), stella2014 (2), plus
+14/14 of the bundled-core smoke suite. Twelve bundled cores still have no matching ROM
+on the paired server, including VICE — so the Commodore 64 has still never run a real
+game, only the synthesized blank-disk boot probe.
 
 ### Commodore 64 black screen: root cause found and fixed (July 30–31, 2026)
 

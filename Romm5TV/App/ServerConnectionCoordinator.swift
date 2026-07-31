@@ -624,7 +624,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         case .rar:
             throw ROMArchiveError.unsupportedFormat("RAR")
         case .other:
-            return downloadURL
+            return try cueSheetURLIfNeeded(for: downloadURL, core: core, stagingDirectory: stagingDirectory)
+                ?? downloadURL
         }
 
         let archive = try ROMArchive(fileURL: downloadURL)
@@ -636,10 +637,82 @@ final class ServerConnectionCoordinator: ObservableObject {
            size == entry.uncompressedSize {
             return expectedURL
         }
-        return try archive.extractPlayableFile(
+        let extracted = try archive.extractPlayableFile(
             preferredExtensions: core.contentExtensions,
             into: stagingDirectory
         )
+        return try cueSheetURLIfNeeded(for: extracted, core: core, stagingDirectory: stagingDirectory)
+            ?? extracted
+    }
+
+    /// Writes a cue sheet beside a bare disc image and returns it, or nil when
+    /// the content does not need one.
+    ///
+    /// A CD core is handed a *cue sheet*, not a raw track: the cue describes the
+    /// track layout and sector mode, and without it the core cannot interpret
+    /// the bytes. RomM serves whatever was uploaded, and a PlayStation title
+    /// stored as a lone `.bin` with no `.cue` beside it is common — the core
+    /// then rejects it and the user sees "the bundled core rejected this ROM"
+    /// (reported for Resident Evil - Survivor). Synthesising the missing sheet
+    /// is exactly what a RetroArch user does by hand.
+    ///
+    /// Single-track only. A multi-track rip that lost its cue cannot have the
+    /// original track boundaries recovered from the image, so the data track
+    /// plays and CD audio does not — still far better than refusing to launch.
+    static func cueSheetURLIfNeeded(
+        for contentURL: URL,
+        core: BundledLibretroCore,
+        stagingDirectory: URL
+    ) throws -> URL? {
+        guard contentURL.pathExtension.lowercased() == "bin",
+              core.contentExtensions.contains("cue") else { return nil }
+
+        // A sibling cue means the upload was complete; use it as-is.
+        let siblingCue = contentURL.deletingPathExtension().appendingPathExtension("cue")
+        if FileManager.default.fileExists(atPath: siblingCue.path) { return siblingCue }
+
+        guard let mode = discTrackMode(of: contentURL) else { return nil }
+
+        try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
+        let cueURL = stagingDirectory
+            .appending(path: contentURL.deletingPathExtension().lastPathComponent, directoryHint: .notDirectory)
+            .appendingPathExtension("cue")
+        // The cue references the image by name, so it must sit beside it.
+        let imageURL = stagingDirectory.appending(path: contentURL.lastPathComponent, directoryHint: .notDirectory)
+        if imageURL != contentURL, !FileManager.default.fileExists(atPath: imageURL.path) {
+            try FileManager.default.copyItem(at: contentURL, to: imageURL)
+        }
+
+        let sheet = """
+        FILE "\(imageURL.lastPathComponent)" BINARY
+          TRACK 01 \(mode)/2352
+            INDEX 01 00:00:00
+
+        """
+        try sheet.write(to: cueURL, atomically: true, encoding: .utf8)
+        return cueURL
+    }
+
+    /// Reads a raw 2352-byte disc image's first sector header and returns its
+    /// track mode ("MODE1"/"MODE2"), or nil when the image is not raw sectors.
+    ///
+    /// A 2352-byte sector opens with the CD-ROM sync pattern
+    /// `00 FF*10 00`, then a three-byte MSF address, then the mode byte. If the
+    /// sync is absent the file is not a raw track (it may be ISO-2048 or not a
+    /// disc image at all) and no cue should be invented for it.
+    static func discTrackMode(of url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 16), header.count == 16 else { return nil }
+
+        let sync: [UInt8] = [0x00] + Array(repeating: 0xFF, count: 10) + [0x00]
+        guard Array(header.prefix(12)) == sync else { return nil }
+
+        switch header[15] {
+        case 1: return "MODE1"
+        case 2: return "MODE2"
+        default: return nil
+        }
     }
 
     /// The launch-time and exit-time state for one game's battery save. Carries

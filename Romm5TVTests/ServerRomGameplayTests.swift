@@ -31,18 +31,40 @@ final class ServerRomGameplayTests: XCTestCase {
         BundledLibretroCore.allCases.filter { $0.isAvailable() && !$0.requiresExternalBIOS }
     }
 
-    /// How many frames to advance before judging the picture. A cartridge
-    /// console draws within a handful of frames, but a machine that boots to a
-    /// prompt and *then* autostarts media needs far longer: a C64 loading a
-    /// `.d64` spends seconds in KERNAL boot and drive load before the game
-    /// appears. Judging those at 180 frames would report a blank screen for a
-    /// core that was merely still booting.
+    /// How many frames to advance before judging the picture.
+    ///
+    /// 180 frames (3s) was too short and produced a false "blank" for bsnes
+    /// running ActRaiser, which was verified as fine by playing it: plenty of
+    /// SNES and disc titles hold a black screen through BIOS/logo/init for
+    /// several seconds before the first drawn frame. Judging a core during that
+    /// window accuses it of a fault it does not have, so the floor is now 10s,
+    /// with far longer for machines that boot to a prompt and *then* autostart
+    /// from media (a C64 spends seconds in KERNAL boot and drive load).
+    ///
+    /// These are ceilings, not costs: `runUntilPicture` stops as soon as
+    /// something is drawn, so a healthy core still finishes in a few frames.
     private static func framesPerGame(for core: BundledLibretroCore) -> Int {
         switch core {
         // Home computers: power-on ROM boot, then autostart from disk/tape.
-        case .viceX64sc, .puae, .atari800, .dosboxPure: 1_200
-        default: 180
+        case .viceX64sc, .puae, .atari800, .dosboxPure: 1_800
+        // Disc-based systems: BIOS/licence screens before anything is drawn.
+        case .pcsxRearmed, .melonds: 1_200
+        default: 600
         }
+    }
+
+    /// Steps the core up to `limit` frames, stopping early once it draws.
+    /// Returning the moment there is a picture keeps a full-inventory run quick
+    /// while still giving a slow booter its whole budget.
+    @MainActor
+    private func runUntilPicture(_ session: LibretroSession, limit: Int) -> Bool {
+        for _ in 0..<limit {
+            session.step(GameInput())
+            if let frame = session.frame, FrameContentInspector.hasVisibleContent(frame) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Whether the frame carries an actual picture. See `FrameContentInspector`
@@ -118,7 +140,17 @@ final class ServerRomGameplayTests: XCTestCase {
         var failures: [String] = []
         var ran: [String] = []
         for (core, rom) in byCore.sorted(by: { $0.value.platformSlug < $1.value.platformSlug }) {
-            let data = try await client.downloadROM(rom, accessToken: token)
+            // A dropped connection on one download must not abort the whole
+            // inventory: losing 20 cores' coverage to one flaky transfer makes
+            // the run useless and reads as a core failure when it is a network
+            // failure. Record it against this core and carry on.
+            let data: Data
+            do {
+                data = try await client.downloadROM(rom, accessToken: token)
+            } catch {
+                failures.append("\(core.rawValue): download failed (\(error.localizedDescription))")
+                continue
+            }
             let downloadURL = systemDirectory.appending(path: rom.fileName, directoryHint: .notDirectory)
             try data.write(to: downloadURL, options: .atomic)
             let stagingDirectory = systemDirectory
@@ -139,27 +171,32 @@ final class ServerRomGameplayTests: XCTestCase {
                 continue
             }
 
+            let label = "\(core.rawValue) [\(rom.platformSlug)/\(rom.fileName)]"
             do {
                 // Any crash inside the core here aborts the whole run and points
                 // straight at `core` — exactly the launch fault we are hunting.
                 let session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
-                let frames = Self.framesPerGame(for: core)
-                for _ in 0..<frames { session.step(GameInput()) }
-                let label = "\(core.rawValue) [\(rom.platformSlug)/\(rom.fileName)]"
+                let drew = runUntilPicture(session, limit: Self.framesPerGame(for: core))
                 if session.framesRendered == 0 {
                     failures.append("\(label): loaded but rendered no frames")
-                } else if let image = session.frame, frameHasVisibleContent(image) {
+                } else if drew {
                     ran.append("\(core.rawValue) (\(session.framesRendered) frames)")
                 } else {
                     // The failure this suite previously could not see: the core
                     // runs, but the screen is blank after a full boot window.
+                    // Report what the frame actually held — "every sample
+                    // #000000" and "every sample #6C5EB5" are different faults.
+                    let detail = session.frame.map(FrameContentInspector.describe) ?? "no frame"
                     failures.append(
-                        "\(label): ran \(session.framesRendered) frames but the picture stayed blank"
+                        "\(label): ran \(session.framesRendered) frames but the picture stayed blank (\(detail))"
                     )
                 }
             } catch {
-                // A clean rejection is not a crash; record it but do not fail.
-                ran.append("\(core.rawValue): load rejected (\(error.localizedDescription))")
+                // A rejected load is not a crash, but it *is* a platform that
+                // cannot be played: the user picks a game and gets an error.
+                // Recording it as merely "exercised" is how PlayStation read as
+                // fine here while failing in the app.
+                failures.append("\(label): the core rejected this ROM (\(error.localizedDescription))")
             }
             try? FileManager.default.removeItem(at: downloadURL)
             try? FileManager.default.removeItem(at: stagingDirectory)

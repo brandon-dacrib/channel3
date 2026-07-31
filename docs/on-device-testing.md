@@ -73,15 +73,41 @@ xcodebuild -project Romm5TV.xcodeproj -scheme Romm5TV -showdestinations \
 
 If `devicectl` lists the device but this does not, `xcodebuild` reports
 `Unable to find a destination matching the provided destination specifier` even
-though everything looks healthy. Fixes, in increasing order of effort:
+though the Apple TV is powered on and looks healthy.
 
-- Open Xcode and leave **Window → Devices and Simulators** open; this wakes the
-  discovery daemon that the CLI relies on. Re-run the check.
-- Confirm the Apple TV appears there without a "preparing" or "unavailable"
-  badge. First-time and post-OS-update pairings copy a symbol set to the Mac and
-  the device is genuinely unusable until that finishes — it can take minutes.
-- Re-pair: **Settings → Remotes and Devices → Remote App and Devices** on the
-  Apple TV, then reconnect from Xcode.
+**The cause is almost always that Xcode.app is not running.** These are two
+independent transports:
+
+| Layer | Tool | Needs Xcode running? |
+| --- | --- | --- |
+| CoreDevice | `xcrun devicectl list devices` | No — reports `available (paired)` regardless |
+| DVT | `xcrun xctrace list devices`, `xcodebuild` | **Yes**, for a network-paired device |
+
+A powered-on Apple TV therefore reads as `available` to `devicectl` and sits
+under `== Devices Offline ==` in `xctrace` at the same time. `xctrace` is the
+diagnostic that matters, because it shares its device layer with `xcodebuild`:
+
+```bash
+xcrun xctrace list devices | grep -A5 '^== Devices$'
+```
+
+The Apple TV must appear under `== Devices ==`, not `== Devices Offline ==`.
+
+Fixes, in order:
+
+1. **Open Xcode and leave it open for the whole run.** Closing it drops the
+   device mid-test.
+2. **Window → Devices and Simulators** (⇧⌘2) — confirm "Living Room" is
+   connected, with no "preparing" badge. First-time and post-OS-update pairings
+   copy a symbol set to the Mac and the device is genuinely unusable until that
+   finishes, which can take minutes.
+3. Re-pair: **Settings → Remotes and Devices → Remote App and Devices** on the
+   Apple TV, then connect from Xcode.
+
+The two layers also use different identifiers for the same Apple TV —
+CoreDevice `2689CF01-CD58-5851-8F83-F68421C44B03` versus DVT/UDID
+`00008110-000528880E2A801E`. If `-destination id=` is rejected with the
+CoreDevice UUID once the device is online, try the UDID.
 
 **4. Signing works for a device build.** The test targets carry no team of their
 own; the script passes `DEVELOPMENT_TEAM` (default `CSDN779BKK`) and

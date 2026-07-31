@@ -221,6 +221,48 @@ suites, 20 Swift Testing in 2 suites, 0 failures), and `BundledCoreSmokeTests` p
 **Outstanding:** the full-inventory on-device run against the paired RomM server has
 not yet been performed with the new assertions, so tier 2 above is still unproved.
 
+### PlayStation "the bundled core rejected this ROM": two causes, both fixed (July 31, 2026)
+
+Reported from the app for Resident Evil - Survivor. Neither cause was a core defect,
+and the obvious suspect — the core logging `No BIOS files found.` — was a red herring:
+PCSX-ReARMed's HLE BIOS is fine, and PlayStation now runs with no firmware at all.
+
+**1. A missing cue sheet.** A CD core is handed a *cue*, not a raw track: the cue
+carries the track layout and sector mode. RomM serves whatever was uploaded, and this
+title is stored as a lone `.bin` with no `.cue`, so the core had nothing it could
+interpret. The launch path now reads the first sector, checks for the raw-sector sync
+pattern (`00 FF*10 00`), takes the mode byte, and writes a single-track cue beside the
+image. Verified against the reported disc: sync intact, mode byte `02` → `MODE2/2352`.
+An existing cue always wins — it carries real track boundaries a synthesized sheet
+cannot recover. Single-track only, so a multi-track rip that lost its cue plays its
+data track without CD audio, which still beats refusing to launch.
+
+**2. Paths longer than the core's buffer.** With the cue in place the core got as far
+as reading the disc and then still failed. The cause was ours:
+
+```
+Could't open '/…/expanded-4590E4D2-B8F4-43C1-94C0-D' … No such file or directory
+```
+
+That path is truncated mid-UUID at exactly **255 characters**. PCSX-ReARMed defines
+`MAXPATHLEN 256` and `strncpy`s into it, so a longer path is silently cut and the open
+fails with file-not-found *for a file that exists*. libretro says nothing about path
+length and cores disagree, so the app now budgets against the smallest known buffer
+(`ServerConnectionCoordinator.maximumCorePathLength`): staging directories are short
+(`<file-id>-x`, not `<file-id>-<full name>-expanded`), and a staged disc image whose
+name would still overflow is shortened with a hash suffix to keep it unique. Only the
+disposable staged copy is renamed; the library keeps the real name.
+
+This class of bug is invisible to a smoke test and looks exactly like a bad ROM, so
+`CueSheetSynthesisTests` covers both the mode detection and the path budget, including
+the cue *and* the image it references.
+
+Result: `pcsxRearmed` renders a real picture in 5 frames. Nine cores now pass with real
+content — blastem, bsnes, fceumm, gambatte, gearsystem, mednafenPceFast, mgba,
+pcsxRearmed, stella2014 — and the run's only remaining failure is the coverage gap
+(12 bundled cores have no matching ROM on the paired server, including VICE, so the
+Commodore 64 still has not run a real game).
+
 ### Commodore 64 black screen: root cause found and fixed (July 30–31, 2026)
 
 Reproduced with **no ROM, no server, and no hardware**.

@@ -97,6 +97,51 @@ final class CueSheetSynthesisTests: XCTestCase {
         ))
     }
 
+    /// libretro says nothing about path length and cores disagree: PCSX-ReARMed
+    /// defines `MAXPATHLEN 256` and `strncpy`s into it, so a longer path is
+    /// silently truncated and the open fails with "No such file or directory"
+    /// for a file that exists. That is what actually made Resident Evil -
+    /// Survivor unplayable — the staged path reached exactly 255 characters and
+    /// the core was handed one chopped mid-UUID. The cue and the image it
+    /// references must both stay inside the budget.
+    func testStagedDiscPathsStayWithinTheSmallestKnownCorePathBuffer() throws {
+        let directory = try makeDirectory()
+        // Long enough that the *path* blows the 256-byte budget, but still a
+        // legal filename (the filesystem caps a single component at 255 bytes).
+        let longName = String(repeating: "Very Long Game Title ", count: 5) + "(Europe)"
+        let image = try makeRawSector(mode: 2, in: directory, named: "\(longName).bin")
+
+        let cueURL = try XCTUnwrap(ServerConnectionCoordinator.cueSheetURLIfNeeded(
+            for: image,
+            core: .pcsxRearmed,
+            stagingDirectory: directory.appending(path: "staging", directoryHint: .isDirectory)
+        ))
+
+        let limit = ServerConnectionCoordinator.maximumCorePathLength
+        XCTAssertLessThanOrEqual(cueURL.path.count, limit, cueURL.path)
+
+        // The core opens the image named inside the cue, so that path counts too.
+        let sheet = try String(contentsOf: cueURL, encoding: .utf8)
+        let referenced = try XCTUnwrap(
+            sheet.split(separator: "\"").dropFirst().first.map(String.init),
+            sheet
+        )
+        let imagePath = cueURL.deletingLastPathComponent()
+            .appending(path: referenced, directoryHint: .notDirectory)
+        XCTAssertLessThanOrEqual(imagePath.path.count, limit, imagePath.path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: imagePath.path), imagePath.path)
+    }
+
+    /// A name that already fits must not be mangled — the staged file should
+    /// still be recognisable when debugging a failed launch.
+    func testShortNamesArePreservedExactly() throws {
+        let directory = try makeDirectory()
+        XCTAssertEqual(
+            ServerConnectionCoordinator.shortenedBaseName("Some Game (Europe)", in: directory),
+            "Some Game (Europe)"
+        )
+    }
+
     /// End to end through the real launch path: a bare `.bin` must arrive at the
     /// core as a `.cue`, which is the whole fix.
     func testPlayableURLHandsTheCoreACueSheetForABareBin() throws {

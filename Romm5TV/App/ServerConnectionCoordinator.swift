@@ -599,8 +599,12 @@ final class ServerConnectionCoordinator: ObservableObject {
         return try Self.playableURL(
             forDownloadAt: localURL,
             core: core,
+            // Deliberately short. Some cores keep 256-byte path buffers
+            // (PCSX-ReARMed's MAXPATHLEN) and silently truncate anything
+            // longer, so every character spent here is a character a long game
+            // name cannot have. `file.id` alone keeps it unique.
             stagingDirectory: cacheDirectory.appending(
-                path: "\(file.id)-\(safeName)-expanded",
+                path: "\(file.id)-x",
                 directoryHint: .isDirectory
             )
         )
@@ -674,11 +678,17 @@ final class ServerConnectionCoordinator: ObservableObject {
         guard let mode = discTrackMode(of: contentURL) else { return nil }
 
         try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
+        let base = shortenedBaseName(
+            contentURL.deletingPathExtension().lastPathComponent,
+            in: stagingDirectory
+        )
         let cueURL = stagingDirectory
-            .appending(path: contentURL.deletingPathExtension().lastPathComponent, directoryHint: .notDirectory)
+            .appending(path: base, directoryHint: .notDirectory)
             .appendingPathExtension("cue")
         // The cue references the image by name, so it must sit beside it.
-        let imageURL = stagingDirectory.appending(path: contentURL.lastPathComponent, directoryHint: .notDirectory)
+        let imageURL = stagingDirectory
+            .appending(path: base, directoryHint: .notDirectory)
+            .appendingPathExtension("bin")
         if imageURL != contentURL, !FileManager.default.fileExists(atPath: imageURL.path) {
             try FileManager.default.copyItem(at: contentURL, to: imageURL)
         }
@@ -691,6 +701,33 @@ final class ServerConnectionCoordinator: ObservableObject {
         """
         try sheet.write(to: cueURL, atomically: true, encoding: .utf8)
         return cueURL
+    }
+
+    /// The longest absolute path a core is assumed to handle.
+    ///
+    /// libretro says nothing about path length, and cores disagree: PCSX-ReARMed
+    /// defines `MAXPATHLEN 256` and `strncpy`s into it, so a longer path is
+    /// silently truncated and the open fails with a file-not-found for a file
+    /// that exists. That is what made Resident Evil - Survivor unplayable — the
+    /// staging path reached exactly 255 characters and the core was handed a
+    /// path chopped mid-UUID. Budget against the smallest known buffer.
+    static let maximumCorePathLength = 255
+
+    /// Trims a staged file's base name so the finished path fits
+    /// `maximumCorePathLength`, keeping as much of the original as will fit.
+    ///
+    /// Only the *staged* copy is renamed. The library keeps the real name; this
+    /// affects the disposable working file the core opens, and the cue points at
+    /// whatever name is used.
+    static func shortenedBaseName(_ base: String, in directory: URL) -> String {
+        // The longest suffix appended to this base by callers (".cue"/".bin").
+        let extensionBudget = 4
+        let available = maximumCorePathLength - directory.path.count - 1 - extensionBudget
+        guard available > 0, base.count > available else { return base }
+        // A hash keeps two long names that share a prefix from colliding.
+        let digest = String(format: "%08x", abs(base.hashValue))
+        let keep = max(0, available - digest.count - 1)
+        return String(base.prefix(keep)) + "-" + digest
     }
 
     /// Reads a raw 2352-byte disc image's first sector header and returns its

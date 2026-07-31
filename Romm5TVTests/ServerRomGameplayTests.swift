@@ -133,7 +133,7 @@ final class ServerRomGameplayTests: XCTestCase {
         XCTAssertFalse(byCore.isEmpty, "No server ROMs mapped to an available bundled core.")
 
         let systemDirectory = FileManager.default.temporaryDirectory
-            .appending(path: "server-rom-system-\(UUID().uuidString)", directoryHint: .isDirectory)
+            .appending(path: "rs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: systemDirectory) }
 
@@ -154,7 +154,7 @@ final class ServerRomGameplayTests: XCTestCase {
             let downloadURL = systemDirectory.appending(path: rom.fileName, directoryHint: .notDirectory)
             try data.write(to: downloadURL, options: .atomic)
             let stagingDirectory = systemDirectory
-                .appending(path: "expanded-\(UUID().uuidString)", directoryHint: .isDirectory)
+                .appending(path: "x\(core.rawValue.prefix(6))", directoryHint: .isDirectory)
 
             // Library ROMs are frequently stored zipped, so take the app's real
             // preparation path: the core must see exactly what it sees in the app.

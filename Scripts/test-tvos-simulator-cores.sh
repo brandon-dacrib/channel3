@@ -57,7 +57,7 @@ xcodebuild build-for-testing \
 readonly xctestrun="$(find "$derived_data/Build/Products" -maxdepth 1 -name '*.xctestrun' 2>/dev/null | head -1)"
 [ -n "${xctestrun:-}" ] || { echo "error: no .xctestrun produced by build-for-testing" >&2; exit 1; }
 
-for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
+for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
   value="${!var:-}"
   [ -n "$value" ] || continue
   /usr/libexec/PlistBuddy -c "Delete :Romm5TVTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true

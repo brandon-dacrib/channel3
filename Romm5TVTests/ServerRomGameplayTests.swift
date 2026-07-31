@@ -75,14 +75,26 @@ final class ServerRomGameplayTests: XCTestCase {
     @MainActor
     func testServerRomsLaunchAndRunFramesOnDevice() async throws {
         guard let originString = credential("ROMM_ORIGIN"),
-              let username = credential("ROMM_USERNAME"),
-              let password = credential("ROMM_PASSWORD"),
               let baseURL = URL(string: originString) else {
-            throw XCTSkip("Set ROMM_ORIGIN, ROMM_USERNAME, and ROMM_PASSWORD to run the server-ROM device test.")
+            throw XCTSkip("Set ROMM_ORIGIN (plus ROMM_TOKEN, or ROMM_USERNAME/ROMM_PASSWORD) to run the server-ROM device test.")
         }
 
+        // The test host installs under its own bundle identifier so it sits
+        // alongside the real app rather than replacing it, which also means it
+        // cannot read the paired app's Keychain — a device already signed in to
+        // RomM does not authenticate this test. Prefer a bearer token: it is
+        // revocable and scoped, and the device-test script bakes whatever it is
+        // given into the test bundle, where an account password does not belong.
         let client = RomMTestHTTPClient(baseURL: baseURL)
-        let token = try await client.accessToken(username: username, password: password)
+        let token: String
+        if let suppliedToken = credential("ROMM_TOKEN") {
+            token = suppliedToken
+        } else if let username = credential("ROMM_USERNAME"),
+                  let password = credential("ROMM_PASSWORD") {
+            token = try await client.accessToken(username: username, password: password)
+        } else {
+            throw XCTSkip("Set ROMM_TOKEN, or ROMM_USERNAME and ROMM_PASSWORD, to run the server-ROM device test.")
+        }
         let roms = try await client.listROMs(accessToken: token)
         XCTAssertFalse(roms.isEmpty, "The RomM server returned no ROMs to test.")
 

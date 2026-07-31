@@ -267,8 +267,15 @@ default, bare-form default, and the declined unknown key.
 
 **Consequence to qualify:** every bundled core now receives option values it has
 never seen in this app. That is the intended behaviour and matches what RetroArch
-does, but it changes 24 cores' startup at once, so the on-device inventory run is
-the gate before shipping this.
+does, but it changes 24 cores' startup at once.
+
+**Qualified on hardware (July 31, 2026).** `Scripts/test-tvos-device-cores.sh` ran
+on the paired Apple TV 4K: 14 tests, 0 failures. All 24 cores still load and
+initialise with the new option plumbing, and
+`testCommodore64CoreDrawsAPictureFromAnEmptyDisk` **passes on real hardware**, so
+the C64 fix is confirmed on device rather than only in the simulator.
+`ServerRomGameplayTests` skipped itself (no credentials supplied), so tier 2 —
+real ROM content across the 16 never-verified cores — remains the outstanding gap.
 
 ### Build-number automation, and why the version stays 1.0, build 30 (July 24, 2026)
 

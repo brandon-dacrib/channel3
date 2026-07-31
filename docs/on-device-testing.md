@@ -10,19 +10,30 @@ server-ROM gameplay test that exercises cores with real content.
 
 ```bash
 # All-core lifecycle/load smoke suite on the paired Apple TV.
-TVOS_DEVICE_ID=2689CF01-CD58-5851-8F83-F68421C44B03 \
+TVOS_DEVICE_ID=00008110-000528880E2A801E \
   bash Scripts/test-tvos-device-cores.sh
 
 # Also run the server-ROM gameplay test (downloads real ROMs, steps frames).
-ROMM_ORIGIN=https://romm.example ROMM_USERNAME=you ROMM_PASSWORD=… \
-  TVOS_DEVICE_ID=2689CF01-CD58-5851-8F83-F68421C44B03 \
+ROMM_ORIGIN=https://romm.example ROMM_TOKEN=… \
+  TVOS_DEVICE_ID=00008110-000528880E2A801E \
   bash Scripts/test-tvos-device-cores.sh
 ```
 
-Paired test device: **"Living Room" Apple TV 4K (3rd gen)**,
-`2689CF01-CD58-5851-8F83-F68421C44B03`. If a run reports the destination as
-`unavailable`, the Apple TV has slept — wake it with the remote and re-run.
-List devices with `xcrun devicectl list devices`.
+Paired test device: **"Living Room" Apple TV 4K (3rd gen)**. Use the **UDID**
+`00008110-000528880E2A801E` — that is the identifier `xcodebuild` accepts.
+`xcrun devicectl list devices` reports a *different* one for the same machine
+(the CoreDevice UUID `2689CF01-CD58-5851-8F83-F68421C44B03`), and passing that
+one fails with `Unable to find a destination matching the provided destination
+specifier` even while the Apple TV is awake and connected. List the identifiers
+`xcodebuild` will actually accept with:
+
+```bash
+xcodebuild -project Romm5TV.xcodeproj -scheme Romm5TV -showdestinations
+```
+
+If a run reports the destination as `unavailable`, the Apple TV has slept — wake
+it with the remote and re-run. If it is awake and still not found, work through
+the preconditions below; the usual cause is that Xcode.app is not running.
 
 Environment knobs (all optional except `TVOS_DEVICE_ID`):
 
@@ -33,7 +44,18 @@ Environment knobs (all optional except `TVOS_DEVICE_ID`):
 | `TVOS_CORE_TEST_DERIVED_DATA` | `$TMPDIR/romm5-tvos-core-tests` | Build products location (keep outside synced folders). |
 | `TVOS_DEVELOPMENT_TEAM` | `CSDN779BKK` | Signing team (the test targets carry none of their own). |
 | `TVOS_CORE_TEST_SELECTION` | both smoke + server-ROM classes | `-only-testing:` selection to narrow/widen the run. |
-| `ROMM_ORIGIN` / `ROMM_USERNAME` / `ROMM_PASSWORD` | unset | Credentials for `ServerRomGameplayTests`; unset ⇒ that test skips itself. |
+| `ROMM_ORIGIN` | unset | RomM server URL for `ServerRomGameplayTests`; unset ⇒ that test skips itself. |
+| `ROMM_TOKEN` | unset | **Preferred** auth: a RomM bearer token, used directly. |
+| `ROMM_USERNAME` / `ROMM_PASSWORD` | unset | Fallback auth: password grant against `/api/token`, used only when `ROMM_TOKEN` is absent. |
+
+> **An Apple TV already signed in to RomM does not authenticate this test.** The
+> test host installs under its own bundle identifier (`games.romm.romm5.coretest`)
+> so it sits *alongside* the real app instead of replacing it, and that separation
+> also puts the paired app's Keychain out of reach. The suite authenticates on its
+> own, which is why it needs a token or credentials regardless of how the device is
+> configured. Prefer `ROMM_TOKEN`: the script bakes whatever it is given into the
+> test bundle's Info.plist, and a revocable token belongs there in a way an account
+> password does not.
 
 ## Preconditions: exactly what must be true before a device run
 

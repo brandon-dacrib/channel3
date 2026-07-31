@@ -103,7 +103,7 @@ fi
 readonly xctest_plist="$app/PlugIns/Romm5TVTests.xctest/Info.plist"
 if [ -f "$xctest_plist" ]; then
   injected_creds=0
-  for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
+  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
     value="${!var:-}"
     [ -n "$value" ] || continue
     /usr/libexec/PlistBuddy -c "Delete :$var" "$xctest_plist" 2>/dev/null || true
@@ -133,7 +133,7 @@ fi
 readonly xctestrun="$(ls "$derived_data"/Build/Products/*.xctestrun 2>/dev/null | head -1)"
 if [ -n "${xctestrun:-}" ]; then
   /usr/libexec/PlistBuddy -c "Add :Romm5TVTests:CommandLineArguments array" "$xctestrun" 2>/dev/null || true
-  for var in ROMM_ORIGIN ROMM_USERNAME ROMM_PASSWORD; do
+  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
     value="${!var:-}"
     [ -n "$value" ] || continue
     /usr/libexec/PlistBuddy -c "Delete :Romm5TVTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true

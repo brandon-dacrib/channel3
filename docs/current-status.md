@@ -200,6 +200,9 @@ dSYMs. Tests green — 58 shared-package (3 XCTest suites plus 2 Swift Testing s
 48 tvOS app tests on the Apple TV 4K simulator, and 14/14 of the bundled-core smoke
 suite on the paired Apple TV 4K hardware.
 
+The Release archive passed the archive dSYM gate (24 core dSYMs plus the app dSYM) and
+uploaded to App Store Connect with no missing-dSYM or `Upload Symbols Failed` warning.
+
 ### Core verification tiers and firmware gating (July 30, 2026)
 
 A user report that Commodore 64 "black screens, with no core for it" turned out to be

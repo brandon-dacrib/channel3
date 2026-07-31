@@ -186,6 +186,20 @@ rather than a launch block.
 
 ## Verification performed
 
+### Build 33 — core verification, C64, ColecoVision/Saturn/PC-FX, PlayStation (July 31, 2026)
+
+Ships the four user-facing fixes from the core-verification work, all detailed in the
+sections below: the Commodore 64 black screen (host core-option plumbing), the
+firmware-blocked platforms now refusing before launch instead of black-screening, and
+the two PlayStation launch faults (missing cue sheet, and staging paths overflowing
+PCSX-ReARMed's 256-byte buffer).
+
+Pre-archive gates: `Scripts/test-core-dsym-pipeline.sh` PASS, and
+`Scripts/verify-core-dsyms.sh --artifacts .build/cores` verified 24 matching core
+dSYMs. Tests green — 58 shared-package (3 XCTest suites plus 2 Swift Testing suites),
+48 tvOS app tests on the Apple TV 4K simulator, and 14/14 of the bundled-core smoke
+suite on the paired Apple TV 4K hardware.
+
 ### Core verification tiers and firmware gating (July 30, 2026)
 
 A user report that Commodore 64 "black screens, with no core for it" turned out to be

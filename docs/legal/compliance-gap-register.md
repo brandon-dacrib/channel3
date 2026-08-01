@@ -1,0 +1,93 @@
+# Compliance gap register — build 33
+
+**Prepared:** July 31, 2026<br>
+**Supersedes:** the build-11 gate register in
+[`../app-store-release-gates.md`](../app-store-release-gates.md), which remains valid as
+a July 17 evidence record but does not reflect the current product<br>
+**Overall status:** **STOP SHIP for App Store distribution.** External TestFlight
+distribution is **already occurring** against these open gaps at the maintainer's
+explicit direction.
+
+Severity: **S1** = a live obligation that is currently unmet on shipped binaries.
+**S2** = blocks App Store submission. **S3** = must be resolved before submission but
+does not block other work.
+
+---
+
+## Register
+
+| ID | Gap | Sev | Evidence needed to close | Owner |
+| --- | --- | --- | --- | --- |
+| **G1** | **Corresponding Source is not available for binaries already distributed.** Builds 27, 28, 29, and 33 went to external TestFlight testers; `github.com/brandon-dacrib/romm5` is private; no source archive, notice set, or written offer accompanied any of them | **S1** | Counsel's cure instruction; a chosen route from [`source-and-licenses.md`](source-and-licenses.md) §2; published archives verified from a logged-out browser; the build→commit map already retained | Counsel, then maintainer |
+| **G2** | **Apple's mandatory terms vs. GPL/AGPL "further restrictions"** — unresolved, and Apple's Minimum Terms *require* the non-transferable grant, so a custom EULA cannot remove it | **S2** | Written opinion, or App Store distribution exceptions from every affected rightsholder | Counsel |
+| **G3** | **No in-app legal surface.** `Legal/` is embedded in the bundle but nothing displays it; a tvOS user cannot open bundle files. This defeats both the copyleft notice duty and Guideline 5.1.1(i)'s in-app privacy policy requirement | **S1/S2** | A Settings → Legal screen rendering licenses, source URL, and privacy policy. Spec in [`source-and-licenses.md`](source-and-licenses.md) §4 | Maintainer |
+| **G4** | **No privacy policy exists** at any URL, while analytics have shipped since build ~15 including to external testers | **S1/S2** | [`privacy-policy.md`](privacy-policy.md) finalized and published; URL entered in App Store Connect | Maintainer, counsel review |
+| **G5** | **Analytics default to ON with no consent prompt.** Guideline 5.1.1(ii) requires consent for usage data "even if such data is considered to be anonymous"; GDPR applies to EU testers already receiving builds | **S1/S2** | Counsel's consent decision, then either a first-run opt-in or a default-off toggle, with the policy and labels updated to match | Counsel, then maintainer |
+| **G6** | **Combined work vs. mere aggregation unresolved**, so GPL-2.0-only ↔ GPLv3/AGPLv3 compatibility is unresolved | **S2** | Written separateness conclusion, or compatible permissions for every combination | Counsel |
+| **G7** | **GPLv3 §6 Installation Information** unresolved for six GPLv3-family cores and the AGPLv3 app on a signed Apple platform | **S2** | Written conclusion; if required, reproducible installation information — which Apple's model may make impossible | Counsel |
+| **G8** | **RomM name, isotipo, bundle ID, and domain used without permission** | **S2** | A written grant covering [`trademark.md`](trademark.md) §2.1, or the completed rebrand. **The bundle ID makes this due before the App Store record is created** | Maintainer |
+| **G9** | **Notice closure incomplete.** Filename-based discovery misses source-header-only notices — Gearsystem's `miniz.c` (MIT) and bsnes's libco (ISC) confirmed | **S2** | A notice set generated from the final build manifest and reconciled against [`../compiled-license-closure.md`](../compiled-license-closure.md) | Maintainer |
+| **G10** | **FCEUmm has no `LibretroCores/*-core.json` manifest** while the other 23 cores do — one bundled core is missing from the machine-readable provenance inventory | **S3** | Add the manifest with repository, commit `afe65ef1b4328c0bf2df05fb47a6b31a45bccf47`, license, systems, and Apple outputs | Maintainer |
+| **G11** | **Release-final SBOM does not exist.** The closure evidence is ignored build-log output, not a manifest generated from the signed archive | **S2** | Machine-readable compiler/linker/resource/framework manifests from a clean final build, hashed and archived with the source release | Maintainer |
+| **G12** | **No review server.** App Review cannot evaluate the app without a RomM server, and it must contain only documented public-domain or homebrew content | **S2** | A live server, reviewer credentials, pairing instructions, and per-title provenance — spec in [`app-store-submission-pack.md`](app-store-submission-pack.md) §9 | Maintainer |
+| **G13** | **Guideline 4.7 sub-rules unaddressed** — 4.7.4's index-and-universal-links requirement may be structurally unsatisfiable; 4.7.5's declared-age mechanism is not built | **S2** | Counsel's view on 4.7's applicability; the 4.7.5 mechanism built; optionally pre-submission App Review guidance | Counsel + maintainer |
+| **G14** | **Screenshots and app previews not produced under the no-commercial-content rule** | **S3** | A documented homebrew/public-domain capture set with permission evidence retained | Maintainer |
+| **G15** | **LGPL relinking conclusion missing** for the statically incorporated NTSC filters in FCEUmm and Atari800 | **S3** | Written conclusion on the required relinking mechanism or object-file delivery | Counsel |
+| **G16** | **App-code ownership not declared.** Two git identities (both the maintainer), no contributor declaration, AI-assisted authorship not characterized | **S3** | Signed ownership declaration, if dual licensing is pursued | Counsel + maintainer |
+| **G17** | **External TestFlight record never checked** against Apple's requirements — beta description, feedback email, privacy policy URL, per-build export compliance | **S3** | Verified App Store Connect record | Maintainer |
+| **G18** | **Signed-archive absence proof for removed cores** never captured — no archive-level search confirming Snes9x and Genesis Plus GX are truly gone from a shipped build | **S3** | Archive inventory, framework list, and hashes for the submitted build | Maintainer |
+
+## Closed since the build-11 register
+
+| Item | Resolution |
+| --- | --- |
+| Express non-commercial cores in the bundle | Snes9x, Genesis Plus GX, Opera, MAME 2003-Plus, and PicoDrive removed from submodules, builds, embed allowlist, resolver, manifests, and tests. Verified in source; archive proof outstanding as G18 |
+| Exact-source tooling | `Scripts/create-source-release.sh` packages every tracked root and submodule file with pins and a hash manifest. Publication is still G1 |
+| Bundled legal payload | `Scripts/embed-license-notices.sh` packages the root license, notices, discoverable upstream license files, manifests, pins, and hashes into `Legal/`. Discovery gaps are G9; display is G3 |
+
+---
+
+## Remediation sequence
+
+Ordered by what unblocks the most, not by difficulty.
+
+**Now — the live obligations (G1, G4, G5)**
+
+1. Put the counsel questions in [`counsel-brief.md`](counsel-brief.md) §6 in front of an
+   attorney, leading with question 5: does external distribution of builds 27–33 need
+   cure now, and should distribution pause while it is prepared?
+2. Publish the privacy policy. It is a short document, it is required for the external
+   distribution already happening, and it does not depend on any other answer.
+3. Resolve the analytics consent model. Also cheap, also independent.
+
+**Next — the decisions that gate everything else (G2, G6, G7)**
+
+4. Counsel's Tier 1 answers determine whether the product ships with 24 cores, with two,
+   or off the App Store entirely. **Do not build submission assets before this.** The
+   review server, screenshots, and store copy are all wasted work if the answer is
+   Option B in [`counsel-brief.md`](counsel-brief.md) §7.
+
+**In parallel — brand, because of the deadline (G8)**
+
+5. Send the RomM permission request with a 30-day deadline; prepare the rebrand.
+   The bundle identifier freezes at App Store record creation.
+
+**Then — engineering cleanup (G3, G9, G10, G11)**
+
+6. Build the in-app legal surface. It closes an Apple requirement and a copyleft
+   requirement at once and is small, well-scoped UI work.
+7. Add the FCEUmm manifest, generate the notice set from the build manifest, and produce
+   the release SBOM.
+
+**Last — submission assets (G12, G13, G14, G17, G18)**
+
+8. Review server, 4.7.5 age mechanism, screenshots, TestFlight record verification, and
+   archive absence proof.
+
+---
+
+## Standing rule
+
+Update this register in the same change as anything that opens or closes a gap, exactly
+as [`../license.md`](../license.md) requires for the third-party ledger. A gap that is
+closed in code but still open here will be treated as open at submission time.

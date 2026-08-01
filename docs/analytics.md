@@ -19,7 +19,7 @@ set of events:
 | `gameplay_started` | `core` (slug, e.g. `gambatte`) | The core rendered its first emulated frame. A `core_launched` with no matching `gameplay_started` for the same core indicates a startup crash for that platform. |
 | `server_discovery` | `result` = `found` \| `not_found` | Outcome of automatic local server discovery. |
 | `device_pairing` | `result` = `approved` \| `denied` \| `expired` \| `failed` | Terminal outcome of device pairing. |
-| `core_error` | `reason` (fixed category), optional `core` slug, optional `platform` slug | A launch failure. `reason` is one of `unsupported_platform`, `core_not_bundled`, `session_start_failed`, `rom_unavailable`. `platform` (a generic console slug such as `nintendo-64`) is attached only for missing-core cases so we can prioritize which cores to add. |
+| `core_error` | `reason` (fixed category), optional `core` slug, optional `platform` slug | A launch failure. `reason` is one of `unsupported_platform`, `core_not_bundled`, `session_start_failed`, `rom_unavailable`, `requires_bios`. `platform` (a generic console slug such as `nintendo-64`) is attached only for missing-core cases so we can prioritize which cores to add. |
 
 Aptabase automatically attaches only generic environment facts to each event:
 operating-system name and version, app version and build number, device model,

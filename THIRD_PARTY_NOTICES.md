@@ -1,14 +1,19 @@
 # Third-party notices
 
-> **Release status (July 17, 2026): STOP SHIP for paid App Store and external
-> TestFlight distribution.** The express non-commercial cores have been removed,
-> but Apple/GPL/AGPL, combined-work, exact-source, and trademark gates remain. This
-> file is a summary, not yet the complete notice set
-> required by the actual binary closure. See
-> [`docs/app-store-license-review.md`](docs/app-store-license-review.md) for exact
-> pinned license links, Apple/GPL analysis, and required remediation, and
-> [`docs/compiled-license-closure.md`](docs/compiled-license-closure.md) for the
-> observed nested compiler inputs and their file-level terms.
+> **Release status (July 31, 2026): STOP SHIP for paid App Store distribution.** The
+> express non-commercial cores have been removed, but Apple/GPL/AGPL, combined-work,
+> exact-source, notice-closure, and trademark gates remain open. External TestFlight
+> distribution has nevertheless occurred for builds 27–33 at the maintainer's explicit
+> direction, which makes the corresponding-source obligation live now — see
+> [`docs/legal/compliance-gap-register.md`](docs/legal/compliance-gap-register.md) G1.
+>
+> **This file is a summary, not the complete notice set** required by the actual binary
+> closure, and nothing in the shipped app currently displays it to a user
+> ([gap G3](docs/legal/compliance-gap-register.md)). Current analysis:
+> [`docs/legal/`](docs/legal/README.md). Exact pinned license links and the per-component
+> matrix: [`docs/app-store-license-review.md`](docs/app-store-license-review.md).
+> Observed nested compiler inputs and file-level terms:
+> [`docs/compiled-license-closure.md`](docs/compiled-license-closure.md).
 
 ## Project license
 

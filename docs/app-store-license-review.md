@@ -1,5 +1,14 @@
 # Commercial App Store license review
 
+> **Superseded for current guidance (July 31, 2026).** This document is preserved as the
+> build-11 evidence record and is not maintained against the current build. The current
+> analysis, the live-exposure record, and the submission material are in
+> [`legal/`](legal/README.md) — start with
+> [`legal/counsel-brief.md`](legal/counsel-brief.md). Its business model has also
+> changed: paid up front at $14.99, not the paid/IAP options assumed below. The
+> per-component license matrix and notice hashes here remain accurate and are still the
+> reference for those facts.
+
 **Review date:** July 17, 2026<br>
 **Repository state reviewed:** replacement implementation prepared for build 11<br>
 **Model reviewed:** paid app, or free app with a paid playback unlock, distributed

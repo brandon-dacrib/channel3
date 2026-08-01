@@ -1,5 +1,10 @@
 # Observed Apple core compiler-input license closure
 
+> **Still the reference for nested per-core license terms**, but frozen at build 11. The
+> current package is [`legal/`](legal/README.md); the notice defects this appendix
+> identified are tracked as gaps G9–G11 in
+> [`legal/compliance-gap-register.md`](legal/compliance-gap-register.md).
+
 **Review date:** July 17, 2026<br>
 **Application source state:** replacement implementation for build 11<br>
 **Result:** useful notice inventory, but **not a release-final binary closure**

@@ -2,7 +2,15 @@
 
 **Status:** living compliance record; current 24-core bundle is **STOP SHIP** for
 commercial App Store and external TestFlight distribution\
-**Last reviewed:** July 17, 2026
+**Last reviewed:** July 17, 2026 (ledger rows); July 31, 2026 (status)
+
+> **Current legal package:** [`legal/`](legal/README.md). This ledger remains the file to
+> update whenever a third-party dependency changes. The current gap list, the App Store
+> submission material, and the record that external distribution is **already occurring**
+> against the STOP-SHIP status live in
+> [`legal/compliance-gap-register.md`](legal/compliance-gap-register.md) and
+> [`legal/counsel-brief.md`](legal/counsel-brief.md). Known ledger gap: FCEUmm has no
+> `LibretroCores/*-core.json` manifest (gap G10).
 
 The commercial determination, exact pinned-license matrix, Apple terms analysis,
 source/notice gaps, release checklist, and draft App Store copy are in

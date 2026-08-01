@@ -1,5 +1,13 @@
 # App Store release gates after core replacement
 
+> **Superseded (July 31, 2026)** by
+> [`legal/compliance-gap-register.md`](legal/compliance-gap-register.md), which covers
+> build 33 and adds the gaps discovered since: external distribution already occurring
+> against these gates, no published source, no privacy policy, no in-app legal surface,
+> and the analytics consent question. This document is preserved as the build-11 record;
+> its combined-work fact list and exact-source procedure are still cited by the current
+> package.
+
 **Prepared:** July 17, 2026<br>
 **Scope:** engineering compliance preparation for build 11<br>
 **Status:** **STOP SHIP for external TestFlight and App Store distribution**

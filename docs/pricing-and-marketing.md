@@ -5,6 +5,17 @@
 - **Commercial assumption:** romm5 supplies no games, firmware, or hosted RomM service
 - **Status:** Working recommendation; App Review and trademark questions must be cleared before promising public availability
 
+> **Pricing decision (July 31, 2026): paid up front at US $14.99.** The maintainer chose
+> a single up-front price over the free + $9.99 unlock recommended below, on fairness
+> grounds. The trade-off the original recommendation was built around still applies and
+> is worth managing rather than forgetting: a buyer cannot verify that their server,
+> network, controller, and game files work before paying, so expect a higher refund rate
+> and heavier pre-purchase support than a free-to-try model would produce. Mitigate with
+> an explicit requirements list at the top of the App Store description (drafted in
+> [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.1) and a
+> compatibility page on the website. Everything below about audience, positioning, and
+> launch sequencing is unaffected.
+
 > **Commercial license gate (July 17, 2026): STOP SHIP.** Snes9x and Genesis Plus GX
 > have been removed and replaced by GPL bsnes, BlastEm, and Gearsystem cores. The
 > express non-commercial gate is resolved in source, but GPL/AGPL Apple EULA, Usage

@@ -14,16 +14,25 @@ host, simulator, and licensing findings from the July 2026 EmulatorJS core expan
 [`release-workflow.md`](release-workflow.md) is the required fix-completion loop:
 document, test, bump, commit, push, and upload an internal TestFlight build.
 
+[`legal/README.md`](legal/README.md) is the counsel-ready legal package and the current
+authority on licensing, privacy, brand, and App Store submission: the
+[counsel brief](legal/counsel-brief.md), the build-33
+[gap register](legal/compliance-gap-register.md), the
+[submission pack](legal/app-store-submission-pack.md) with every App Store Connect field,
+the [trademark branches](legal/trademark.md), and draft
+[privacy policy](legal/privacy-policy.md), [EULA](legal/eula.md),
+[source/notices page](legal/source-and-licenses.md), and
+[rights-holder process](legal/rights-holder-contact.md).
+
 Third-party source, core, binary-artifact, build-tool, and notice status is tracked in
-[`license.md`](license.md). The paid App Store decision, exact core-license links,
-Apple/GPL analysis, release checklist, and conditional store description are in
-[`app-store-license-review.md`](app-store-license-review.md). Its observed nested
-compiler-input evidence and pinned file-level links are in
-[`compiled-license-closure.md`](compiled-license-closure.md), and the post-replacement
-gate register/counsel questions are in
-[`app-store-release-gates.md`](app-store-release-gates.md). The current 24-core
-tvOS bundle is stop-ship for commercial App Store and external TestFlight
-distribution. Update all three records in the same change as any dependency,
+[`license.md`](license.md) — still the file to update when a dependency changes. The
+build-11 evidence records are [`app-store-license-review.md`](app-store-license-review.md)
+(per-component matrix and pinned license links),
+[`compiled-license-closure.md`](compiled-license-closure.md) (observed nested
+compiler inputs), and [`app-store-release-gates.md`](app-store-release-gates.md)
+(superseded gate register). The current 24-core tvOS bundle is stop-ship for App Store
+distribution, and external TestFlight distribution is occurring against those gates.
+Update the ledger and the gap register in the same change as any dependency,
 distribution-model, or core decision.
 
 ## How agents should work

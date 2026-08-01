@@ -186,6 +186,50 @@ rather than a launch block.
 
 ## Verification performed
 
+### Legal package assembled for counsel (July 31, 2026)
+
+Documentation only — no app code, project settings, or build number changed, so no
+archive or TestFlight upload accompanies this change.
+
+`docs/legal/` is now the current authority on licensing, privacy, brand, and App Store
+submission: a [counsel brief](legal/counsel-brief.md), a build-33
+[gap register](legal/compliance-gap-register.md) superseding the build-11 gates, an
+[App Store submission pack](legal/app-store-submission-pack.md) covering every App Store
+Connect field, [trademark](legal/trademark.md) permission and rebrand branches, and draft
+[privacy policy](legal/privacy-policy.md), [EULA](legal/eula.md),
+[source/notices page](legal/source-and-licenses.md), and
+[rights-holder process](legal/rights-holder-contact.md). The July 17 reviews are
+preserved as build-11 evidence with supersession banners.
+
+Four findings postdate every earlier legal document:
+
+- **The copyleft source obligation is live.** Builds 27, 28, 29, and 33 reached external
+  TestFlight testers while `brandon-dacrib/romm5` is private, with no published source,
+  written offer, or in-app notices. Earlier documents framed this as a future App Store
+  problem.
+- **A custom EULA cannot cure the Apple/GPL conflict.** Apple's Minimum Terms (Exhibit D
+  to Schedule 2) *require* a custom EULA to grant a "non-transferable license" — the
+  exact restriction at issue — and the standard EULA's open-source carve-out reaches
+  only its reverse-engineering/modification clause, not transfer and redistribution.
+- **No in-app legal surface exists.** `Scripts/embed-license-notices.sh` populates
+  `Legal/` in the bundle, but nothing displays it and tvOS users cannot open bundle
+  files, leaving both the copyleft notice duty and Guideline 5.1.1(i)'s in-app privacy
+  policy requirement unmet.
+- **Analytics default on with no consent prompt**, against Guideline 5.1.1(ii)'s
+  requirement of consent "even if such data is considered to be anonymous."
+
+Also recorded: Guideline 4.7.4's index-and-universal-links requirement may be
+structurally unsatisfiable for private-server libraries; FCEUmm lacks a
+`LibretroCores/*-core.json` manifest (the other 23 cores have one); and the pricing
+decision is now paid up front at $14.99.
+
+Verified: all 24 submodule pins and the 23 manifests cross-checked against the core
+table in `legal/source-and-licenses.md` (24/24 rows match); every relative link in the
+new and edited documents resolves; the analytics event set checked against
+`Romm5TV/App/Analytics.swift`, which surfaced a fifth `core_error` reason
+(`requires_bios`) missing from `analytics.md` — now corrected there and in the privacy
+labels. Apple sources were retrieved July 31, 2026.
+
 ### Build 33 — core verification, C64, ColecoVision/Saturn/PC-FX, PlayStation (July 31, 2026)
 
 Ships the four user-facing fixes from the core-verification work, all detailed in the

@@ -1,0 +1,460 @@
+# App Store submission pack — romm5
+
+**Prepared:** July 31, 2026<br>
+**Target:** tvOS 18+ Apple TV app, with an iOS/iPadOS shell target not yet
+feature-complete<br>
+**Model:** paid up front, **US $14.99**, universal across iPhone, iPad, and Apple TV<br>
+**Status:** **do not submit.** The release gates in
+[`counsel-brief.md`](counsel-brief.md) and
+[`compliance-gap-register.md`](compliance-gap-register.md) are open. This pack exists so
+that when they close, submission is a mechanical step rather than a rushed one.
+
+Every App Store Connect field is listed below with draft-final text or an explicit
+**[DECISION NEEDED]** marker. Nothing is silently omitted. All Apple sources were
+retrieved **July 31, 2026** and must be re-verified on submission day.
+
+---
+
+## 1. App record basics
+
+| Field | Value | Notes |
+| --- | --- | --- |
+| App Name (30 char max) | `romm5` | 5 characters. Depends on trademark permission — see [`trademark.md`](trademark.md) |
+| Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters. Also brand-dependent |
+| Bundle ID | `games.romm.romm5` | **Immutable once the record ships.** Reverse-DNS of `romm.games`. Decide the brand question first |
+| SKU | `ROMM5-TVOS-001` | Internal only, never shown |
+| Primary language | English (U.S.) | |
+| Primary category | Entertainment | See §1.1 |
+| Secondary category | Utilities | |
+| Price | **Tier equivalent to US $14.99** | Paid up front; no IAP, no subscription |
+| Availability | All territories where Apple distributes | **[DECISION NEEDED]** — counsel may want to exclude territories; note the French encryption declaration in §5 |
+| Family Sharing | Enable | Permitted by Apple's Minimum Terms, which carve out Family Sharing from non-transferability |
+| Pre-orders | No | |
+| Copyright field | `© 2026 Brandon Price` | |
+
+### 1.1 Category choice
+
+Entertainment rather than Games. The app is a library client and player for content the
+user already owns; it ships no games. Games categorization invites comparison to game
+products and to age-rating questions the app cannot answer about content it never sees.
+**[DECISION NEEDED]** if counsel or App Review prefers Games.
+
+---
+
+## 2. Metadata text
+
+### 2.1 Description (4,000 character limit — draft below is ~1,450)
+
+Plain text only. Apple does not render markup. Do not paste dependency URLs; link one
+consolidated notices page.
+
+```text
+romm5 is an independent native client for a RomM 5 server that you operate.
+
+Browse your personal game library on Apple TV, pair your device with a short code or QR scan, and play supported titles with a compatible controller. Everything comes from your own server: romm5 includes no games and provides no game catalog.
+
+YOUR LIBRARY, ON THE TELEVISION
+• A ten-foot interface built for Apple TV: Home, Platforms, Collections, and Search
+• Continue Playing, Recently Added, and Favorites, driven by your RomM data
+• Cover art and platform artwork loaded from your server
+
+PLAY AND KEEP YOUR PROGRESS
+• Play supported titles with a compatible controller
+• Battery saves synchronize with RomM, so progress follows you between devices
+• Save states with screenshots, plus play-session history written back to RomM
+• Nothing is left behind: play files are session-scoped and cleaned up automatically
+
+WHAT YOU NEED
+• Your own reachable RomM 5 server
+• Game files that you are legally entitled to use, in your RomM library
+• A compatible controller for gameplay
+• Any firmware a given system requires, supplied by you — romm5 includes none
+
+romm5 does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell, host, or provide game content, and it cannot browse anyone else's library. Compatibility varies by system, title, controller, device, and server configuration.
+
+This is an independent third-party client. It is not an official RomM application, and it is not sponsored or endorsed by the RomM project. RomM and the names of emulated systems belong to their respective owners.
+
+Open-source licenses, source code, and third-party notices:
+[IMMUTABLE PUBLIC RELEASE URL — REQUIRED BEFORE SUBMISSION]
+```
+
+**Claims deliberately excluded** until a cleared binary verifies them: a specific count
+of supported systems (the number changes with clearance), persistent iOS downloads,
+universal purchase behavior, any performance claim, and any statement that a particular
+game works.
+
+### 2.2 Promotional text (170 char max, editable without a new build)
+
+```text
+Browse and play your own RomM library on Apple TV. Device pairing, controller support, and battery saves that sync back to your server.
+```
+
+### 2.3 Keywords (100 char max, comma-separated, no spaces)
+
+```text
+romm,library,retro,console,selfhosted,homelab,server,controller,gamepad,saves,client,media
+```
+
+Deliberately excludes: every console trademark, every "ROM download"-adjacent term, and
+competitor names. Trademarked system names in keywords are a Guideline 5.2.1 exposure
+and offer little search value here.
+
+### 2.4 URLs
+
+| Field | Value | Status |
+| --- | --- | --- |
+| Support URL | `https://romm.games/support` | **Required.** Must resolve before submission (Guideline 2.1: no placeholder or empty websites) |
+| Marketing URL | `https://romm.games` | Optional |
+| Privacy Policy URL | `https://romm.games/privacy` | **Required.** Draft content: [`privacy-policy.md`](privacy-policy.md). Does not currently exist |
+| EULA | See §7 | |
+
+### 2.5 Screenshots and app previews — a Guideline 5.2.1 exposure
+
+tvOS requires at least one 1920×1080 or 3840×2160 screenshot.
+
+**Screenshots must not show commercial game content.** A screenshot containing another
+publisher's game footage, box art, or title screen is unlicensed use of protected
+third-party material in app metadata, which is exactly what 5.2.1 prohibits — and it is
+the most visible artifact a reviewer sees.
+
+Rules for capture:
+- Library screens: use a RomM library populated **only** with public-domain or
+  explicitly redistributable homebrew titles, with the provenance of each recorded.
+- Gameplay screens: homebrew only, with the author's permission retained in writing.
+- Never show a real cover-art grid of commercial titles.
+- The same rule applies to the App Preview video and to any marketing material.
+
+**[ACTION]** Assemble and document the screenshot content set; retain the permission
+evidence alongside the submission record.
+
+---
+
+## 3. App Privacy — nutrition labels
+
+Derived from [`../analytics.md`](../analytics.md) and
+`Romm5TV/App/PrivacyInfo.xcprivacy`, and enforced by
+`Romm5TVTests/AnalyticsPrivacyTests.swift`. The three must always agree; changing one
+without the others is a compliance defect.
+
+### 3.1 Answers to give
+
+| Question | Answer |
+| --- | --- |
+| Do you or your third-party partners collect data from this app? | **Yes** |
+| Data types collected | **Product Interaction** (Usage Data); **Other Diagnostic Data** (Diagnostics) |
+| Linked to the user's identity? | **No** — no account, no user ID, no device identifier, no IP retention |
+| Used for tracking? | **No** — no IDFA, no data broker, no third-party data joining, no ATT prompt needed |
+| Purpose | **Analytics** only |
+| Third-party partners | **Aptabase** (Cloud, US region) |
+
+### 3.2 Per-event justification
+
+| Event | Property | Nutrition-label type |
+| --- | --- | --- |
+| `app_launched` | none | Product Interaction |
+| `core_launched` | `core` (fixed slug) | Product Interaction |
+| `gameplay_started` | `core` (fixed slug) | Product Interaction |
+| `server_discovery` | `result` = `found` \| `not_found` | Product Interaction |
+| `device_pairing` | `result` = `approved` \| `denied` \| `expired` \| `failed` | Product Interaction |
+| `core_error` | `reason` (one of `unsupported_platform`, `core_not_bundled`, `session_start_failed`, `rom_unavailable`, `requires_bios`), optional `core`, optional generic `platform` slug | Other Diagnostic Data |
+
+Aptabase additionally attaches OS name/version, app version and build, device model,
+locale, a debug/release flag, and a **rotating** session id that resets after an hour of
+inactivity. None of these is a persistent identifier.
+
+**Never transmitted, and with no code path to transmit:** server addresses or
+hostnames, credentials or bearer tokens, pairing identifiers, usernames, library
+contents, **game titles**, ROM names or paths, save data, save states, IDFA, any
+persistent device identifier, or any free-form text.
+
+### 3.3 Why "collected" and not "optional disclosure"
+
+Apple's optional-disclosure exemption requires *all four* of: no tracking use; no
+advertising or marketing use; infrequent collection that is not part of core
+functionality; and affirmative per-instance user choice. romm5's analytics are ongoing
+and automatic, so the exemption does not apply and the data **must** be disclosed. It is.
+
+### 3.4 Open consent problem — resolve before submission
+
+Guideline 5.1.1(ii): "Apps that collect user or usage data must secure user consent for
+the collection, **even if such data is considered to be anonymous** at the time of or
+immediately following collection."
+
+romm5 currently **defaults sharing ON** and offers opt-out at Settings → Privacy →
+"Share anonymous usage". There is no consent prompt. That is arguably collection
+without consent, and GDPR applies to EU testers already receiving these builds.
+
+Options: (a) first-run consent prompt, opt-in; (b) default the toggle off; (c) argue
+legitimate interest under GDPR and rely on the existing opt-out. **[DECISION NEEDED —
+counsel.]** See [`counsel-brief.md`](counsel-brief.md) §5.8.
+
+### 3.5 Account deletion
+
+Guideline 5.1.1(v) requires in-app account deletion for apps that support account
+creation. romm5 creates **no developer-side account**; pairing authenticates to the
+user's own RomM server, and credentials live only in the device Keychain. The app should
+still offer an in-app "Unpair this device" action that clears the Keychain entry.
+Confirm one exists before submission and state this in the review notes.
+
+---
+
+## 4. Content rights and third-party content
+
+| Question | Answer |
+| --- | --- |
+| Does your app contain, show, or access third-party content? | **Yes** |
+| Do you have the rights to that content? | The app accesses content supplied by the user's own server; the developer supplies none and claims no rights in it |
+
+Draft answer for the free-text field:
+
+```text
+romm5 ships no third-party media. It displays and plays files that the user has stored on a RomM server they operate and authenticate to; the developer has no access to any user's server or library. The app includes emulator cores built from open-source projects, each used under its own license, with notices and exact source provenance published at [RELEASE URL]. The app includes no games, ROMs, BIOS or firmware images, decryption keys, or catalog of where to obtain them.
+```
+
+---
+
+## 5. Export compliance
+
+| Field | Value |
+| --- | --- |
+| `Romm5TV/Info.plist` | `ITSAppUsesNonExemptEncryption = false` (line 13) |
+| ASC question | "Does your app use encryption?" → **No** (exempt) |
+
+**Rationale to retain with the submission record:** the app's only cryptography is
+provided by the operating system — TLS through `URLSession` for RomM server
+communication, and Keychain for device credential storage. Apple's guidance is that
+"the use of encryption that's built into the operating system — for example, when your
+app makes HTTPS connections using `URLSession` — is exempt from export documentation
+upload requirements, whereas the use of proprietary encryption is not."
+
+**What would invalidate this answer:** adding any proprietary or non-standard
+cryptographic algorithm; adding encryption of save data at rest with a
+developer-implemented cipher; or a bundled core beginning to implement a
+non-standard cipher for content decryption. Note that CRC and hashing used for archive
+integrity and save-sync comparison are **not** encryption. Re-check whenever a core is
+added or updated.
+
+**France:** the ASC flow asks separately about French availability. French controls
+target secure storage, secure communications, and anti-virus applications. romm5 is
+none of these and uses only OS-provided TLS. **[VERIFY]** the current ASC prompt at
+submission; the developer remains liable for an inaccurate exemption claim.
+
+---
+
+## 6. Age rating
+
+Apple's questionnaire asks about the app's *own* content. romm5 contains no game content
+whatsoever, which makes most questions answerable as "None."
+
+| Question area | Answer | Rationale |
+| --- | --- | --- |
+| Violence (cartoon, realistic, prolonged graphic) | None | The app ships no content |
+| Sexual content, nudity | None | |
+| Profanity, crude humor | None | |
+| Alcohol, tobacco, drug use | None | |
+| Horror/fear themes | None | |
+| Simulated gambling, contests | None | |
+| Medical/treatment information | None | |
+| Unrestricted web access | **No** | The app has no browser and no arbitrary URL loading |
+| User-generated content / user-created media | **[DECISION NEEDED]** | See below |
+| In-app controls / parental controls | Disclose the age-restriction mechanism required by 4.7.5 once built |
+
+**The honest difficulty.** romm5 displays and plays files a user placed on their own
+server. Those files can be anything, including games rated far above the app's rating.
+Answering "None" everywhere describes the shipped binary truthfully but understates what
+a user can do with it. Two defensible readings:
+
+- **Media-player reading:** like a video player or file client, the app's rating covers
+  its own content; user files are outside the rating, and no UGC question is triggered
+  because nothing is shared between users.
+- **4.7 reading:** if Apple treats server-downloaded games as "software offered in your
+  app," 4.7.5 independently requires "a way for users to identify software that exceeds
+  the app's age rating, and use an age restriction mechanism based on verified or
+  declared age to limit access by underage users."
+
+**Recommendation:** rate conservatively (not 4+), disclose the situation in the review
+notes rather than letting a reviewer discover it, and build the 4.7.5 mechanism —
+RomM exposes per-title metadata that a declared-age gate can consume. **[DECISION
+NEEDED — counsel]** on the final rating and on whether to answer the UGC question yes.
+
+---
+
+## 7. License agreement (EULA)
+
+**[DECISION NEEDED — counsel.]** Two options:
+
+1. **Apple's standard EULA.** Its open-source carve-out reaches only the
+   reverse-engineering/modification restrictions, not the transfer and redistribution
+   prohibition.
+2. **Custom EULA** ([`eula.md`](eula.md)) adding an explicit open-source carve-out and
+   subordinating itself to component licenses in any conflict.
+
+Neither option removes non-transferability: Apple's Minimum Terms *require* a
+custom EULA to grant a "non-transferable license." A custom EULA is therefore a
+mitigation, not a cure. See [`counsel-brief.md`](counsel-brief.md) §4.
+
+---
+
+## 8. Guideline-by-guideline mapping
+
+| Guideline | Requirement | romm5's position | Residual risk |
+| --- | --- | --- | --- |
+| **2.1** App Completeness | Final metadata, working URLs, demo account or Apple-approved demo mode | See §9 — the reviewer cannot test without a RomM server | **High** until the review server exists |
+| **2.5.2** Executable code | No downloading, installing, or executing code that changes app functionality | All 24 cores are embedded in the signed binary. No downloader, no updater, no JIT, no writable executable path. `dlopen` is confined to a compile-time allowlist of bundled frameworks | Low, but expect the question — answer it pre-emptively |
+| **4.7** Emulators | Retro console and PC emulator apps may offer to download games; the developer is responsible for that software | romm5 downloads only from the user's own authenticated server | **Highest structural risk** — see §8.1 |
+| **4.7.1** | Privacy compliance; filtering objectionable material; content reporting with timely response; blocking abusive users | No user-to-user surface exists at all — no sharing, no community, no other user's content is reachable. Reporting process: [`rights-holder-contact.md`](rights-holder-contact.md) | Medium — argue inapplicability of the blocking/filtering limbs |
+| **4.7.2** | No exposing native platform APIs to the software without permission | Cores receive the libretro ABI only — video, audio, input, paths, serialization. No platform API is exposed | Low |
+| **4.7.3** | No sharing data or privacy permissions with individual software without per-instance consent | Cores receive only the ROM the user selected and their own save data. No device permission is passed through | Low |
+| **4.7.4** | **Index of software and metadata, with universal links to all software offered** | **Cannot be satisfied.** There is no catalog to index; content lives on private servers the developer cannot enumerate, and no universal link can address it | **Blocking if Apple applies it** — see §8.1 |
+| **4.7.5** | Identify software exceeding the app's age rating; age restriction by verified or declared age | Not built. RomM metadata could feed a declared-age gate | **High — must be built or excused** |
+| **5.1.1(i)** Privacy policy | In ASC metadata **and** accessible within the app | Draft exists; not published; **no in-app surface exists** | **Blocking** |
+| **5.1.1(ii)** Consent | Consent required even for anonymous usage data | Currently defaults on, opt-out only | **Blocking** — §3.4 |
+| **5.1.2(i)** Sharing | Disclose third-party sharing | Aptabase disclosed in labels, policy, and notices | Low once the policy is published |
+| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM name and isotipo are used **without permission today**; screenshots must avoid commercial game content | **Blocking** — [`trademark.md`](trademark.md) |
+| **5.2.3** Downloading | No facilitating illegal file sharing or downloading media from third-party sources without authorization | The app downloads only from the user's own server; it links to no ROM source, indexes nothing, and has no discovery or sharing feature | Medium — perception risk; address directly in review notes |
+| **3.1.1** IAP | Digital goods must use IAP | Not applicable: paid up front, no IAP, no external purchase link | None |
+
+### 8.1 Guideline 4.7: the launch-critical question
+
+Current text: "Apps may offer certain software that is not embedded in the binary…
+Additionally, retro game console and PC emulator apps can offer to download games. You
+are responsible for all such software offered in your app, including ensuring that such
+software complies with these Guidelines and all applicable laws."
+
+Whether 4.7 attaches to romm5 turns on whether a ROM downloaded from the *user's own
+private server* is "software offered in your app."
+
+**Argument that it does not attach:** romm5 offers nothing. It has no catalog, no store,
+no discovery, no recommendations, no publisher relationships, and no ability to reach
+any library but the authenticated user's own. It is architecturally closer to a media
+player pointed at a personal NAS. Under this reading 4.7.4's index-and-universal-links
+requirement is meaningless — there is nothing to index — and 4.7.1's blocking and
+filtering limbs address a multi-user surface that does not exist.
+
+**Argument that it does attach:** the app downloads executable game content and runs it
+in bundled emulator cores, and 4.7's sentence about retro emulators exists precisely to
+cover downloadable games.
+
+**If Apple applies 4.7 in full, 4.7.4 cannot be satisfied.** No index can enumerate
+private servers, and no universal link can address content behind a user's own
+authentication. That is a structural rejection, not a fixable defect.
+
+**Mitigation strategy:**
+1. Do not disguise the download. Describe it plainly in the review notes.
+2. State clearly that there is no catalog, store, transaction, discovery feed, or
+   developer-supplied content.
+3. Build the 4.7.5 declared-age mechanism before submission — it is achievable and it
+   demonstrates good faith on the one 4.7 sub-rule that is achievable.
+4. Consider requesting App Review guidance with a concrete build and a short memo
+   **before** the paid submission.
+5. Keep a **library-only fallback** ready: a client with browsing and no playback has no
+   4.7 exposure at all. That fallback should be a deliberate product decision held in
+   reserve, not an improvisation after rejection.
+
+---
+
+## 9. The reviewer-access problem
+
+App Review cannot evaluate romm5 without a RomM 5 server. There is no demo account to
+hand over, because the entire product is "connect to your own server." Guideline 2.1(a)
+allows a built-in demo mode "with prior approval by Apple" — which must be requested in
+advance, not assumed.
+
+**Required before submission — a review server.** Specification:
+
+| Requirement | Detail |
+| --- | --- |
+| Host | A stable, publicly reachable RomM 5 instance dedicated to App Review; not the developer's personal server |
+| Uptime | Must survive the entire review window and every subsequent review; do not tear it down after approval |
+| Credentials | A non-expiring reviewer account, plus written step-by-step pairing instructions (device code flow, with the approval URL) |
+| Library content | **Public-domain and explicitly redistributable homebrew titles only** |
+| Provenance | A written record of each title's license or permission, retained and producible on request |
+| Coverage | At least one title per core the submission claims support for |
+
+**A review server holding commercial ROMs would be the developer distributing infringing
+copies to Apple** — a far worse problem than a thin review library. This constraint is
+absolute.
+
+**[ACTION]** Build the review server and its documented content set. This is currently
+the single largest unbuilt submission dependency after the legal gates.
+
+---
+
+## 10. App Review notes (draft)
+
+```text
+WHAT THIS APP IS
+romm5 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; romm5 pairs with it and plays supported titles on Apple TV with a controller.
+
+WHAT IT DOES NOT CONTAIN
+No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot access any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.
+
+EXECUTABLE CODE (Guideline 2.5.2)
+Every emulator core is compiled from pinned open-source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is restricted to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
+
+EMULATOR RULES (Guideline 4.7)
+The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered, so there is nothing for a universal-link index to address. Age handling: [DESCRIBE THE 4.7.5 DECLARED-AGE MECHANISM AS BUILT].
+
+REVIEW ACCESS
+Server: [REVIEW SERVER URL]
+Account: [USERNAME / PASSWORD]
+Pairing: [STEP-BY-STEP DEVICE-CODE INSTRUCTIONS]
+Every title on the review server is public domain or licensed homebrew. Provenance evidence is available on request.
+
+PRIVACY
+Anonymous usage analytics via Aptabase, disclosed in the privacy policy and App Privacy labels, disableable at Settings > Privacy. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings.
+
+BUSINESS MODEL
+Paid up front, US $14.99. No in-app purchases or subscriptions. The purchase is for client software only; it does not sell games, content, or third-party emulator cores.
+
+OPEN SOURCE
+romm5 is AGPL-3.0-only and bundles emulator cores under GPL, MPL, and permissive licenses. Exact source, build instructions, core list, and complete notices for build [NUMBER]: [IMMUTABLE PUBLIC RELEASE URL]
+
+A controller is required for gameplay. Please contact us if any part of the review setup is unavailable.
+```
+
+---
+
+## 11. TestFlight — external beta information
+
+**Builds 27, 28, 29, and 33 have already gone to external testers.** The following must
+already be correct in the App Store Connect record; **[VERIFY]** each one, since it was
+never checked against these requirements:
+
+| Field | Requirement |
+| --- | --- |
+| Beta App Description | What the build does and what testers need (their own RomM server, a controller) |
+| Feedback email | Monitored address |
+| **Privacy policy URL** | Required for external testing. If a placeholder or blank value was accepted, fix it immediately — §3 |
+| Beta App Review | Required for external groups; new marketing versions re-trigger it |
+| Export compliance | Answered per build; matches §5 |
+| Tester expectations | State plainly that playback will be a paid app at release, and that testers must supply their own lawfully obtained files |
+
+Also see [`compliance-gap-register.md`](compliance-gap-register.md) G1: external
+distribution of copyleft binaries from a private repository is a live obligation, not a
+submission-day item.
+
+---
+
+## 12. Pre-submission checklist
+
+Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)):
+
+- [ ] Counsel has answered Tier 1 questions in [`counsel-brief.md`](counsel-brief.md) §6
+- [ ] Corresponding Source route chosen, published, and verified from a logged-out browser
+- [ ] Notice closure complete, including source-header-only notices
+- [ ] In-app legal surface exists (licenses **and** privacy policy)
+- [ ] RomM permission obtained in writing, or rebrand complete
+- [ ] Privacy policy published at a live URL
+- [ ] Analytics consent model resolved
+- [ ] EULA decision made
+
+Submission mechanics:
+
+- [ ] Review server live, with documented public-domain/homebrew content
+- [ ] Screenshots and preview contain no commercial game content
+- [ ] Support URL and privacy policy URL both resolve
+- [ ] Age rating answered and the 4.7.5 mechanism built or excused
+- [ ] Export compliance answer and rationale retained
+- [ ] Signed archive matches the approved SBOM, notices, and source release
+- [ ] Apple's terms and guidelines re-verified and a dated copy retained

@@ -84,6 +84,10 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 
 ## Docs to know
 
+- `docs/legal/README.md` — the counsel-ready legal package: current gap register,
+  App Store submission material, and draft privacy policy/EULA/notices. Read it before
+  touching anything licensing-, privacy-, brand-, or submission-related; the older
+  `docs/app-store-*.md` reviews are preserved build-11 evidence, not current guidance.
 - `romm5-Plan.md` — product baseline: scope, architecture, milestones, release gates.
 - `docs/current-status.md` — what's implemented and verified; update it (with verification performed) when the prototype changes materially.
 - `docs/coordination.md` — cross-workstream rules and path ownership; record cross-cutting decisions there before relying on them in code.

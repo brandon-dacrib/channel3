@@ -203,6 +203,15 @@ suite on the paired Apple TV 4K hardware.
 The Release archive passed the archive dSYM gate (24 core dSYMs plus the app dSYM) and
 uploaded to App Store Connect with no missing-dSYM or `Upload Symbols Failed` warning.
 
+**Distributed to both groups and live.** Build 33 is attached to `romm5 Internal`
+(1 tester) and `external testers` (8 testers) with the tester notes above, and reports
+STATUS **Testing** — it skipped Beta App Review, as a build sharing the already-approved
+1.0 marketing version does. This is another external distribution crossing the
+`docs/app-store-release-gates.md` STOP-SHIP gate at the maintainer's direction; the
+three unresolved items behind that gate (the GPL/AGPL combined-work question, no durable
+public exact-source URL, no written RomM trademark/isotipo grant) are unchanged.
+`MARKETING_VERSION` stayed 1.0, which is exactly why the build went live immediately.
+
 ### Core verification tiers and firmware gating (July 30, 2026)
 
 A user report that Commodore 64 "black screens, with no core for it" turned out to be

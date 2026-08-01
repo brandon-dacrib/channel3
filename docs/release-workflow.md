@@ -41,6 +41,16 @@ of a release for a particular change; otherwise use this checklist.
    `Upload Symbols Failed` warning. Update `docs/current-status.md` with the
    build number, upload result, and warnings (or explicitly record none), then
    commit and push that release record.
+9. Merge the release branch into `main` and push it. A build that reached
+   testers must not live only on a feature branch: `main` is what a fresh clone,
+   CI, and the next branch point start from, so anything shipped and left
+   unmerged silently becomes work the next change can lose or redo. Build 33
+   shipped to internal *and* external testers while `main` still pointed at
+   build 32, which is why this step exists. Prefer a fast-forward
+   (`git merge --ff-only <branch>`); if `main` has moved, rebase or merge
+   deliberately rather than forcing. Confirm with
+   `git rev-list --count main..<branch>` reporting `0`, then delete the branch
+   or carry it forward — do not leave a merged branch as the working default.
 
 Uploads under this workflow are for internal TestFlight qualification only.
 External TestFlight and App Store distribution remain blocked by

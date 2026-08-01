@@ -212,6 +212,15 @@ three unresolved items behind that gate (the GPL/AGPL combined-work question, no
 public exact-source URL, no written RomM trademark/isotipo grant) are unchanged.
 `MARKETING_VERSION` stayed 1.0, which is exactly why the build went live immediately.
 
+**Merged to `main` (July 31, 2026), after distribution rather than before.** The whole
+build-33 release — the twelve commits on `core-verification-tiers` — shipped to internal
+and external testers while `main` still pointed at build 32, and was fast-forwarded
+(`6aa37be..2c2d89c`, 21 files, +1514/−47) only once the gap was noticed. Nothing was
+lost, and the two older branches (`agent/expand-cores-and-fix-gameplay`,
+`feat/hardware-rendered-cores`) were already fully contained in `main`. The process fix
+is step 9 of `docs/release-workflow.md`: merging to `main` is now part of finishing a
+release, not an afterthought.
+
 ### Core verification tiers and firmware gating (July 30, 2026)
 
 A user report that Commodore 64 "black screens, with no core for it" turned out to be

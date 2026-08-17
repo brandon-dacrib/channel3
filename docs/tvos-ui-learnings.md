@@ -1,0 +1,123 @@
+# tvOS interface learnings
+
+What building the ten-foot interface actually taught us, as opposed to what the
+SwiftUI documentation implies. Read it before changing any screen that combines
+focusable controls with content that arrives asynchronously — search, browse
+grids, anything with a text field.
+
+Written after "search is not functional in the Apple TV app" turned out to be a
+focus-ownership bug that every automated test in the project was structurally
+incapable of catching.
+
+## 1. A text field must not share a lazy container with the content it filters
+
+This is the defect that made search unusable, and it is the one most likely to
+be reintroduced.
+
+The Search screen was a single `ScrollView` wrapping a `LazyVStack` that held,
+in order: the section header, the search field, and the results. That reads
+naturally and looks correct in a preview. On device it meant that every batch of
+arriving results relaid out the lazy stack and re-identified the field inside
+it — while the tvOS keyboard was up and owned by that field. Focus moved, the
+keyboard dismissed, and typing stopped after a letter or two. The user-visible
+symptom was "search doesn't work"; nothing was wrong with the query, the
+network, or the results.
+
+**The rule:** a focusable control that owns the keyboard belongs in a container
+whose structural identity cannot change as a result of the data it drives. Put
+the field in a fixed header outside the `ScrollView`, and let only the results
+scroll. If the field and the results must share a parent, that parent has to be
+an eager `VStack` where the field keeps a constant position among its siblings —
+never a `LazyVStack`, and never behind a `switch` that swaps view types.
+
+This generalizes past text fields. Any time focus is lost unexpectedly on tvOS,
+suspect that something re-identified the focused view's ancestors, and look for
+laziness or a type-changing branch above it.
+
+## 2. Never render `EmptyView` for a loading state that replaces visible content
+
+The same screen rendered `EmptyView()` while `.searching`. Combined with a
+per-keystroke request, the grid blanked on every letter and refilled a moment
+later. Even after the focus bug is fixed, that alone reads as broken.
+
+A loading state has three cases and they are not interchangeable: nothing has
+been asked yet (show an invitation), something is in flight and we have stale
+results (keep showing them), something is in flight and we have nothing (show
+progress). Only the third is a spinner, and none of them is blank.
+
+Corollary that matters more than it sounds: **never show "no results" while a
+request is outstanding.** It is a claim the app cannot support yet, and against
+a per-keystroke query it flickers on and off constantly. Gate the empty-state
+message on a settled state, not merely on an empty collection.
+
+## 3. Do not insert or remove views beside a focused control
+
+The progress spinner originally appeared inside the field's `HStack` via `if`.
+That changes the row's layout mid-keystroke, moving the field the user is typing
+into. Reserve the space unconditionally and toggle `opacity` instead. The layout
+is then constant regardless of state.
+
+## 4. The keyboard emits one change per key — answer it locally
+
+`onChange` on a tvOS text field fires per character. Treating each one as a
+server round trip is what makes search feel like a web page instead of a filter,
+and debouncing only makes the delay less frequent, not absent.
+
+The layered approach the app now uses, cheapest first:
+
+- **An on-device index.** A RomM library is a few thousand rows of text. Pull it
+  once in the background after the library loads and every keystroke is answered
+  from memory. This is the tier that actually makes search feel instant.
+- **An LRU cache of terms already searched.** Backspacing to widen a query is
+  the common motion; it must not re-query.
+- **Local narrowing of the closest cached prefix.** Every match for a term is
+  also a match for its prefixes, so filtering the prefix's results locally is a
+  correct approximation to show while the authoritative request is in flight.
+- **A short debounce, and a stale-response guard.** Cancellation alone is not
+  enough: check that the response still belongs to the term the user is on
+  before publishing it.
+
+Bound the index deliberately. A `RomMGame` carries its summary text and file
+list, so it is kilobytes per title; the cap exists to protect memory on a device
+where this app already bounds its artwork cache, and past the cap the server's
+paginated query is the correct fallback rather than an error.
+
+## 5. Decode images at the size they are drawn, off the main actor
+
+Two independent faults, both of which show up worst on a screen that fills a
+grid at once:
+
+**Decoding on the main actor starves the focus engine.** A `@MainActor`
+coordinator that calls ImageIO inline decodes every cover on the thread that has
+to keep focus responsive. Hand the decode to a detached task; only the cache
+write needs the actor.
+
+**One decode size for every surface is the wrong size for most of them.** Cover
+art drawn at 210pt on a card and at 360×480pt on the detail screen is not the
+same image. Decoding everything at detail resolution costs several times the
+memory a card can use, and — this is the part that looks like a different bug —
+a full page of results evicts itself from the cache while the user is still
+scrolling it, so covers reload continuously. Key the cache by size as well as
+path and let each surface ask for what it draws.
+
+Also de-duplicate in-flight requests. Cards appear, scroll away, and come back;
+without a shared task map, each pass is another download of an image already on
+its way.
+
+When bounding such a cache, let the byte cost be the real limit and set the
+count limit high enough that it is only a backstop. A count limit tuned below a
+screenful silently turns the cache into a thrash generator.
+
+## 6. What the simulator cannot prove
+
+The simulator validates layout, logic, and state machines. It does **not**
+validate focus movement, keyboard ownership, or anything about how the Siri
+Remote and the focus engine interact — which is precisely the class the search
+bug belonged to. A screen can pass every unit test, build clean, and be unusable
+in the living room.
+
+Unit-test the parts that are honestly testable — extract the decision logic
+(cache hit, narrowing, ranking, eviction) into pure types and cover them
+properly, as `LibrarySearchTests` does. Then say plainly in the release notes
+that the focus behavior is unverified until someone has typed on the actual
+device. Do not let a green suite imply more than it covers.

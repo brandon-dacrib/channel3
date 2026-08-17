@@ -92,6 +92,11 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 - `docs/current-status.md` — what's implemented and verified; update it (with verification performed) when the prototype changes materially.
 - `docs/coordination.md` — cross-workstream rules and path ownership; record cross-cutting decisions there before relying on them in code.
 - `docs/workstreams/` — one brief per bounded workstream; claim one and stay inside its owned paths.
+- `docs/tvos-ui-learnings.md` — read before changing any screen that mixes focusable
+  controls with async content. Covers the focus/keyboard ownership rules (a text field
+  must never share a lazy container with the content it filters), loading states that
+  must not blank or claim "no results" early, answering keystrokes on-device, and
+  image decode sizing — plus what the simulator structurally cannot prove.
 - `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
 - `docs/on-device-testing.md` — running the core smoke + server-ROM gameplay suites on the paired Apple TV, the SwiftPM-on-device install workarounds, and the GB/GBA crash investigation status.
 

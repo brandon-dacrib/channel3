@@ -55,3 +55,58 @@ of a release for a particular change; otherwise use this checklist.
 Uploads under this workflow are for internal TestFlight qualification only.
 External TestFlight and App Store distribution remain blocked by
 `docs/app-store-release-gates.md` and `docs/app-store-license-review.md`.
+
+## When `xcodebuild` will not open the project
+
+On this machine `xcodebuild` has twice failed in ways that look like a broken
+project and are not. Both are storage-location problems, and both have a fix
+that does not involve touching the build.
+
+**Codesigning rejects "detritus".** Archiving inside `~/Documents` picks up
+`com.apple.FinderInfo` extended attributes from iCloud sync, which Apple code
+signing refuses. It is not the SIP-protected `com.apple.provenance` attribute,
+and `xattr -cr` cannot clear it. Archive with `-archivePath` and
+`-derivedDataPath` under `/tmp`.
+
+**`xcodebuild` hangs outright.** On August 17, 2026 every invocation against the
+project under `~/Documents` — including a bare `-list` — printed the invocation
+banner and then hung forever, killable only with `SIGTERM`. It was not package
+resolution, the destination, a cold derived-data path, or Xcode.app being
+closed: `xcodebuild -version` worked, a nonexistent project errored correctly,
+and the same project copied to `/tmp` reached "Resolve Package Graph"
+immediately. A symlink from `/tmp` hung too, so it is the storage location
+rather than the path string. The real fix is granting the terminal app Full Disk
+Access in System Settings → Privacy & Security and relaunching it.
+
+If that is not available, a release can still be built from a detached git
+worktree outside `~/Documents`. Do **not** try to copy the repository — reading
+file contents out of `~/Documents` in this state is extremely slow, and
+`Vendor/` alone is 660 MB. The worktree costs nothing because git reads
+packfiles:
+
+1. `git worktree add --detach /tmp/romm5-wt <sha>`.
+2. For every `submodule.<n>.path` in `.gitmodules`, set
+   `git config submodule.<n>.url <repo>/<path>`. Without this the worktree
+   fetches from the remotes and fails on pinned SHAs that were never pushed
+   (`upload-pack: not our ref`). Point at the working copy, not at
+   `.git/modules/<path>` — module directories can be renamed, as BlastEm's
+   `.git/modules/BlastEmHighscore` is.
+3. `git -c protocol.file.allow=always submodule update --recursive`. Without the
+   flag git refuses local clones (CVE-2022-39253) with
+   `transport 'file' not allowed`.
+4. Repeat steps 2–3 inside `Vendor/PCSXReARMed` for its nested
+   `frontend/libpicofe`.
+5. Prove equivalence before trusting the tree: `diff` the worktree's
+   `git submodule status --recursive` against the main checkout's — they must be
+   SHA-identical — and confirm `git status` is clean.
+6. Stage `.build/cores` and `.build/ExportOptions.plist` into the worktree, and
+   archive with `-clonedSourcePackagesDirPath` pointing at an existing
+   `SourcePackages` directory, since network package resolution hangs here too.
+
+The normal gates then apply unchanged and are what actually licenses the upload:
+`verify-core-dsyms.sh --archive` must report 24 core dSYMs plus the app dSYM, and
+the archive's `SOURCE_PROVENANCE.txt` must carry the real commit and all 25
+submodule SHAs. Build 34 shipped this way. One thing not to mistake for a defect
+when auditing `Legal/ThirdPartyLicenses`: `libpicofe` contributes no files
+because it ships no license-named files at all, which is also true of a normal
+build.

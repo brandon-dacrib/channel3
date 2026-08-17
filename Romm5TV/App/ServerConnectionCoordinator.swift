@@ -104,12 +104,35 @@ final class ServerConnectionCoordinator: ObservableObject {
     private var pollingTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
     private var browseTask: Task<Void, Never>?
+    private var searchPlanner = LibrarySearchPlanner()
+    private var searchIndex = LibrarySearchIndex()
+    private var searchIndexTask: Task<Void, Never>?
+    /// Page size for building the index. Large enough that a typical library
+    /// arrives in a couple of requests, small enough that one slow response
+    /// does not stall the whole build.
+    private static let searchIndexPageSize = 500
+    /// Ceiling on how much of a library is held in memory for instant search.
+    /// Past this the screen keeps using server-side search, which paginates.
+    private static let searchIndexCapacity = 20_000
+    /// The term the visible results belong to, so a slow response for an
+    /// earlier keystroke cannot overwrite a newer one.
+    private var activeSearchKey = ""
+    /// Long enough that a fast typist issues one request rather than one per
+    /// key, short enough that pausing on the keyboard feels like live results.
+    private static let searchDebounce = Duration.milliseconds(180)
+    private static let searchResultLimit = 60
+    /// Shared by every artwork path so two cards asking for the same cover at
+    /// once — or a card that scrolls away and back — cost one download.
+    private var artworkTasks: [String: Task<UIImage?, Never>] = [:]
     private let artworkCache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         // Covers are displayed small on tvOS. Keep their decoded footprint
         // bounded so loading shelves cannot trigger a memory termination.
+        // The byte budget is the real bound; the count is only a backstop, set
+        // high enough that a full page of search results stays resident rather
+        // than being re-downloaded every time the grid scrolls.
         cache.totalCostLimit = 48 * 1024 * 1024
-        cache.countLimit = 36
+        cache.countLimit = 160
         return cache
     }()
 
@@ -246,9 +269,17 @@ final class ServerConnectionCoordinator: ObservableObject {
         continuePlaying = []
         favorites = []
         searchResults = []
+        searchPlanner.reset()
+        searchIndexTask?.cancel()
+        searchIndexTask = nil
+        searchIndex = LibrarySearchIndex()
+        activeSearchKey = ""
+        searchState = .idle
         browseResults = []
         browseHero = nil
         browseState = .idle
+        artworkTasks.values.forEach { $0.cancel() }
+        artworkTasks.removeAll()
         artworkCache.removeAllObjects()
     }
 
@@ -265,36 +296,127 @@ final class ServerConnectionCoordinator: ObservableObject {
         Task { await loadLibrary() }
     }
 
-    func search(_ term: String) {
+    /// Runs a library search for `term`.
+    ///
+    /// Called once per key from the Apple TV keyboard, so it does the least it
+    /// can get away with: a term typed before is answered from memory with no
+    /// request at all, and a term that extends one is shown narrowed locally
+    /// while the authoritative request debounces. `immediate` skips the
+    /// debounce for an explicit submit, where the user has stopped typing by
+    /// definition.
+    func search(_ term: String, immediate: Bool = false) {
         searchTask?.cancel()
-        let normalized = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else {
-            searchResults = []
-            searchState = .idle
-            return
-        }
-        guard let session, let origin = sessionOrigin else {
-            searchState = .failed("Pair this Apple TV to search your library.")
+        let key = LibrarySearchPlanner.key(for: term)
+        activeSearchKey = key
+
+        // The whole library is on the device once the index has been built, so
+        // the keystroke is answered here: no debounce, no request, no spinner.
+        if searchIndex.isReady {
+            guard !key.isEmpty else {
+                searchResults = []
+                searchState = .idle
+                return
+            }
+            searchResults = searchIndex.results(for: key, limit: Self.searchResultLimit)
+            searchState = .results
             return
         }
 
-        searchState = .searching
-        searchTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await Task.sleep(for: .milliseconds(300))
-                let page = try await libraryService.games(
-                    origin: origin,
-                    accessToken: session.accessToken,
-                    query: RomMGameQuery(searchTerm: normalized, limit: 60)
-                )
-                guard !Task.isCancelled else { return }
-                searchResults = page.items
-                searchState = .results
-            } catch is CancellationError {
+        switch searchPlanner.plan(for: term) {
+        case .clear:
+            searchResults = []
+            searchState = .idle
+            return
+        case let .cached(games):
+            searchResults = games
+            searchState = .results
+            return
+        case let .fetch(_, provisional):
+            guard let session, let origin = sessionOrigin else {
+                searchState = .failed("Pair this Apple TV to search your library.")
                 return
-            } catch {
-                searchState = .failed(error.localizedDescription)
+            }
+            // The grid keeps showing the local narrowing rather than emptying
+            // out, so typing reads as a list closing in on the answer instead
+            // of a screen that blanks on every letter.
+            searchResults = provisional
+            searchState = .searching
+            searchTask = Task { [weak self] in
+                guard let self else { return }
+                do {
+                    if !immediate {
+                        try await Task.sleep(for: Self.searchDebounce)
+                    }
+                    let page = try await libraryService.games(
+                        origin: origin,
+                        accessToken: session.accessToken,
+                        query: RomMGameQuery(searchTerm: key, limit: Self.searchResultLimit)
+                    )
+                    // A response for a term the user has already typed past
+                    // must not replace the newer one's results.
+                    guard !Task.isCancelled, activeSearchKey == key else { return }
+                    searchPlanner.record(page.items, for: key)
+                    searchResults = page.items
+                    searchState = .results
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled, activeSearchKey == key else { return }
+                    searchState = .failed(error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    var isSearching: Bool {
+        if case .searching = searchState { return true }
+        return false
+    }
+
+    /// Pulls the library's searchable metadata onto the device in the
+    /// background so search stops needing the network at all.
+    ///
+    /// Runs at low priority behind the shelves the user is already looking at,
+    /// and swaps in only when complete — a half-built index would answer
+    /// "no results" for games it simply had not reached yet.
+    private func refreshSearchIndex() {
+        searchIndexTask?.cancel()
+        searchIndex = LibrarySearchIndex()
+        guard let session, let origin = sessionOrigin, session.scopes.contains("roms.read") else {
+            return
+        }
+
+        let service = libraryService
+        let token = session.accessToken
+        searchIndexTask = Task(priority: .utility) { [weak self] in
+            var collected: [RomMGame] = []
+            while collected.count < Self.searchIndexCapacity {
+                guard !Task.isCancelled else { return }
+                guard let page = try? await service.games(
+                    origin: origin,
+                    accessToken: token,
+                    query: RomMGameQuery(
+                        limit: Self.searchIndexPageSize,
+                        offset: collected.count
+                    )
+                ) else { return }
+                collected.append(contentsOf: page.items)
+                if page.items.count < Self.searchIndexPageSize || collected.count >= page.total {
+                    break
+                }
+            }
+            // Case-folding a whole library is the one expensive step here, so
+            // it happens off the actor that draws the shelves.
+            let games = collected
+            let built = await Task.detached(priority: .utility) {
+                LibrarySearchIndex(games: games)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            searchIndex = built
+            // Anything already on screen was answered by the server or by a
+            // narrowed prefix; re-run it now that the better answer exists.
+            if !activeSearchKey.isEmpty {
+                search(activeSearchKey)
             }
         }
     }
@@ -501,15 +623,41 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
     }
 
-    func artwork(path: String?) async -> UIImage? {
+    /// Loads cover art, decoded no larger than `maxPixelSize` on its long edge.
+    ///
+    /// Callers pass the size they actually draw at: a search grid of sixty
+    /// cards decoded at detail-screen resolution costs several times the
+    /// memory and CPU it can use, and evicts itself out of the cache while
+    /// the user is still scrolling it.
+    func artwork(
+        path: String?,
+        maxPixelSize: Int = ServerConnectionCoordinator.detailArtworkPixelSize
+    ) async -> UIImage? {
         guard let path, let session, let origin = sessionOrigin else { return nil }
-        if let cached = artworkCache.object(forKey: path as NSString) { return cached }
-        guard let data = try? await libraryService.artwork(
-            origin: origin,
-            accessToken: session.accessToken,
-            path: path
-        ), let image = Self.coverImage(from: data) else { return nil }
-        artworkCache.setObject(image, forKey: path as NSString, cost: Self.imageCost(image))
+        let key = "\(maxPixelSize)|\(path)"
+        if let cached = artworkCache.object(forKey: key as NSString) { return cached }
+        if let inFlight = artworkTasks[key] { return await inFlight.value }
+
+        let service = libraryService
+        let token = session.accessToken
+        let task = Task<UIImage?, Never> {
+            guard let data = try? await service.artwork(
+                origin: origin,
+                accessToken: token,
+                path: path
+            ) else { return nil }
+            // ImageIO decoding is the expensive half and this type is main
+            // actor isolated, so a shelf of covers would otherwise decode on
+            // the thread that has to keep the focus engine responsive.
+            return await Task.detached(priority: .userInitiated) {
+                Self.coverImage(from: data, maxPixelSize: maxPixelSize)
+            }.value
+        }
+        artworkTasks[key] = task
+        let image = await task.value
+        artworkTasks[key] = nil
+        guard let image else { return nil }
+        artworkCache.setObject(image, forKey: key as NSString, cost: Self.imageCost(image))
         return image
     }
 
@@ -1358,6 +1506,11 @@ final class ServerConnectionCoordinator: ObservableObject {
             return
         }
 
+        // A refresh is the point at which the library may have changed under
+        // us, so remembered search results stop being safe to reuse.
+        searchPlanner.reset()
+        refreshSearchIndex()
+
         let snapshot = Self.snapshot(session)
         await flushPlaySessions()
         libraryState = .loading
@@ -1501,20 +1654,31 @@ final class ServerConnectionCoordinator: ObservableObject {
         )
     }
 
-    private static func coverImage(from data: Data) -> UIImage? {
+    /// Cover art as drawn on the largest surface that uses it — the ROM detail
+    /// screen's 360×480pt art at 2x.
+    nonisolated static let detailArtworkPixelSize = 720
+    /// Cover art as drawn on a grid or shelf card, whose widest layout is
+    /// roughly 210pt at 2x. Sized down from the detail figure so a full page of
+    /// search results fits in the cache instead of evicting itself.
+    nonisolated static let cardArtworkPixelSize = 440
+
+    nonisolated private static func coverImage(
+        from data: Data,
+        maxPixelSize: Int = detailArtworkPixelSize
+    ) -> UIImage? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options) else { return nil }
         let thumbnailOptions: CFDictionary = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: 720,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ] as CFDictionary
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) else { return nil }
         return UIImage(cgImage: image)
     }
 
-    private static func imageCost(_ image: UIImage) -> Int {
+    nonisolated private static func imageCost(_ image: UIImage) -> Int {
         guard let cgImage = image.cgImage else { return 0 }
         return cgImage.bytesPerRow * cgImage.height
     }

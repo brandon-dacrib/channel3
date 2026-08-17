@@ -21,6 +21,149 @@ public func libraryBrowsePresentation(
     }
 }
 
+/// Pure bookkeeping for the library's Search screen.
+///
+/// The Apple TV keyboard reports one text change per key, so a naive screen
+/// spends a round trip to RomM — and an empty grid — on every letter. This
+/// planner answers as much of each keystroke as it can from results already on
+/// screen: an exact repeat of a term typed earlier, or the results of a shorter
+/// prefix of it narrowed locally. Only what it cannot answer becomes a request.
+public struct LibrarySearchPlanner {
+    public enum Plan: Equatable {
+        /// The term is empty. Clear the grid and go back to the resting state.
+        case clear
+        /// Answered entirely from memory — no request, no spinner.
+        case cached([RomMGame])
+        /// The server has to be asked. `provisional` is what to show while the
+        /// request is in flight: the closest cached prefix narrowed to the new
+        /// term. It is exact whenever that prefix's page was not truncated, and
+        /// it is replaced by the authoritative response either way.
+        case fetch(term: String, provisional: [RomMGame])
+    }
+
+    private var cache: [String: [RomMGame]] = [:]
+    /// Least-recently-used first, so eviction drops the oldest term.
+    private var recency: [String] = []
+    private let capacity: Int
+
+    public init(capacity: Int = 32) {
+        self.capacity = capacity
+    }
+
+    /// Terms are matched case- and whitespace-insensitively so "Zelda ",
+    /// "zelda", and "ZELDA" share one cache entry and one request.
+    public static func key(for term: String) -> String {
+        term.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    public mutating func plan(for term: String) -> Plan {
+        let key = Self.key(for: term)
+        guard !key.isEmpty else { return .clear }
+        if let hit = cache[key] {
+            touch(key)
+            return .cached(hit)
+        }
+        return .fetch(term: key, provisional: narrowedFromPrefix(of: key))
+    }
+
+    public mutating func record(_ games: [RomMGame], for key: String) {
+        guard !key.isEmpty else { return }
+        cache[key] = games
+        touch(key)
+        while recency.count > capacity, let oldest = recency.first {
+            recency.removeFirst()
+            cache.removeValue(forKey: oldest)
+        }
+    }
+
+    public mutating func reset() {
+        cache.removeAll()
+        recency.removeAll()
+    }
+
+    /// Every match for `key` is also a match for any prefix of it, so the
+    /// longest cached prefix is the tightest local answer available.
+    private func narrowedFromPrefix(of key: String) -> [RomMGame] {
+        let prefix = cache.keys
+            .filter { $0.count < key.count && key.hasPrefix($0) }
+            .max { $0.count < $1.count }
+        guard let prefix, let games = cache[prefix] else { return [] }
+        return games.filter { Self.matches($0, key) }
+    }
+
+    /// Mirrors what RomM's `search_term` matches on: the game's name and the
+    /// name of the file it came from.
+    static func matches(_ game: RomMGame, _ key: String) -> Bool {
+        game.displayName.lowercased().contains(key)
+            || game.fileName.lowercased().contains(key)
+    }
+
+    private mutating func touch(_ key: String) {
+        recency.removeAll { $0 == key }
+        recency.append(key)
+    }
+}
+
+/// The whole library's searchable metadata, held on the device.
+///
+/// A RomM library is a few thousand rows of text. Once it has been pulled
+/// down, every keystroke can be answered out of memory in well under a frame,
+/// which is the difference between search that feels like a filter and search
+/// that feels like a web page. The index is built in the background after the
+/// library loads; until it is ready the screen falls back to asking the server.
+public struct LibrarySearchIndex: Sendable {
+    /// Pre-lowercased haystacks. Folding case once per game at build time
+    /// rather than once per game per keystroke is most of why this is fast.
+    private struct Entry: Sendable {
+        let game: RomMGame
+        let name: String
+        let file: String
+    }
+
+    private var entries: [Entry] = []
+    public private(set) var isReady = false
+
+    public init() {}
+
+    public init(games: [RomMGame]) {
+        entries = games.map {
+            Entry(game: $0, name: $0.displayName.lowercased(), file: $0.fileName.lowercased())
+        }
+        isReady = true
+    }
+
+    public var count: Int { entries.count }
+
+    /// Matches ranked so the title you are typing surfaces above the titles
+    /// that merely contain those letters somewhere.
+    public func results(for term: String, limit: Int) -> [RomMGame] {
+        let key = LibrarySearchPlanner.key(for: term)
+        guard !key.isEmpty else { return [] }
+        return entries
+            .compactMap { entry -> (rank: Int, entry: Entry)? in
+                guard let rank = Self.rank(entry, key) else { return nil }
+                return (rank, entry)
+            }
+            .sorted {
+                $0.rank == $1.rank
+                    ? $0.entry.name.localizedStandardCompare($1.entry.name) == .orderedAscending
+                    : $0.rank < $1.rank
+            }
+            .prefix(limit)
+            .map { $0.entry.game }
+    }
+
+    private static func rank(_ entry: Entry, _ key: String) -> Int? {
+        if entry.name.hasPrefix(key) { return 0 }
+        // A word inside the title starting with the term — "mario" finding
+        // "Super Mario Bros." — beats an incidental mid-word hit.
+        if entry.name.contains(" " + key) { return 1 }
+        if entry.name.contains(key) { return 2 }
+        if entry.file.contains(key) { return 3 }
+        return nil
+    }
+}
+
 public enum GameplayStartupPhase: Equatable {
     case preparing
     case awaitingResumeChoice
@@ -184,6 +327,7 @@ struct LibraryView: View {
     @State private var showingControllerSettings = false
     @State private var showingServerConnection: Bool
     @State private var searchTerm = ""
+    @FocusState private var searchFieldFocused: Bool
     @State private var selectedPlatform: RomMPlatform?
     @State private var selectedCollection: RomMCollection?
     @State private var activeGame: GameLaunch?
@@ -631,41 +775,81 @@ struct LibraryView: View {
         }
     }
 
+    /// The search field lives outside the scrolling results deliberately. When
+    /// it sat inside the same lazy stack, every arriving result relaid out and
+    /// re-identified the field underneath the tvOS keyboard, which dropped
+    /// focus and dismissed the keyboard after the first letter or two.
     private var searchView: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 32) {
-                sectionHeader("Search", subtitle: "Find any game in your RomM library")
-                HStack(spacing: 20) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-                    TextField("Game title", text: $searchTerm)
-                        .font(.title2)
-                        .onSubmit { connection.search(searchTerm) }
-                        .onChange(of: searchTerm) { _, value in connection.search(value) }
-                        .accessibilityIdentifier("library-search-field")
-                    if case .searching = connection.searchState { ProgressView() }
-                }
-                .padding(20)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        VStack(alignment: .leading, spacing: 28) {
+            sectionHeader("Search", subtitle: "Find any game in your RomM library")
+            searchField
+            searchResultsArea
+        }
+        .padding(.horizontal, 58)
+        .padding(.vertical, 50)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: searchTerm) { _, value in connection.search(value) }
+    }
 
-                switch connection.searchState {
-                case .idle:
-                    ContentUnavailableView("Search your games", systemImage: "magnifyingglass", description: Text("Enter a title to begin."))
-                case .searching:
-                    EmptyView()
-                case .results:
-                    if connection.searchResults.isEmpty {
-                        ContentUnavailableView.search(text: searchTerm)
-                    } else {
-                        gameGrid(connection.searchResults)
-                    }
-                case let .failed(message):
-                    ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle", description: Text(message))
+    private var searchField: some View {
+        HStack(spacing: 20) {
+            Image(systemName: "magnifyingglass")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            TextField("Game title", text: $searchTerm)
+                .font(.title2)
+                .focused($searchFieldFocused)
+                .onSubmit { connection.search(searchTerm, immediate: true) }
+                .accessibilityIdentifier("library-search-field")
+            // Held in the layout at a fixed width rather than inserted and
+            // removed, so the field beside it never moves mid-keystroke.
+            ProgressView()
+                .opacity(connection.isSearching ? 1 : 0)
+                .frame(width: 44)
+        }
+        .padding(20)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .onAppear { searchFieldFocused = true }
+    }
+
+    private var searchResultsArea: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                if connection.searchResults.isEmpty {
+                    searchPlaceholder
+                } else {
+                    Text(searchResultSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    gameGrid(connection.searchResults)
                 }
             }
-            .padding(.horizontal, 58)
-            .padding(.vertical, 50)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var searchResultSummary: String {
+        let count = connection.searchResults.count
+        return count == 1 ? "1 game" : "\(count) games"
+    }
+
+    @ViewBuilder private var searchPlaceholder: some View {
+        switch connection.searchState {
+        case .idle:
+            ContentUnavailableView("Search your games", systemImage: "magnifyingglass", description: Text("Enter a title to begin."))
+        case .searching:
+            // Never "no results" while a request is still out: the answer is
+            // not in yet, and saying otherwise flickers on every keystroke.
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Searching…").foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 40)
+        case .results:
+            ContentUnavailableView.search(text: searchTerm)
+        case let .failed(message):
+            ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle", description: Text(message))
         }
     }
 
@@ -1819,7 +2003,11 @@ private struct GameCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 11) {
-                RomMArtwork(path: game.coverPath, cornerRadius: 18)
+                RomMArtwork(
+                    path: game.coverPath,
+                    cornerRadius: 18,
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                )
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .overlay(alignment: .topTrailing) {
                         if connection.isFavorite(game), support.isPlayable {
@@ -1990,7 +2178,11 @@ private struct CollectionCard: View {
     var body: some View {
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
-                RomMArtwork(path: collection.coverPath ?? collection.coverPaths.first, cornerRadius: 24)
+                RomMArtwork(
+                    path: collection.coverPath ?? collection.coverPaths.first,
+                    cornerRadius: 24,
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                )
                     .frame(height: 190)
                     .overlay {
                         LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
@@ -2040,6 +2232,10 @@ private struct RomMArtwork: View {
     @EnvironmentObject private var connection: ServerConnectionCoordinator
     let path: String?
     let cornerRadius: CGFloat
+    /// The resolution this instance is actually drawn at. Grid and shelf cards
+    /// pass the card size so a page of them decodes and caches at a fraction of
+    /// what the full-screen detail art needs.
+    var maxPixelSize = ServerConnectionCoordinator.detailArtworkPixelSize
     @State private var image: UIImage?
 
     var body: some View {
@@ -2061,6 +2257,6 @@ private struct RomMArtwork: View {
         }
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: path) { image = await connection.artwork(path: path) }
+        .task(id: path) { image = await connection.artwork(path: path, maxPixelSize: maxPixelSize) }
     }
 }

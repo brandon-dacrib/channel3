@@ -39,7 +39,27 @@ video frames, controller input, and audio submission.
 - A native ten-foot library interface with a focus-driven Home, Platforms, Collections,
   Search, and Settings sidebar. Home loads Continue Playing, Recently Added, Favorites,
   Platforms, and Collections independently; platform and collection tiles open bounded
-  game grids, and search is debounced and server-paginated.
+  game grids.
+- Search answers keystrokes from an on-device index of the library's metadata, built
+  in the background after the library loads (paged at 500 rows, capped at 20,000 games,
+  case-folded off the main actor). Matches rank title-prefix above word-start above
+  substring above file-name-only, so the title being typed surfaces first. Until the
+  index is ready — and for libraries past the cap — the screen falls back to RomM's
+  `search_term` query, which now answers repeated terms from an LRU cache with no
+  request at all and shows the closest cached prefix narrowed locally while the
+  request is in flight (180 ms debounce, immediate on submit, stale responses
+  discarded by term). The index and cache are dropped on library refresh and unpair.
+- The search field sits outside the scrolling results deliberately. It previously
+  shared a `LazyVStack` with them, so each arriving result relaid out and
+  re-identified the field underneath the tvOS keyboard, dropping focus and dismissing
+  the keyboard after a letter or two — search was effectively unusable on device.
+  The results area also no longer blanks between keystrokes, and never reads
+  "no results" while a request is still outstanding.
+- Cover art is decoded at the size it is drawn (440 px for grid and shelf cards,
+  720 px for detail art), decoded off the main actor, and de-duplicated across
+  concurrent requests for the same image, so a full page of search results no longer
+  decodes at detail resolution on the thread driving focus or evicts itself from the
+  cache mid-scroll.
 - Home features the most recently played game; when no play history exists, it falls
   back to the newest game by descending RomM game ID. Hero lettering is explicitly
   white over its dark artwork gradient for reliable contrast. A successful emulator

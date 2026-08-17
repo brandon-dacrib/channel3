@@ -250,6 +250,42 @@ new and edited documents resolves; the analytics event set checked against
 (`requires_bios`) missing from `analytics.md` — now corrected there and in the privacy
 labels. Apple sources were retrieved July 31, 2026.
 
+### Build 34 — tvOS search fixed and answered on-device (August 17, 2026)
+
+Search was unusable on an Apple TV. The text field shared a `LazyVStack` with the
+results inside one `ScrollView`, so every arriving result relaid out and re-identified
+the field underneath the tvOS keyboard, dropping focus and dismissing the keyboard after
+a letter or two; `.searching` also rendered `EmptyView`, blanking the grid on each
+keystroke. The field now sits in a fixed header outside the scrolling results, the
+spinner holds a constant-width slot, and the results area neither blanks between
+keystrokes nor reads "no results" while a request is outstanding. Speed comes from the
+on-device index, LRU term cache, local prefix narrowing, and the right-sized
+off-main-actor artwork decode described in the library section above.
+
+Pre-archive gates: `Scripts/test-core-dsym-pipeline.sh` PASS, and
+`Scripts/verify-core-dsyms.sh --artifacts .build/cores` verified 24 matching core
+dSYMs. Tests: 15 new `LibrarySearchTests` green on the Apple TV 4K simulator, covering
+the planner's cache/narrowing/eviction rules and the index's ranking and limits. The
+wider suites were not re-run for this build — the change is confined to the tvOS app's
+search screen, coordinator, and artwork path.
+
+The Release archive passed the archive dSYM gate (24 core dSYMs plus the app dSYM) and
+uploaded to App Store Connect with no missing-dSYM or `Upload Symbols Failed` warning.
+Commit `16f1aab`, recorded in the archive's `SOURCE_PROVENANCE.txt` along with all 25
+submodule SHAs.
+
+**Not yet hardware-verified.** The keyboard-focus fix is the actual defect repair and a
+simulator cannot demonstrate it; confirm on the paired Apple TV 4K that typing several
+characters keeps the keyboard up and the results track the query. Internal distribution
+only so far — no external tester assignment has been made for this build.
+
+Build-environment note: `xcodebuild` could not open the project from `~/Documents` in
+this session (it hung indefinitely; the same command runs normally from `/tmp`). The
+archive was therefore built from a detached `git worktree` at `/tmp/romm5-wt` checked
+out at `16f1aab`, with all 25 submodules populated from the local object stores and
+verified SHA-identical to the main checkout, so the embedded notices and provenance
+match a normal build.
+
 ### Build 33 — core verification, C64, ColecoVision/Saturn/PC-FX, PlayStation (July 31, 2026)
 
 Ships the four user-facing fixes from the core-verification work, all detailed in the

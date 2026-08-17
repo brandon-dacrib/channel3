@@ -113,7 +113,12 @@ final class ServerConnectionCoordinator: ObservableObject {
     private static let searchIndexPageSize = 500
     /// Ceiling on how much of a library is held in memory for instant search.
     /// Past this the screen keeps using server-side search, which paginates.
-    private static let searchIndexCapacity = 20_000
+    ///
+    /// Deliberately conservative: a RomM game carries its `summary` and file
+    /// list, so the index is kilobytes per title, and this app already treats
+    /// memory as scarce enough to bound its artwork cache. A few thousand
+    /// titles covers a personal library while leaving that headroom intact.
+    private static let searchIndexCapacity = 6_000
     /// The term the visible results belong to, so a slow response for an
     /// earlier keystroke cannot overwrite a newer one.
     private var activeSearchKey = ""

@@ -41,7 +41,7 @@ video frames, controller input, and audio submission.
   Platforms, and Collections independently; platform and collection tiles open bounded
   game grids.
 - Search answers keystrokes from an on-device index of the library's metadata, built
-  in the background after the library loads (paged at 500 rows, capped at 20,000 games,
+  in the background after the library loads (paged at 500 rows, capped at 6,000 games,
   case-folded off the main actor). Matches rank title-prefix above word-start above
   substring above file-name-only, so the title being typed surfaces first. Until the
   index is ready — and for libraries past the cap — the screen falls back to RomM's

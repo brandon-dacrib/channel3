@@ -20,7 +20,7 @@ struct LegalView: View {
                 Text("romm5 is an independent client, not an official or endorsed RomM app. The app is AGPL-3.0-only; bundled components have their own licenses.")
                 documentLink("SOURCE_PROVENANCE.txt", title: "Source revision for this build")
                 documentLink("THIRD_PARTY_NOTICES.md", title: "Third-party acknowledgements")
-                Text("Source repository: https://github.com/brandon-dacrib/romm5\nExact source releases: https://github.com/brandon-dacrib/romm5/releases\nPublication is being prepared. Match the build number and source revision above when requesting source.")
+                Text("Source repository: https://github.com/brandon-dacrib/romm5\nSource for this build: \(sourceReleaseURL)\nPublication is being prepared. Match the build number and source revision above when requesting source.")
                     .font(.callout)
             }
             Section("Bundled license texts & manifests") {
@@ -31,6 +31,12 @@ struct LegalView: View {
         }
         .navigationTitle("Privacy & Legal")
         .onAppear { focusedItem = "sharing" }
+    }
+
+    private var sourceReleaseURL: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+        return "https://github.com/brandon-dacrib/romm5/releases/tag/tvos-\(version)-build.\(build)"
     }
 
     @ViewBuilder private func documentLink(_ path: String, title: String) -> some View {

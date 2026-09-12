@@ -35,7 +35,8 @@ Apple-terms analysis, release checklist, and conditional App Store description i
 
 Use Xcode 16.4 or newer with a tvOS SDK and Apple TV Simulator runtime installed;
 the deployment target is tvOS 18. Install XcodeGen to regenerate the iOS project.
-Local release verification uses Xcode 26.6. Every emulator core is a
+Local release verification uses Xcode 26.6. Build scripts also require Python 3
+and ripgrep (`brew install ripgrep`). Every emulator core is a
 pinned Git submodule under `Vendor/`, so initialize submodules after cloning:
 
 ```bash
@@ -74,9 +75,9 @@ hand-editing the project.
 ## Reproducible CI
 
 `.github/workflows/tvos.yml` uses the `macos-15` image with Xcode 16.4 (build 16F6) selected
-explicitly, verifies that exact toolchain before compiling, and has no package or binary download step.
-The workflow builds only from tracked project, Swift, and C source, including its pinned
-and qualified libretro integrations.
+explicitly and verifies that exact toolchain before compiling. It installs ripgrep
+for the build scripts and builds emulator cores from pinned source, without
+downloading prebuilt core binaries.
 
 Xcode resolves the Aptabase Swift SDK at the revision in `Package.resolved`, so a
 fresh build also requires network access to that source dependency. Run

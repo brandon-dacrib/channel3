@@ -63,5 +63,7 @@ jobs:
           xcodebuild -version
           test "$(xcodebuild -version | sed -n '1s/Xcode //p')" = '16.4'
           test "$(xcodebuild -version | sed -n '2s/Build version //p')" = '16F6'
+      - name: Install build-script prerequisites
+        run: brew install ripgrep
       - name: Build unsigned tvOS and iOS apps, then test on Apple TV Simulator
         run: bash Scripts/ci-build.sh

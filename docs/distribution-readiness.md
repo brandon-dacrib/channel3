@@ -16,6 +16,8 @@ The controlling gaps are in [the compliance register](legal/compliance-gap-regis
 - Relative legal checksums survive copying from a build directory into an archive.
 - Contributor and security guidance, expanded local-file ignores, CI payload
   checks, and anonymous pinned-source verification tooling.
+- CI installs its missing ripgrep prerequisite; the local build script fails
+  early with an explicit missing-tool message instead of after compiling a core.
 - Exact-source export now includes Aptabase and a single-commit shallow Git
   snapshot for the app and each submodule, preserving the original commit IDs
   required by the build scripts. No local Git config, credentials, reflogs, or

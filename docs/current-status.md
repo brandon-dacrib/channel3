@@ -29,6 +29,8 @@ the final seven privacy/legal tests and the Siri Remote pre-pairing legal-reader
 UI test passed separately after encoding and accessibility fixes. Existing
 ROMPreparationTests actor-isolation warnings and the no-AppIntents metadata
 warning remain; no new app compilation warnings were introduced.
+The first remote CI run confirmed an inherited missing-ripgrep failure from
+build 34. CI now installs ripgrep and checks script prerequisites before building.
 
 See [`distribution-readiness.md`](distribution-readiness.md) for publication and
 distribution blockers, including exact-source publication and final rebuild, branding,

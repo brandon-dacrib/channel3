@@ -8,8 +8,8 @@
 > [`docs/legal/compliance-gap-register.md`](docs/legal/compliance-gap-register.md) G1.
 >
 > **This file is a summary, not the complete notice set** required by the actual binary
-> closure, and nothing in the shipped app currently displays it to a user
-> ([gap G3](docs/legal/compliance-gap-register.md)). Current analysis:
+> closure. Build 35 adds an offline Privacy & Legal viewer; public source and
+> policy details remain open ([gap register](docs/legal/compliance-gap-register.md)). Current analysis:
 > [`docs/legal/`](docs/legal/README.md). Exact pinned license links and the per-component
 > matrix: [`docs/app-store-license-review.md`](docs/app-store-license-review.md).
 > Observed nested compiler inputs and file-level terms:
@@ -98,3 +98,11 @@ any bundled core. What the app collects and never collects is documented in
 
 No ROM, BIOS, save, or other user content is included in this repository or
 application bundle. Local testing content remains in the app container only.
+# Build 35 notice delivery update
+
+The tvOS Privacy & Legal screen displays the bundled `Legal/` inventory offline.
+It includes the full Aptabase MIT license and the opening MIT notices from the
+pinned Gearsystem and Gearcoleco miniz sources. MIT is the selected license for
+those miniz copies. The pinned bsnes `LICENSE.txt` also contains the complete
+ISC notice for libco/nall. These additions address known delivery gaps; the
+final compiled-input license review remains open in `docs/distribution-readiness.md`.

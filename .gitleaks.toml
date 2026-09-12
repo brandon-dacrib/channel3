@@ -1,0 +1,11 @@
+title = "romm5 secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic libretro option key, not an API credential"
+condition = "AND"
+paths = ['''^Packages/Romm5Shared/Sources/TestCoreC/TestLibretroCore\.c$''']
+regexTarget = "secret"
+regexes = ['''^romm5_test_undeclared$''']

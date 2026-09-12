@@ -45,12 +45,20 @@ tracking. This is reflected in `Romm5TV/App/PrivacyInfo.xcprivacy`
 (`NSPrivacyTracking = false`, no tracking domains; data types declared as **not
 linked** to identity and **not used for tracking**).
 
-## Opt-out
+## Explicit opt-in (build 35 onward)
 
-Sharing defaults **on** but can be turned off at any time in the app under
-**Settings → Privacy → "Share anonymous usage"**. When off, the SDK is never asked
-to send anything, so nothing leaves the device. The choice persists in
-`UserDefaults` under the key `analytics.usageSharingEnabled`.
+Sharing defaults **off**. Settings → Privacy & Legal exposes “Share anonymous usage,”
+with disclosure before the user enables it. The same screen is available during
+server setup. Consent persists under `analytics.usageSharingConsent.v1`; the old
+default-on `analytics.usageSharingEnabled` key is intentionally ignored on upgrade.
+When disabled, the app stops submitting new events; already queued SDK events may
+finish sending. The platform property is allowlisted and unknown server-provided
+strings are replaced with `other`.
+
+The earlier documentation described an opt-out control that was absent from the
+Settings implementation. Build 35 adds the actual control and regression coverage.
+The bundled data-handling disclosure is [`../PRIVACY.md`](../PRIVACY.md); contact,
+retention, public policy publication, and store labels still require completion.
 
 ## Implementation notes
 

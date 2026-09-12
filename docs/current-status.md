@@ -1,10 +1,39 @@
 # Current implementation status
 
-**Updated:** July 30, 2026
+**Updated:** September 12, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
 ## Where the prototype is today
+
+### Distribution preparation — build 35
+
+Privacy & Legal is now reachable from Settings and server setup, with offline
+license/provenance/manifest browsing and a visible analytics switch. Analytics
+requires explicit consent, including on upgrade from the former default-on key;
+unknown platform metadata is reduced to `other`. The bundled disclosure accurately
+distinguishes new-event suppression from already queued events and Keychain removal
+from app deletion. Public privacy contact/retention details are still pending.
+
+All 24 core manifests now ship, including FCEUmm. The bundle gains Aptabase's full
+MIT terms and miniz notices for Gearsystem/Gearcoleco; checksum paths are portable.
+Contributor/security guidance and release-payload CI checks prepare the repository
+for publication. Root history secret scanning passed after excluding one confirmed
+synthetic test constant. Shared tests (58 XCTest + 21 Swift Testing), build-number
+regressions, three legal-payload/export tests, and all 24 device dSYM pairs passed.
+Anonymous retrieval checks passed for all 26 core/nested/SDK source revisions.
+Source export now includes Aptabase and shallow Git snapshots so pinned-revision
+build checks work after extraction, without copying local Git configuration.
+The signed tvOS simulator suite passed 65 tests (one opt-in live test skipped);
+the final seven privacy/legal tests and the Siri Remote pre-pairing legal-reader
+UI test passed separately after encoding and accessibility fixes. Existing
+ROMPreparationTests actor-isolation warnings and the no-AppIntents metadata
+warning remain; no new app compilation warnings were introduced.
+
+See [`distribution-readiness.md`](distribution-readiness.md) for publication and
+distribution blockers, including exact-source publication and final rebuild, branding,
+licensing, public privacy details, and physical hardware qualification. Build 35
+is being qualified for internal TestFlight only; upload is not yet recorded.
 
 The repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets plus a shared
 Swift package (`Packages/Romm5Shared`) for domain and emulator code. The prototype has

@@ -11,6 +11,13 @@ on:
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'
+      - 'LibretroCores/**'
+      - 'Vendor/**'
+      - '.gitmodules'
+      - 'LICENSE'
+      - 'PRIVACY.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'docs/notices/**'
       - '.github/workflows/tvos.yml'
   push:
     branches: [main]
@@ -23,6 +30,13 @@ on:
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'
+      - 'LibretroCores/**'
+      - 'Vendor/**'
+      - '.gitmodules'
+      - 'LICENSE'
+      - 'PRIVACY.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'docs/notices/**'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
 
@@ -43,6 +57,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Confirm pinned Xcode
         run: |
           xcodebuild -version

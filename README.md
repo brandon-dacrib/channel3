@@ -1,5 +1,14 @@
 # romm5 tvOS prototype
 
+An independent community client for a RomM 5 server you operate. This is not an
+official or endorsed RomM application. The tvOS app is a prototype; the iOS/iPadOS
+target is currently a shell.
+
+Distribution and public-repository preparation are tracked in
+[`docs/distribution-readiness.md`](docs/distribution-readiness.md). App Store and
+external TestFlight remain gated. See [Contributing](CONTRIBUTING.md),
+[Security](SECURITY.md), and [Privacy information](PRIVACY.md).
+
 This repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets backed by a
 shared RomM library client and libretro frontend. ROM content is requested from the
 paired RomM server; the apps do not bundle ROM images or download executable cores at
@@ -24,7 +33,9 @@ Apple-terms analysis, release checklist, and conditional App Store description i
 
 ## Build locally
 
-Use Xcode 16.4 or newer with the tvOS 18 SDK installed. Every emulator core is a
+Use Xcode 16.4 or newer with a tvOS SDK and Apple TV Simulator runtime installed;
+the deployment target is tvOS 18. Install XcodeGen to regenerate the iOS project.
+Local release verification uses Xcode 26.6. Every emulator core is a
 pinned Git submodule under `Vendor/`, so initialize submodules after cloning:
 
 ```bash
@@ -66,6 +77,12 @@ hand-editing the project.
 explicitly, verifies that exact toolchain before compiling, and has no package or binary download step.
 The workflow builds only from tracked project, Swift, and C source, including its pinned
 and qualified libretro integrations.
+
+Xcode resolves the Aptabase Swift SDK at the revision in `Package.resolved`, so a
+fresh build also requires network access to that source dependency. Run
+`python3 Scripts/check-public-source-pins.py` to check anonymous access to pinned
+sources, and `gitleaks git --redact --log-opts='--all' .` before publication.
+The exact-source packaging and extraction procedure is in the readiness document.
 
 ## Libretro cores
 

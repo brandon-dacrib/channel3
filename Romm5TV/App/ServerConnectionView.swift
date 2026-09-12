@@ -34,6 +34,8 @@ struct ServerConnectionView: View {
                         pairingCard
                             .id("pairing-section")
                         securityNote
+                        NavigationLink("Privacy & Legal") { LegalView() }
+                            .accessibilityIdentifier("connection-privacy-legal")
                     }
                     .padding(.horizontal, 90)
                     .padding(.vertical, 58)

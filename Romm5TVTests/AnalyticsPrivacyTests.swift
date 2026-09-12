@@ -3,9 +3,9 @@ import Foundation
 import XCTest
 
 /// Privacy contract for the anonymous usage analytics. These assertions lock
-/// down the opt-out default and the exact, fixed vocabulary of values the app
+/// down the opt-in default and the exact, fixed vocabulary of values the app
 /// is allowed to transmit. If someone renames an event, widens the vocabulary,
-/// or flips the opt-out default, this test fails on purpose — the wire surface
+/// or flips the opt-in default, this test fails on purpose — the wire surface
 /// is a privacy commitment, not an implementation detail.
 final class AnalyticsPrivacyTests: XCTestCase {
     private func makeDefaults() -> UserDefaults {
@@ -16,12 +16,39 @@ final class AnalyticsPrivacyTests: XCTestCase {
         return defaults
     }
 
-    func testUsageSharingDefaultsOnWhenPreferenceIsUnset() {
+    func testUsageSharingDefaultsOffWhenPreferenceIsUnset() {
         let defaults = makeDefaults()
-        XCTAssertTrue(
+        XCTAssertFalse(
             Analytics.resolveEnabled(from: defaults),
-            "First launch must default to sharing enabled (opt-out model)."
+            "First launch requires explicit consent."
         )
+    }
+
+    func testLegacyDefaultOnDoesNotCountAsConsent() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: "analytics.usageSharingEnabled")
+        XCTAssertFalse(Analytics.resolveEnabled(from: defaults))
+    }
+
+    func testServerControlledPlatformCannotLeakFreeText() {
+        XCTAssertEqual(Analytics.sanitizedPlatform("nes"), "nes")
+        XCTAssertEqual(Analytics.sanitizedPlatform("https://private.example/token"), "other")
+        XCTAssertEqual(Analytics.sanitizedPlatform("My private game title"), "other")
+        XCTAssertEqual(Analytics.sanitizedPlatform(""), "other")
+    }
+
+    func testInstalledAppContainsReadableLegalDocuments() throws {
+        let documents = LegalDocument.bundled()
+        let paths = Set(documents.map(\.id))
+        for required in ["PRIVACY.md", "SOURCE_PROVENANCE.txt", "romm5-AGPL-3.0.txt",
+                         "THIRD_PARTY_NOTICES.md", "CoreManifests/fceumm-core.json",
+                         "ThirdPartyLicenses/Aptabase/LICENSE.txt"] {
+            XCTAssertTrue(paths.contains(required), "Missing bundled document: \(required)")
+        }
+        for document in documents {
+            XCTAssertFalse(document.text.isEmpty, document.id)
+            XCTAssertFalse(document.text.contains("could not be read"), document.id)
+        }
     }
 
     func testUsageSharingHonorsStoredOptOut() {

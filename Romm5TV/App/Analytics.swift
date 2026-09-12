@@ -27,19 +27,18 @@ final class Analytics: ObservableObject {
     /// anonymous event ingestion for this app.
     private static let appKey = "A-US-0485557354"
 
-    nonisolated static let enabledDefaultsKey = "analytics.usageSharingEnabled"
+    // A new key requires fresh consent from installations that previously
+    // inherited the default-on setting without a visible control.
+    nonisolated static let enabledDefaultsKey = "analytics.usageSharingConsent.v1"
 
-    /// Opt-out resolution: absent preference means enabled (opt-out model).
+    /// No consent means no analytics, including on upgrade from the old key.
     /// Exposed so tests can pin the default without touching the singleton.
     /// `nonisolated` — pure UserDefaults logic, touches no main-actor state.
     nonisolated static func resolveEnabled(from defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: enabledDefaultsKey) == nil
-            ? true
-            : defaults.bool(forKey: enabledDefaultsKey)
+        defaults.bool(forKey: enabledDefaultsKey)
     }
 
-    /// User-facing opt-out. Defaults ON (opt-out model). When off, `track`
-    /// returns immediately, so nothing leaves the device.
+    /// Explicit opt-in. When off, no new events are submitted to the SDK.
     @Published var isEnabled: Bool {
         didSet { UserDefaults.standard.set(isEnabled, forKey: Self.enabledDefaultsKey) }
     }
@@ -100,7 +99,7 @@ final class Analytics: ObservableObject {
     ) {
         var props = ["reason": category.rawValue]
         if let core { props["core"] = core.rawValue }
-        if let platformSlug { props["platform"] = platformSlug }
+        if let platformSlug { props["platform"] = Self.sanitizedPlatform(platformSlug) }
         track("core_error", props)
     }
 
@@ -120,6 +119,20 @@ final class Analytics: ObservableObject {
     }
 
     // MARK: - Gate
+
+    /// Platform metadata comes from a user-controlled server. Never forward
+    /// arbitrary strings, even when they are labelled as console identifiers.
+    nonisolated static func sanitizedPlatform(_ slug: String) -> String {
+        let allowed: Set<String> = [
+            "nes", "snes", "gb", "gbc", "gba", "nds", "nintendo-64", "n64",
+            "ps", "psx", "psp", "genesis", "megadrive", "mastersystem", "gamegear",
+            "sg1000", "saturn", "segacd", "sega32", "3do", "arcade", "tg16",
+            "turbografx16--1", "pcfx", "ngp", "ngpc", "virtualboy", "wonderswan",
+            "wonderswan-color", "atari2600", "atari5200", "atari7800", "atari800",
+            "jaguar", "lynx", "amiga", "c64", "colecovision", "dos"
+        ]
+        return allowed.contains(slug) ? slug : "other"
+    }
 
     private func track(_ name: String, _ props: [String: String] = [:]) {
         guard started, isEnabled else { return }

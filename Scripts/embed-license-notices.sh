@@ -21,7 +21,18 @@ mkdir -p "$licenses_path" "$manifests_path"
 
 cp -X "$PROJECT_DIR/LICENSE" "$legal_path/romm5-AGPL-3.0.txt"
 cp -X "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$legal_path/THIRD_PARTY_NOTICES.md"
+cp -X "$PROJECT_DIR/PRIVACY.md" "$legal_path/PRIVACY.md"
 cp -X "$PROJECT_DIR"/LibretroCores/*-core.json "$manifests_path/"
+mkdir -p "$licenses_path/Aptabase" "$licenses_path/Gearsystem" "$licenses_path/Gearcoleco"
+cp -X "$PROJECT_DIR/docs/notices/aptabase-MIT.txt" "$licenses_path/Aptabase/LICENSE.txt"
+# These compiled files carry complete MIT notices in their opening comment,
+# which filename-based discovery cannot find. Preserve the upstream wording.
+for vendor_name in Gearsystem Gearcoleco; do
+  awk '/\/\*\*/ { notice = 1 } notice { print } notice && /\*\// { exit }' \
+    "$PROJECT_DIR/Vendor/$vendor_name/platforms/shared/dependencies/miniz/miniz.c" \
+    > "$licenses_path/$vendor_name/miniz-MIT.txt"
+  test -s "$licenses_path/$vendor_name/miniz-MIT.txt"
+done
 
 for vendor_name in "${bundled_vendors[@]}"; do
   vendor_path="$PROJECT_DIR/Vendor/$vendor_name"
@@ -43,5 +54,6 @@ done
   git -C "$PROJECT_DIR" submodule status --recursive
 } > "$legal_path/SOURCE_PROVENANCE.txt"
 
-find "$legal_path" -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 shasum -a 256 \
+# Relative paths keep the checksum file valid after archiving or installation.
+(cd "$legal_path" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 shasum -a 256) \
   > "$legal_path/SHA256SUMS"

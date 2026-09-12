@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E00000000000000000000001 /* LegalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000011 /* LegalView.swift */; };
 		A00000000000000000000001 /* Romm5TVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* Romm5TVApp.swift */; };
 		A00000000000000000000002 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000012 /* LibraryView.swift */; };
 		A0000000000000000000000E /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001E /* Analytics.swift */; };
@@ -54,6 +55,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		E00000000000000000000011 /* LegalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalView.swift; sourceTree = "<group>"; };
 		A00000000000000000000010 /* Romm5TV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Romm5TV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000011 /* Romm5TVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Romm5TVApp.swift; sourceTree = "<group>"; };
 		A00000000000000000000012 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
@@ -150,6 +152,7 @@
 				A00000000000000000000011 /* Romm5TVApp.swift */,
 				A00000000000000000000012 /* LibraryView.swift */,
 				A0000000000000000000001E /* Analytics.swift */,
+				E00000000000000000000011 /* LegalView.swift */,
 				C00000000000000000000011 /* ServerConnectionCoordinator.swift */,
 				C00000000000000000000012 /* ServerConnectionView.swift */,
 				A00000000000000000000016 /* ControllerSettingsView.swift */,
@@ -377,6 +380,7 @@
 				A00000000000000000000001 /* Romm5TVApp.swift in Sources */,
 				A00000000000000000000002 /* LibraryView.swift in Sources */,
 				A0000000000000000000000E /* Analytics.swift in Sources */,
+				E00000000000000000000001 /* LegalView.swift in Sources */,
 				C00000000000000000000001 /* ServerConnectionCoordinator.swift in Sources */,
 				C00000000000000000000002 /* ServerConnectionView.swift in Sources */,
 				A0000000000000000000000C /* ControllerSettingsView.swift in Sources */,
@@ -463,7 +467,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 34;
+				CURRENT_PROJECT_VERSION = 35;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -484,7 +488,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 34;
+				CURRENT_PROJECT_VERSION = 35;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Romm5TV/Info.plist;

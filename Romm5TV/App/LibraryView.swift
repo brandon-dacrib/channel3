@@ -325,6 +325,7 @@ struct LibraryView: View {
     @EnvironmentObject private var connection: ServerConnectionCoordinator
     @State private var destination: Destination = .home
     @State private var showingControllerSettings = false
+    @State private var showingLegal = false
     @State private var showingServerConnection: Bool
     @State private var searchTerm = ""
     @FocusState private var searchFieldFocused: Bool
@@ -353,6 +354,9 @@ struct LibraryView: View {
                 .ignoresSafeArea(edges: .bottom)
                 .navigationDestination(isPresented: $showingControllerSettings) {
                     ControllerSettingsView()
+                }
+                .navigationDestination(isPresented: $showingLegal) {
+                    LegalView()
                 }
                 .navigationDestination(isPresented: $showingServerConnection) {
                     ServerConnectionView()
@@ -874,7 +878,15 @@ struct LibraryView: View {
                 ) { showingControllerSettings = true }
                 .accessibilityIdentifier("controller-mapping")
 
-                Text("RomM isotipo • AGPL-3.0 • Third-party notices included with this app")
+                SettingsRow(
+                    icon: "hand.raised.fill",
+                    color: .green,
+                    title: "Privacy & Legal",
+                    subtitle: "Usage sharing, privacy, licenses, and source code"
+                ) { showingLegal = true }
+                .accessibilityIdentifier("settings-privacy-legal")
+
+                Text("Independent RomM client • AGPL-3.0-only")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 18)

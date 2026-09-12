@@ -2,6 +2,29 @@ import XCTest
 
 @MainActor
 final class GameplayFullscreenUITests: XCTestCase {
+    func testLegalInformationIsAccessibleBeforePairing() {
+        continueAfterFailure = false
+        let app = makeApp()
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+        let legal = app.buttons["connection-privacy-legal"]
+        XCTAssertTrue(legal.waitForExistence(timeout: 10))
+        focus(legal, moving: .down, limit: 24)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.switches["share-anonymous-usage"].waitForExistence(timeout: 10))
+        let privacy = app.buttons["legal-document-PRIVACY.md"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        // List focus belongs to the enclosing row, not the nested Button
+        // accessibility element. From the initial sharing toggle, move once.
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "romm5 privacy information")).firstMatch.waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "privacy-before-pairing"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     func testLiveDHCPSearchDomainDiscoveryWhenEnabled() throws {
         guard ProcessInfo.processInfo.environment["ROMM5_RUN_LIVE_SERVER_TEST"] == "1" else {
             throw XCTSkip("Enable this test explicitly to exercise DHCP search-domain discovery.")

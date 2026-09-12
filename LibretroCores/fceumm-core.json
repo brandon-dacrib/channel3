@@ -1,0 +1,19 @@
+{
+  "id": "fceumm",
+  "displayName": "FCEUmm",
+  "systems": ["NES", "Famicom"],
+  "extensions": ["nes", "unf", "unif", "fds"],
+  "license": "GPL-2.0-only",
+  "upstream": {
+    "repository": "https://github.com/libretro/libretro-fceumm.git",
+    "commit": "afe65ef1b4328c0bf2df05fb47a6b31a45bccf47"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "fceumm_libretro_tvos.dylib",
+      "ios": "fceumm_libretro_ios.dylib"
+    }
+  }
+}

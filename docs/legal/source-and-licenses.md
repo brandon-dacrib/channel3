@@ -1,5 +1,11 @@
 # Source code and open-source notices — romm5
 
+> September 12 update: build 35 adds an offline legal viewer, the FCEUmm manifest,
+> Aptabase/miniz notices, and relative checksums. Publication remains open. The
+> source archive's missing SDK/reconstruction steps are tracked in
+> [`../distribution-readiness.md`](../distribution-readiness.md). The historical
+> claims of a missing viewer and FCEUmm manifest below are superseded.
+
 **Status:** draft page text plus the unresolved delivery decision.<br>
 **Intended location:** `https://romm.games/source` (or the repository's release pages,
 depending on the route chosen in §2)<br>

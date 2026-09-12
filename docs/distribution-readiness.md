@@ -1,0 +1,98 @@
+# Distribution and open-source readiness
+
+Reviewed September 12, 2026 for version 1.0, build 35. The repository is private.
+This preparation does not clear external TestFlight or App Store distribution.
+The controlling gaps are in [the compliance register](legal/compliance-gap-register.md).
+
+## Engineering preparation
+
+- Default-off analytics, fresh consent on upgrade, a visible toggle, and an
+  allowlist that prevents server-supplied platform text entering analytics.
+- Privacy & Legal available from Settings and before pairing. Offline license,
+  provenance, manifest, and privacy text browsing works without a web browser.
+- All 24 core manifests, including FCEUmm; full Aptabase MIT notice; Gearsystem
+  and Gearcoleco miniz MIT notices. The pinned bsnes top-level license already
+  contains the full libco/nall ISC notice, correcting the older gap assessment.
+- Relative legal checksums survive copying from a build directory into an archive.
+- Contributor and security guidance, expanded local-file ignores, CI payload
+  checks, and anonymous pinned-source verification tooling.
+- Exact-source export now includes Aptabase and a single-commit shallow Git
+  snapshot for the app and each submodule, preserving the original commit IDs
+  required by the build scripts. No local Git config, credentials, reflogs, or
+  parent history are copied. A regression proves unchanged parent files survive
+  while private configuration and untracked files do not.
+- Gitleaks scanned all 88 existing root-history commits. Its only finding was
+  the synthetic `romm5_test_undeclared` option key; a path-and-value-specific
+  exclusion produces a clean scan. This is not a guarantee that no sensitive
+  information exists. Historical documentation contains personal emails, local
+  hostnames, device identifiers, and account/team identifiers for owner review.
+
+## Public repository gates
+
+1. Confirm the owner accepts publication of the existing history and its personal
+   metadata; review branches, tags, issues, Actions logs/artifacts, and attachments.
+   Changing repository visibility exposes more than today's files. Do not rewrite
+   or delete history without a separate, explicit decision.
+2. Anonymous GitHub commit checks passed for all 26 pins (24 cores, nested
+   libpicofe, and Aptabase) on September 12. Repeat
+   `python3 Scripts/check-public-source-pins.py` at publication and retain its
+   JSON report. Test a recursive clone on a clean machine.
+3. Generate and validate the exact-source release using the procedure below.
+   Preserve sources for earlier distributed builds as well as the new build,
+   including the PCE Fast patch and build/install recipes. A final clean rebuild
+   and compiler-input closure still need qualification.
+4. Verify a private vulnerability-reporting channel, then finalize SECURITY.md.
+   GitHub returned 404 for that setting on the private repository. The repository
+   currently has no releases, open issues, or retained Actions artifacts according
+   to the authenticated API inventory; Actions logs and historical branches still
+   require review before changing visibility.
+5. Publish immutable per-build source archives and hashes; verify every URL while
+   logged out. Replace the in-app publication-pending wording only when they exist.
+
+## External binary distribution gates
+
+- Written resolution of Apple terms, GPL/AGPL combination, Installation Information,
+  LGPL relinking, and source delivery for historical external builds.
+- Written RomM name/icon authorization or a completed rebrand. No permission has
+  been supplied in this preparation session.
+- A public privacy contact and confirmed Aptabase retention/processor details;
+  finish and publish the policy, then reconcile App Store privacy labels and URL.
+  `PRIVACY.md` is the current engineering disclosure, not a declaration that these
+  operator obligations are satisfied. The older policy draft contains placeholders.
+- Physical Apple TV qualification of input, audio, pacing, lifecycle, saves, and
+  library/download focus behavior. Simulator tests do not close this gate.
+- Review access with authorized content, applicable content/age controls, store
+  screenshots, and verified App Store Connect metadata.
+- Final compiler/linker/resource license closure matched to the archive. The
+  packaged license inventory is not a compiler-input SBOM or legal opinion.
+
+Apple still requires an accessible in-app privacy policy and review access in its
+[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+GitHub documents the effects of publication in
+[repository visibility](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
+
+## Verification and release
+
+Shared Swift tests: 58 XCTest plus 21 Swift Testing checks passed. Build-number
+regressions and three release-payload/export tests passed. Core symbol regression and
+all 24 existing device core dSYM pairs passed. tvOS simulator and archive results
+are recorded in `current-status.md` as they finish. Marketing version remains 1.0.
+
+## Exact source packaging
+
+From a clean checkout with recursive submodules initialized and the pinned SDK
+resolved, run:
+
+```bash
+SOURCE_PACKAGE_CHECKOUT=/absolute/path/to/SourcePackages/checkouts/aptabase-swift \
+  bash Scripts/create-source-release.sh HEAD romm5-source-build-35
+```
+
+The output directory defaults to `.build/source-release`. The JSON manifest
+records the archive hash, root commit, submodule pins, and SDK pin. Existing
+output files are never overwritten. Extract into a new directory, compare Git
+and submodule revisions to the manifest, then run the README build recipe. Core
+recipes work against the included shallow snapshots. Xcode still resolves its
+pinned SDK through SwiftPM; the same SDK source is also included under
+`.source-dependencies/aptabase-swift` for inspection and source completeness.
+The archive contains no ROMs added by this project, signing keys, or build output.

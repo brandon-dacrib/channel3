@@ -34,9 +34,16 @@ of a release for a particular change; otherwise use this checklist.
    `Scripts/verify-core-dsyms.sh --archive <path-to-Romm5TV.xcarchive>`. The
    archive must contain 25 matching, valid dSYM bundles: the app plus all 24
    bundled core frameworks. Do not upload if this gate fails.
+   Preserve a signed-bundle inventory with
+   `python3 Scripts/archive-inventory.py <archive> > <release>/archive-inventory.json`.
+   It checks signatures, the exact core allowlist, and legal hashes; it does not
+   replace the final compiler/linker license closure.
 7. Export with `.build/ExportOptions.plist`, whose expected settings are
    `method=app-store-connect`, `destination=upload`, automatic signing, and
    `manageAppVersionAndBuildNumber=false`.
+   Also set `testFlightInternalTestingOnly=true` while external release gates are
+   open. Xcode then makes the uploaded build ineligible for external TestFlight
+   or App Store distribution, including automatic tester-group assignment.
 8. Confirm Xcode reports a successful upload with no missing-dSYM or
    `Upload Symbols Failed` warning. Update `docs/current-status.md` with the
    build number, upload result, and warnings (or explicitly record none), then

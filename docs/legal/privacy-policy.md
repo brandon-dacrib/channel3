@@ -1,5 +1,11 @@
 # Privacy policy — romm5
 
+> Historical counsel draft. Build 35 changes the behavior to explicit opt-in and
+> supplies an offline disclosure in [`../../PRIVACY.md`](../../PRIVACY.md).
+> The default-on, missing-screen, fixed-vocabulary, and app-deletion assertions
+> below must not be used as current product claims. Contact, retention, and public
+> publication remain open in [`../distribution-readiness.md`](../distribution-readiness.md).
+
 **Status:** draft for counsel review. **Not yet published.**<br>
 **Intended location:** `https://romm.games/privacy` (the App Store Connect Privacy
 Policy URL, which is required for App Store *and* external TestFlight distribution)<br>

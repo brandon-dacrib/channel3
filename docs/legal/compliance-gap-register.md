@@ -1,5 +1,28 @@
 # Compliance gap register — build 33
 
+## September 12, 2026 engineering update (build 35)
+
+This update takes precedence over the historical findings below. External
+TestFlight and App Store remain blocked under the repository's standing rule.
+See [`../distribution-readiness.md`](../distribution-readiness.md).
+
+- G3: offline in-app privacy/legal/provenance browsing is implemented, including
+  access before pairing. Public policy and exact-source publication remain open.
+- G5: default-off explicit consent and the previously missing toggle are now
+  implemented; upgrades do not inherit default-on consent. Provider/retention and
+  historical data handling still require review.
+- G10: closed in source; FCEUmm now has the 24th pinned core manifest and coverage.
+- G9: Gearsystem/Gearcoleco header MIT notices and the Aptabase full license now
+  ship. The pinned bsnes top-level LICENSE.txt already contains libco's full ISC
+  terms. Complete compiled-input closure remains open.
+- G1/G4: remain open. Source export now includes the SDK and shallow Git metadata;
+  public archives and a final independent rebuild remain pending. The policy still
+  needs contact/retention details and publication.
+- All other gates remain open unless independently evidenced. No new legal,
+  trademark, hardware, or external-distribution approval is claimed.
+
+## Historical build-33 register
+
 **Prepared:** July 31, 2026<br>
 **Supersedes:** the build-11 gate register in
 [`../app-store-release-gates.md`](../app-store-release-gates.md), which remains valid as

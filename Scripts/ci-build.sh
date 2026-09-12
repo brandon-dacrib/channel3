@@ -5,6 +5,7 @@ readonly derived_data="${DERIVED_DATA_PATH:-$PWD/.build/DerivedData}"
 readonly simulator_destination="${TVOS_SIMULATOR_DESTINATION:-platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest}"
 
 bash Scripts/test-bump-build-number.sh
+python3 Scripts/test-release-readiness.py
 
 bash Scripts/build-gambatte-core.sh
 bash Scripts/build-libretro-cores.sh

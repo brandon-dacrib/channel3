@@ -27,7 +27,7 @@ AppIntents metadata because the app does not depend on AppIntents.framework.
 
 Release evidence:
 
-- [Private draft source release](https://github.com/brandon-dacrib/romm5/releases/tag/untagged-1c1f278e510e2934daf9)
+- [Private draft source release](https://github.com/brandon-dacrib/romm5/releases)
   stages tag `tvos-1.0-build.35`; it is not public or published.
 - Source archive: `romm5-source-tvos-1.0-build.35-e99828c.tar.gz`;
   SHA-256 `5d9917d3a5fc3358b6db1a2482695ef3fb290c623087859c6b9fbb7ce9ccd932`.

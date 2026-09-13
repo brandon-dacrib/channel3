@@ -36,4 +36,16 @@ core_dsym_matches "$test_dir/fixture.dylib" \
   "$test_dir/dSYMs/FixtureCore.framework.dSYM"
 [[ -f "$test_dir/dSYMs/FixtureCore.framework.dSYM/Contents/Resources/DWARF/FixtureCore" ]]
 
+before_hash="$(text_hash "$test_dir/fixture.dylib")"
+CORE_DSYM_ROOT="$test_dir/dSYMs" \
+  finalize_core_framework_binary "$test_dir/fixture.dylib" DOSBoxPureCore YES
+core_dsym_matches "$test_dir/fixture.dylib" \
+  "$test_dir/dSYMs/DOSBoxPureCore.framework.dSYM"
+[[ "$before_hash" == "$(text_hash "$test_dir/fixture.dylib")" ]]
+if core_dsym_matches "$test_dir/without-debug.dylib" \
+  "$test_dir/dSYMs/DOSBoxPureCore.framework.dSYM"; then
+  echo 'Mismatched binary was incorrectly accepted' >&2
+  exit 1
+fi
+
 echo 'PASS: optimized code is unchanged and the generated dSYM matches its final binary'

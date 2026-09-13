@@ -38,9 +38,11 @@ The app never sends, and has no code path to send:
 - advertising identifier (IDFA), a persistent device identifier, or a stored IP address;
 - any free-form text.
 
-Aptabase is anonymous by design: no account is required, no cookies or advertising
-identifiers are used, and IP addresses are used only transiently for geo/coarse
-counting and are not retained per user. There is no cross-app or cross-site
+Aptabase's [policy](https://aptabase.com/legal/privacy), checked September 13,
+2026, describes a server-derived daily identifier based on network information
+and a rotating salt, and retention for up to five years. The SDK's rotating
+session identifier is a separate value. A maintainer-reported six-month account
+setting is not yet verified. The app uses no advertising identifier or cross-app
 tracking. This is reflected in `Romm5TV/App/PrivacyInfo.xcprivacy`
 (`NSPrivacyTracking = false`, no tracking domains; data types declared as **not
 linked** to identity and **not used for tracking**).

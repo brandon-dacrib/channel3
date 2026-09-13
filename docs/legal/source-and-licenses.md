@@ -86,7 +86,7 @@ Full instructions are in the archive's `README.md`.
 received from us, we will provide the complete corresponding machine-readable source
 code on request, for a period of three years from the date we distributed that binary,
 for no more than our cost of physically performing source distribution. Write to
-**[SOURCE REQUEST EMAIL]** with the version and build number shown in the app's
+**support@romm.games** with the version and build number shown in the app's
 settings.
 
 #### Bundled emulator cores
@@ -149,7 +149,7 @@ console manufacturer.
 
 #### Contact
 
-Source requests and license questions: **[SOURCE REQUEST EMAIL]**
+Source requests and license questions: **support@romm.games**
 
 ---
 

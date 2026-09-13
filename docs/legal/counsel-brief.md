@@ -283,8 +283,8 @@ broader than the icon:
 
 | Use | Status |
 | --- | --- |
-| Product name "romm5" | No permission |
-| RomM 5.0.0 isotipo as the app icon (SHA-256 `4de10bd…2032f`) | No permission; copied from the AGPL repo |
+| Product name "romm5" | Permission reported on Discord September 13; exact grant pending preservation |
+| RomM 5.0.0 isotipo as the app icon (SHA-256 `4de10bd…2032f`) | Copied from the AGPL repo; reported Discord permission needs scope verification |
 | Bundle identifier `games.romm.romm5` | Reverse-DNS of `romm.games`; **immutable once the App Store record ships** |
 | Website `romm.games` | Registered by the developer; contains the mark |
 

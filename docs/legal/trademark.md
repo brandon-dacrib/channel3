@@ -1,8 +1,11 @@
 # RomM brand: permission request and rebrand contingency
 
 **Prepared:** July 31, 2026<br>
-**Status:** neither branch executed. The app currently uses the RomM name and isotipo
-**without permission**, in builds already distributed to external testers.
+**Updated September 13, 2026:** the maintainer reports having RomM permission on
+Discord. Preserve the message permalink and wording in the release records so
+the grant's name, logo, domain, and distribution scope can be checked. The prior
+assertion that no permission exists is superseded by this report. The underlying
+message has not yet been supplied in this preparation session.
 
 Copyright permission and trademark permission are different things. RomM's AGPL-3.0
 license on its source and assets grants the right to copy and modify the *code and

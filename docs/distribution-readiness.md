@@ -4,6 +4,15 @@ Reviewed September 12, 2026 for version 1.0, build 35. The repository is private
 This preparation does not clear external TestFlight or App Store distribution.
 The controlling gaps are in [the compliance register](legal/compliance-gap-register.md).
 
+September 13 owner decisions: keep the repository private until the owner reviews
+the personal metadata in its history. Use **support@romm.games** for public
+support/privacy/security contact. RomM permission was received on Discord according
+to the maintainer; the message permalink and exact scope remain to be retained.
+The maintainer estimates Aptabase retention at six months, but the provider's
+[current privacy policy](https://aptabase.com/legal/privacy) says up to five years
+and describes a daily IP-derived identifier. A six-month deletion promise therefore
+remains unverified. The bundled disclosure now states the provider's published terms.
+
 ## Engineering preparation
 
 - Default-off analytics, fresh consent on upgrade, a visible toggle, and an
@@ -43,11 +52,11 @@ The controlling gaps are in [the compliance register](legal/compliance-gap-regis
    Preserve sources for earlier distributed builds as well as the new build,
    including the PCE Fast patch and build/install recipes. A final clean rebuild
    and compiler-input closure still need qualification.
-4. Verify a private vulnerability-reporting channel, then finalize SECURITY.md.
-   GitHub returned 404 for that setting on the private repository. The repository
-   currently has no releases, open issues, or retained Actions artifacts according
-   to the authenticated API inventory; Actions logs and historical branches still
-   require review before changing visibility.
+4. Private vulnerability reports use support@romm.games, as recorded in SECURITY.md;
+   verify mailbox delivery before publication. GitHub returned 404 for its private
+   reporting setting on the private repository. The initial authenticated inventory
+   found no releases, open issues, or retained Actions artifacts; review the current
+   inventory, Actions logs, and historical branches before changing visibility.
 5. Publish immutable per-build source archives and hashes; verify every URL while
    logged out. Replace the in-app publication-pending wording only when they exist.
 
@@ -55,11 +64,10 @@ The controlling gaps are in [the compliance register](legal/compliance-gap-regis
 
 - Written resolution of Apple terms, GPL/AGPL combination, Installation Information,
   LGPL relinking, and source delivery for historical external builds.
-- Written RomM name/icon authorization or a completed rebrand. No permission has
-  been supplied in this preparation session.
-- A public privacy contact and confirmed Aptabase retention/processor details;
+- Preserve the reported Discord RomM permission and verify its scope.
+- Confirm Aptabase retention/processor details;
   finish and publish the policy, then reconcile App Store privacy labels and URL.
-  `PRIVACY.md` is the current engineering disclosure, not a declaration that these
+  The public contact is support@romm.games. `PRIVACY.md` is the current engineering disclosure, not a declaration that these
   operator obligations are satisfied. The older policy draft contains placeholders.
 - Physical Apple TV qualification of input, audio, pacing, lifecycle, saves, and
   library/download focus behavior. Simulator tests do not close this gate.

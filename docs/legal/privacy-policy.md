@@ -3,8 +3,10 @@
 > Historical counsel draft. Build 35 changes the behavior to explicit opt-in and
 > supplies an offline disclosure in [`../../PRIVACY.md`](../../PRIVACY.md).
 > The default-on, missing-screen, fixed-vocabulary, and app-deletion assertions
-> below must not be used as current product claims. Contact, retention, and public
-> publication remain open in [`../distribution-readiness.md`](../distribution-readiness.md).
+> below must not be used as current product claims, including the older claims
+> about network identifiers and deletion. Contact is support@romm.games; retention
+> verification and publication remain open in
+> [`../distribution-readiness.md`](../distribution-readiness.md).
 
 **Status:** draft for counsel review. **Not yet published.**<br>
 **Intended location:** `https://romm.games/privacy` (the App Store Connect Privacy
@@ -37,7 +39,7 @@ usage events, and you can turn those off.
 
 romm5 is developed and published by Brandon Price ("we", "us").
 
-Contact: **[SUPPORT EMAIL]**<br>
+Contact: **support@romm.games**<br>
 Postal address: **[REQUIRED — Apple's Minimum Terms require a developer name and
 address; a business address is acceptable]**
 
@@ -135,7 +137,7 @@ nothing to look them up by. If you want no further data collected, turn sharing 
 Settings; collection stops immediately.
 
 To ask a question about this policy, or to request information about our processing,
-contact **[SUPPORT EMAIL]**.
+contact **support@romm.games**.
 
 ### Children
 

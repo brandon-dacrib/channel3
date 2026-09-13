@@ -85,7 +85,14 @@ finalize_core_framework_binary() {
   symbol_input_dir="$(mktemp -d)"
   cp -X "$binary" "$symbol_input_dir/$framework"
   local dsymutil_output
-  if ! dsymutil_output="$(xcrun dsymutil "$symbol_input_dir/$framework" -o "$dsym" 2>&1)"; then
+  local dsymutil_args=("$symbol_input_dir/$framework" -o "$dsym")
+  # Xcode 16.4 incorrectly merges DOSBox's Serialize<anonymous struct> debug
+  # types across translation units, producing invalid .debug_names entries.
+  # Preserve distinct types in this dSYM; this does not change executable code.
+  if [[ "$framework" == 'DOSBoxPureCore' ]]; then
+    dsymutil_args+=(--no-odr)
+  fi
+  if ! dsymutil_output="$(xcrun dsymutil "${dsymutil_args[@]}" 2>&1)"; then
     echo "$dsymutil_output" >&2
     rm -rf "$symbol_input_dir"
     return 1

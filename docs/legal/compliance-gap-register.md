@@ -2,6 +2,12 @@
 
 ## September 12, 2026 engineering update (build 35)
 
+September 13 owner follow-up: repository visibility stays private pending history
+review. Public support/privacy/security contact is support@romm.games. G8 now has
+maintainer-reported permission on Discord; preserve the actual message and verify
+scope. Six-month Aptabase retention is tentative and conflicts with the provider's
+published up-to-five-year period, so no shorter deletion promise is made.
+
 This update takes precedence over the historical findings below. External
 TestFlight and App Store remain blocked under the repository's standing rule.
 See [`../distribution-readiness.md`](../distribution-readiness.md).
@@ -48,7 +54,7 @@ does not block other work.
 | **G5** | **Analytics default to ON with no consent prompt.** Guideline 5.1.1(ii) requires consent for usage data "even if such data is considered to be anonymous"; GDPR applies to EU testers already receiving builds | **S1/S2** | Counsel's consent decision, then either a first-run opt-in or a default-off toggle, with the policy and labels updated to match | Counsel, then maintainer |
 | **G6** | **Combined work vs. mere aggregation unresolved**, so GPL-2.0-only ↔ GPLv3/AGPLv3 compatibility is unresolved | **S2** | Written separateness conclusion, or compatible permissions for every combination | Counsel |
 | **G7** | **GPLv3 §6 Installation Information** unresolved for six GPLv3-family cores and the AGPLv3 app on a signed Apple platform | **S2** | Written conclusion; if required, reproducible installation information — which Apple's model may make impossible | Counsel |
-| **G8** | **RomM name, isotipo, bundle ID, and domain used without permission** | **S2** | A written grant covering [`trademark.md`](trademark.md) §2.1, or the completed rebrand. **The bundle ID makes this due before the App Store record is created** | Maintainer |
+| **G8** | **RomM permission reported on Discord; grant evidence and scope not yet retained** | **S2** | Preserve the message and check coverage against [`trademark.md`](trademark.md) §2.1, including name, isotipo, bundle ID, domain, and distribution | Maintainer |
 | **G9** | **Notice closure incomplete.** Filename-based discovery misses source-header-only notices — Gearsystem's `miniz.c` (MIT) and bsnes's libco (ISC) confirmed | **S2** | A notice set generated from the final build manifest and reconciled against [`../compiled-license-closure.md`](../compiled-license-closure.md) | Maintainer |
 | **G10** | **FCEUmm has no `LibretroCores/*-core.json` manifest** while the other 23 cores do — one bundled core is missing from the machine-readable provenance inventory | **S3** | Add the manifest with repository, commit `afe65ef1b4328c0bf2df05fb47a6b31a45bccf47`, license, systems, and Apple outputs | Maintainer |
 | **G11** | **Release-final SBOM does not exist.** The closure evidence is ignored build-log output, not a manifest generated from the signed archive | **S2** | Machine-readable compiler/linker/resource/framework manifests from a clean final build, hashed and archived with the source release | Maintainer |

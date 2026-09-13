@@ -162,7 +162,7 @@ Questions, complaints, or claims about the Application should be directed to:
 Brandon Price<br>
 **[POSTAL ADDRESS — required by Apple's minimum terms]**<br>
 **[TELEPHONE — required by Apple's minimum terms]**<br>
-**[SUPPORT EMAIL]**
+**support@romm.games**
 
 ### 13. Governing law
 

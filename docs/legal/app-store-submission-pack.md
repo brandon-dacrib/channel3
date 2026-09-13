@@ -310,7 +310,7 @@ mitigation, not a cure. See [`counsel-brief.md`](counsel-brief.md) §4.
 | **5.1.1(i)** Privacy policy | In ASC metadata **and** accessible within the app | Draft exists; not published; **no in-app surface exists** | **Blocking** |
 | **5.1.1(ii)** Consent | Consent required even for anonymous usage data | Currently defaults on, opt-out only | **Blocking** — §3.4 |
 | **5.1.2(i)** Sharing | Disclose third-party sharing | Aptabase disclosed in labels, policy, and notices | Low once the policy is published |
-| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM name and isotipo are used **without permission today**; screenshots must avoid commercial game content | **Blocking** — [`trademark.md`](trademark.md) |
+| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM permission reported on Discord; preserve and verify the grant's scope; screenshots must avoid commercial game content | Evidence pending — [`trademark.md`](trademark.md) |
 | **5.2.3** Downloading | No facilitating illegal file sharing or downloading media from third-party sources without authorization | The app downloads only from the user's own server; it links to no ROM source, indexes nothing, and has no discovery or sharing feature | Medium — perception risk; address directly in review notes |
 | **3.1.1** IAP | Digital goods must use IAP | Not applicable: paid up front, no IAP, no external purchase link | None |
 

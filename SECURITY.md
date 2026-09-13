@@ -1,10 +1,9 @@
 # Security reporting
 
 Do not put credentials, private server URLs, ROMs, or exploit details in public
-issues. Once this repository is public, use GitHub's **Security → Report a
-vulnerability** if private vulnerability reporting has been enabled. A private
-reporting channel must be verified before repository publication; its setup is
-tracked in docs/distribution-readiness.md.
+issues. Send private vulnerability reports to **support@romm.games**. Once this
+repository is public, GitHub's **Security → Report a vulnerability** may also be
+used if enabled. The repository remains private pending the owner's history review.
 
 The latest development revision is the maintenance target. Historical TestFlight
 builds are not a promise of ongoing security support. This prototype has not had

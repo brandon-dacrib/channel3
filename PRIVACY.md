@@ -1,8 +1,8 @@
 # romm5 privacy information
 
-Updated September 12, 2026. Applies to the tvOS app starting with build 35.
-Public policy publication and operator contact/retention details remain release
-gates; see `docs/distribution-readiness.md`.
+Updated September 13, 2026. Applies to the tvOS app starting with build 35.
+Developed by Brandon Price. For privacy, support, source requests, or security
+reports, contact support@romm.games.
 
 ## Your library and server
 
@@ -36,12 +36,16 @@ The app does not put game titles, library contents, server addresses, credential
 save files, screenshots, or free-form input in analytics events. Unknown platform
 identifiers become “other.” It uses no advertising identifier or cross-app tracking.
 The analytics service receives your IP address as part of the network connection.
-Provider handling is described at https://aptabase.com/legal/privacy.
+Aptabase says it derives a daily identifier from network information and a
+rotating salt. Its published privacy policy permits analytics retention for up
+to five years. The maintainer believes this account has a six-month setting,
+but that shorter period has not yet been verified; do not rely on it as a
+deletion promise. Provider handling is described at
+https://aptabase.com/legal/privacy (checked September 13, 2026).
 
 Turning sharing off stops new event submissions. Events already queued in the SDK
 may finish sending; previously received events are not deleted by this toggle.
-The maintainer still needs to confirm and publish the configured retention period
-and a public privacy contact before external distribution resumes.
+Questions about retention or processing can be sent to support@romm.games.
 
 ## Apple services and changes
 

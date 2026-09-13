@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** September 12, 2026
+**Updated:** September 13, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
@@ -8,12 +8,20 @@ device pairing, and the first native library shell.
 
 ### Distribution preparation — build 35
 
+Owner follow-up: retain private repository visibility pending history review;
+use support@romm.games for support, privacy, and security. The maintainer reports
+RomM permission on Discord; the message and scope are still to be retained.
+Aptabase's published policy states up to five years of retention, so the reported
+six-month account setting remains unverified and the disclosure uses the provider's
+published terms. No upload has occurred yet; final release records follow validation.
+
 Privacy & Legal is now reachable from Settings and server setup, with offline
 license/provenance/manifest browsing and a visible analytics switch. Analytics
 requires explicit consent, including on upgrade from the former default-on key;
 unknown platform metadata is reduced to `other`. The bundled disclosure accurately
 distinguishes new-event suppression from already queued events and Keychain removal
-from app deletion. Public privacy contact/retention details are still pending.
+from app deletion. The public policy URL and account-specific retention verification
+are still pending; the support/privacy address is support@romm.games.
 
 All 24 core manifests now ship, including FCEUmm. The bundle gains Aptabase's full
 MIT terms and miniz notices for Gearsystem/Gearcoleco; checksum paths are portable.
@@ -31,6 +39,10 @@ ROMPreparationTests actor-isolation warnings and the no-AppIntents metadata
 warning remain; no new app compilation warnings were introduced.
 The first remote CI run confirmed an inherited missing-ripgrep failure from
 build 34. CI now installs ripgrep and checks script prerequisites before building.
+The next CI failure isolated invalid DOSBox `Serialize<anonymous struct>` symbol
+index entries on Xcode 16.4, despite matching UUIDs. DOSBox dSYM generation now
+disables debug-type uniquing (`dsymutil --no-odr`); executable code and full DWARF
+verification are unchanged. Targeted and full clean-run qualification are pending.
 
 See [`distribution-readiness.md`](distribution-readiness.md) for publication and
 distribution blockers, including exact-source publication and final rebuild, branding,

@@ -13,7 +13,32 @@ use support@romm.games for support, privacy, and security. The maintainer report
 RomM permission on Discord; the message and scope are still to be retained.
 Aptabase's published policy states up to five years of retention, so the reported
 six-month account setting remains unverified and the disclosure uses the provider's
-published terms. No upload has occurred yet; final release records follow validation.
+published terms.
+
+Version **1.0 (35)** uploaded successfully to **internal TestFlight only** on
+September 13, 2026 at 13:04 EDT, from committed revision
+`e99828c4b49a3e04f9330914097087b6f0a347d5`. Xcode reported `Upload succeeded` and
+`EXPORT SUCCEEDED`, with no missing-dSYM or upload warnings. Apple processing
+had begun; tester availability has not been independently confirmed.
+`testFlightInternalTestingOnly=true` prevents external/App Store use of this upload.
+The archive passed all 25 dSYM checks, code-signature verification, the exact
+24-framework allowlist, and legal hashes. The sole archive warning was skipped
+AppIntents metadata because the app does not depend on AppIntents.framework.
+
+Release evidence:
+
+- [Private draft source release](https://github.com/brandon-dacrib/romm5/releases/tag/untagged-1c1f278e510e2934daf9)
+  stages tag `tvos-1.0-build.35`; it is not public or published.
+- Source archive: `romm5-source-tvos-1.0-build.35-e99828c.tar.gz`;
+  SHA-256 `5d9917d3a5fc3358b6db1a2482695ef3fb290c623087859c6b9fbb7ce9ccd932`.
+  Extraction verified the root commit, all 25 recursive submodules, clean state,
+  three release tests, and the symbol-pipeline regression.
+- Source, manifest, signed-app inventory, and logs are retained locally under
+  `.build/releases/build-35/` (ignored by Git). The signed archive is retained in
+  `~/Library/Developer/Xcode/Archives/2026-09-13/Romm5TV-1.0-35-e99828c.xcarchive`.
+- [Targeted Xcode 16.4 DOSBox CI](https://github.com/brandon-dacrib/romm5/actions/runs/34770084932)
+  passed. The [full clean CI run](https://github.com/brandon-dacrib/romm5/actions/runs/34770084927)
+  is still running at this release record; fresh-clone qualification is not yet claimed.
 
 Privacy & Legal is now reachable from Settings and server setup, with offline
 license/provenance/manifest browsing and a visible analytics switch. Analytics
@@ -42,12 +67,14 @@ build 34. CI now installs ripgrep and checks script prerequisites before buildin
 The next CI failure isolated invalid DOSBox `Serialize<anonymous struct>` symbol
 index entries on Xcode 16.4, despite matching UUIDs. DOSBox dSYM generation now
 disables debug-type uniquing (`dsymutil --no-odr`); executable code and full DWARF
-verification are unchanged. Targeted and full clean-run qualification are pending.
+verification are unchanged. The targeted CI run passed; full clean-run qualification
+remains pending as recorded above.
 
 See [`distribution-readiness.md`](distribution-readiness.md) for publication and
 distribution blockers, including exact-source publication and final rebuild, branding,
 licensing, public privacy details, and physical hardware qualification. Build 35
-is being qualified for internal TestFlight only; upload is not yet recorded.
+is uploaded for internal TestFlight qualification only. The repository remains
+private, and no public release or external distribution gate has been cleared.
 
 The repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets plus a shared
 Swift package (`Packages/Romm5Shared`) for domain and emulator code. The prototype has

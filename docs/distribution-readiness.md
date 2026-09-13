@@ -86,7 +86,16 @@ GitHub documents the effects of publication in
 Shared Swift tests: 58 XCTest plus 21 Swift Testing checks passed. Build-number
 regressions and three release-payload/export tests passed. Core symbol regression and
 all 24 existing device core dSYM pairs passed. tvOS simulator and archive results
-are recorded in `current-status.md` as they finish. Marketing version remains 1.0.
+are recorded in `current-status.md`. Marketing version remains 1.0.
+
+Build 35 (`e99828c`) uploaded for internal TestFlight only on September 13 with
+no upload or missing-symbol warnings. The signed archive passed all 25 dSYM
+checks, signatures, the 24-core allowlist, and legal hashes. The exact-source
+archive, hash manifest, and signed-app inventory are staged in a **private draft**
+release and retained in `.build/releases/build-35/`. Final extraction/regression
+checks passed. Targeted Xcode 16.4 DOSBox CI passed; the full clean CI run remains
+pending. See `current-status.md` for the artifact hash, URLs, and archive location.
+These results do not authorize publication or external binary distribution.
 
 ## Exact source packaging
 

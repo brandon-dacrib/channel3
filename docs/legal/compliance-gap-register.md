@@ -22,8 +22,14 @@ See [`../distribution-readiness.md`](../distribution-readiness.md).
   ship. The pinned bsnes top-level LICENSE.txt already contains libco's full ISC
   terms. Complete compiled-input closure remains open.
 - G1/G4: remain open. Source export now includes the SDK and shallow Git metadata;
-  public archives and a final independent rebuild remain pending. The policy still
-  needs contact/retention details and publication.
+  a build-35 archive and hash manifest are staged as a private draft release.
+  Public archives and a final independent rebuild remain pending. The policy still
+  needs retention verification and publication; contact is support@romm.games.
+- G18: build 35's signed archive passed the exact 24-framework allowlist check,
+  signature validation, and legal checksum verification. The retained
+  `archive-inventory-e99828c.json` lists all 209 app files with hashes, including
+  the framework list and source provenance; removed cores are absent. This closes
+  archive absence evidence for this build, not G11's compiled-input license closure.
 - All other gates remain open unless independently evidenced. No new legal,
   trademark, hardware, or external-distribution approval is claimed.
 

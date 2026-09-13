@@ -39,6 +39,11 @@ on:
       - 'docs/notices/**'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
+    inputs:
+      dosbox_symbols_only:
+        description: Qualify DOSBox Pure symbols without rebuilding all cores
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,4 +71,8 @@ jobs:
       - name: Install build-script prerequisites
         run: brew install ripgrep
       - name: Build unsigned tvOS and iOS apps, then test on Apple TV Simulator
+        if: ${{ !inputs.dosbox_symbols_only }}
         run: bash Scripts/ci-build.sh
+      - name: Qualify DOSBox Pure symbols
+        if: ${{ inputs.dosbox_symbols_only }}
+        run: bash Scripts/build-libretro-cores.sh dosbox_pure

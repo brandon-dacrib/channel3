@@ -99,6 +99,8 @@ finalize_core_framework_binary() {
 
   if ! core_dsym_matches "$binary" "$dsym"; then
     echo "Generated dSYM does not match $framework" >&2
+    xcrun dwarfdump --uuid "$binary" "$dsym" >&2
+    xcrun dwarfdump --verify "$dsym" 2>&1 | tail -60 >&2
     return 1
   fi
 }

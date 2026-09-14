@@ -47,6 +47,17 @@ final class ServerConnectionCoordinator: ObservableObject {
         case failed(String)
     }
 
+    /// Progress of a "Surprise Me" pick. `failed` carries a message the Home
+    /// screen shows in place of the button's subtitle, so a pick that cannot be
+    /// made says why instead of doing nothing.
+    enum RandomPickState: Equatable {
+        case idle
+        case picking
+        case failed(String)
+
+        var isPicking: Bool { self == .picking }
+    }
+
     struct SessionSnapshot: Equatable {
         let deviceID: String
         let scopes: Set<String>
@@ -83,6 +94,7 @@ final class ServerConnectionCoordinator: ObservableObject {
     @Published private(set) var browseResults: [RomMGame] = []
     @Published private(set) var browseHero: RomMGame?
     @Published private(set) var browseTitle = ""
+    @Published private(set) var randomPickState: RandomPickState = .idle
 
     private let validator: any RomMServerValidating
     private let discoverer: any RomMServerDiscovering
@@ -179,6 +191,56 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     var isPaired: Bool { session != nil }
+
+    /// Whether the paired server is new enough for an optional capability.
+    ///
+    /// Every 5.2-only path in the app is gated on this, so a 5.1 server keeps
+    /// exactly the behaviour it had rather than being sent a request it cannot
+    /// answer. Nothing here is required for the app to work.
+    func supports(_ capability: RomMServerCapability) -> Bool {
+        connectedHeartbeat?.supports(capability) ?? false
+    }
+
+    /// Picks one game at random from the library and returns it ready to launch.
+    ///
+    /// Two requests by necessity: `/roms/random` answers with RomM's light
+    /// schema, which carries no file records, so the chosen id is re-read
+    /// through `/roms/{id}` for the files the launch path needs. Returns nil —
+    /// having published the reason — when the library is empty or the pick
+    /// failed, and callers must leave the screen as it was in that case.
+    func pickRandomGame() async -> RomMGame? {
+        guard supports(.randomGame) else { return nil }
+        // The button stays enabled while a pick is in flight — disabling a
+        // focused control on tvOS throws focus elsewhere — so re-entrancy is
+        // refused here instead.
+        guard !randomPickState.isPicking else { return nil }
+        guard let session, let origin = sessionOrigin, session.scopes.contains("roms.read") else {
+            randomPickState = .failed("Pair this Apple TV to pick a game.")
+            return nil
+        }
+        randomPickState = .picking
+        do {
+            guard let pick = try await libraryService.randomGame(
+                origin: origin,
+                accessToken: session.accessToken,
+                platformIDs: [],
+                collectionID: nil
+            ) else {
+                randomPickState = .failed("There are no games in your library yet.")
+                return nil
+            }
+            let game = try await libraryService.game(
+                origin: origin,
+                accessToken: session.accessToken,
+                id: pick.id
+            )
+            randomPickState = .idle
+            return game
+        } catch {
+            randomPickState = .failed(error.localizedDescription)
+            return nil
+        }
+    }
 
     func discoverIfNeeded() async {
         guard !hasAttemptedDiscovery else { return }
@@ -393,6 +455,10 @@ final class ServerConnectionCoordinator: ObservableObject {
 
         let service = libraryService
         let token = session.accessToken
+        // This crawl walks the whole library, so the COUNT query behind every
+        // page is pure overhead here: the loop stops on a short page. RomM 5.2
+        // can skip it; older servers always answer with the count.
+        let countedPages = !supports(.optionalRomTotal)
         searchIndexTask = Task(priority: .utility) { [weak self] in
             var collected: [RomMGame] = []
             while collected.count < Self.searchIndexCapacity {
@@ -402,11 +468,16 @@ final class ServerConnectionCoordinator: ObservableObject {
                     accessToken: token,
                     query: RomMGameQuery(
                         limit: Self.searchIndexPageSize,
-                        offset: collected.count
+                        offset: collected.count,
+                        includeTotal: countedPages
                     )
                 ) else { return }
                 collected.append(contentsOf: page.items)
-                if page.items.count < Self.searchIndexPageSize || collected.count >= page.total {
+                // A short page is the authoritative terminator and always has
+                // been; the count is only a second opinion, and is absent
+                // entirely when the server was asked to skip it.
+                let reachedReportedTotal = page.total.map { collected.count >= $0 } ?? false
+                if page.items.count < Self.searchIndexPageSize || reachedReportedTotal {
                     break
                 }
             }

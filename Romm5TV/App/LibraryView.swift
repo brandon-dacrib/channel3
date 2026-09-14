@@ -533,6 +533,7 @@ struct LibraryView: View {
                     if let featured = connection.continuePlaying.first ?? connection.recentlyAdded.first {
                         featuredHero(featured)
                     }
+                    surpriseMeButton
                     gameShelf("Continue Playing", games: connection.continuePlaying)
                     gameShelf("Recently Added", games: connection.recentlyAdded)
                     gameShelf("Favorites", games: connection.favorites)
@@ -543,6 +544,60 @@ struct LibraryView: View {
             .padding(.horizontal, 58)
             .padding(.vertical, 50)
         }
+    }
+
+    /// Random-pick entry point, shown only against RomM 5.2 and newer.
+    ///
+    /// The capability is settled before the library ever renders — it comes
+    /// from the heartbeat that pairing already required — so the row does not
+    /// appear or disappear next to a control the user is focused on. The
+    /// spinner's space is reserved rather than inserted for the same reason.
+    @ViewBuilder private var surpriseMeButton: some View {
+        if connection.supports(.randomGame) {
+            Button {
+                Task {
+                    if let game = await connection.pickRandomGame() { detailGame = game }
+                }
+            } label: {
+                HStack(spacing: 22) {
+                    Image(systemName: "dice.fill")
+                        .font(.system(size: 40, weight: .semibold))
+                        .frame(width: 56)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Surprise Me")
+                            .font(.title2.bold())
+                        Text(surpriseMeSubtitle)
+                            .font(.callout)
+                            .foregroundStyle(surpriseMeSubtitleColor)
+                            // Reserved rather than measured: a two-line failure
+                            // message must not grow the row the user is focused
+                            // on when a pick fails.
+                            .lineLimit(2, reservesSpace: true)
+                    }
+                    Spacer()
+                    ProgressView()
+                        .opacity(connection.randomPickState.isPicking ? 1 : 0)
+                }
+                .padding(.horizontal, 30)
+                .padding(.vertical, 24)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-surprise-me")
+        }
+    }
+
+    private var surpriseMeSubtitle: String {
+        switch connection.randomPickState {
+        case .idle: "Pick a game at random from your whole library"
+        case .picking: "Picking a game…"
+        case let .failed(message): message
+        }
+    }
+
+    private var surpriseMeSubtitleColor: Color {
+        if case .failed = connection.randomPickState { return .orange }
+        return .secondary
     }
 
     private var onboardingHero: some View {

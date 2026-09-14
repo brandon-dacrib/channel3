@@ -13,6 +13,85 @@ public struct RomMHeartbeat: Equatable, Sendable {
         self.version = version
         self.setupRequired = setupRequired
     }
+
+    /// The release RomM reports in `SYSTEM.VERSION`, or nil when the server
+    /// sends something this app cannot read as a version number.
+    public var serverVersion: RomMServerVersion? { RomMServerVersion(parsing: version) }
+
+    /// Whether the paired server is new enough for an optional capability.
+    ///
+    /// RomM exposes no explicit API version (rommapp/romm#4169), so the release
+    /// string from `/api/heartbeat` is the only signal available, and a version
+    /// this app cannot read counts as "not supported" rather than as an
+    /// invitation to probe. Probing is worse than it looks: RomM 5.1 answers
+    /// `GET /roms/random` with 422 rather than 404, because `random` falls
+    /// through to `/roms/{rom_id}` and fails integer validation — a status code
+    /// that says nothing about whether the route exists.
+    public func supports(_ capability: RomMServerCapability) -> Bool {
+        guard let serverVersion else { return false }
+        return serverVersion >= capability.minimumVersion
+    }
+}
+
+/// A RomM release, parsed from the `SYSTEM.VERSION` string in `/api/heartbeat`.
+///
+/// Ordering uses only the numeric `major.minor.patch` core. A pre-release
+/// suffix is deliberately ignored rather than sorted below its release as
+/// strict semver would have it: `5.2.0-rc.1` carries the 5.2 endpoints, and
+/// ranking it under 5.2.0 would withhold capabilities the server really has.
+public struct RomMServerVersion: Equatable, Comparable, Sendable, CustomStringConvertible {
+    public let major: Int
+    public let minor: Int
+    public let patch: Int
+
+    public init(major: Int, minor: Int = 0, patch: Int = 0) {
+        self.major = major
+        self.minor = minor
+        self.patch = patch
+    }
+
+    /// Parses a RomM version string, or fails when the leading component is not
+    /// a number. Missing or non-numeric later components read as zero, so `5`,
+    /// `5.2`, `v5.2.0`, `5.2.0-rc.1` and `5.2.0.dev0` all parse; `latest` and
+    /// other non-numeric tags do not.
+    public init?(parsing value: String) {
+        var text = Substring(value)
+        if text.first == "v" || text.first == "V" { text = text.dropFirst() }
+        // Stop at the first character that can begin a pre-release or build
+        // suffix, so `5.2.0-rc.1` compares equal to `5.2.0`.
+        let core = text.prefix { $0.isNumber || $0 == "." }
+        let parts = core.split(separator: ".", omittingEmptySubsequences: false)
+        guard let first = parts.first, let major = Int(first) else { return nil }
+        self.major = major
+        minor = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+        patch = parts.count > 2 ? Int(parts[2]) ?? 0 : 0
+    }
+
+    public var description: String { "\(major).\(minor).\(patch)" }
+
+    public static func < (lhs: RomMServerVersion, rhs: RomMServerVersion) -> Bool {
+        (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
+    }
+}
+
+/// A server feature this app uses only when the paired RomM is new enough to
+/// have it, so an older server keeps the behaviour it already had instead of
+/// being sent a request it was never going to answer.
+public enum RomMServerCapability: String, CaseIterable, Sendable {
+    /// `GET /roms/random`: one ROM picked at random within an optional
+    /// platform/collection scope, or `null` when the scope holds none.
+    case randomGame
+
+    /// `GET /roms?with_total=false`: skips the COUNT query behind a page, at
+    /// the cost of a null `total` in the response.
+    case optionalRomTotal
+
+    /// The first RomM release that shipped the capability.
+    public var minimumVersion: RomMServerVersion {
+        switch self {
+        case .randomGame, .optionalRomTotal: RomMServerVersion(major: 5, minor: 2)
+        }
+    }
 }
 
 public protocol RomMServerValidating: Sendable {
@@ -311,7 +390,12 @@ public struct RomMGameFile: Identifiable, Equatable, Hashable, Sendable, Decodab
 
 public struct RomMGamePage: Equatable, Sendable, Decodable {
     public let items: [RomMGame]
-    public let total: Int
+    /// How many ROMs match the query, or nil when the count was skipped.
+    ///
+    /// RomM 5.2 made this nullable so `with_total=false` can avoid the COUNT
+    /// query behind a page. Callers must treat a missing total as "unknown"
+    /// rather than as zero or as the end of the results.
+    public let total: Int?
     public let limit: Int
     public let offset: Int
 }
@@ -463,6 +547,14 @@ public struct RomMGameQuery: Equatable, Sendable {
     public var orderDirection: String
     public var limit: Int
     public var offset: Int
+    /// Whether the response should carry the total match count.
+    ///
+    /// Only honoured by servers with `RomMServerCapability.optionalRomTotal`;
+    /// the parameter is omitted entirely otherwise, so an older server is never
+    /// sent a flag it does not know. Setting it false leaves
+    /// `RomMGamePage.total` nil, so callers that page must terminate on a short
+    /// page rather than on a count.
+    public var includeTotal: Bool
 
     public init(
         searchTerm: String? = nil,
@@ -473,7 +565,8 @@ public struct RomMGameQuery: Equatable, Sendable {
         orderBy: String = "name",
         orderDirection: String = "asc",
         limit: Int = 40,
-        offset: Int = 0
+        offset: Int = 0,
+        includeTotal: Bool = true
     ) {
         self.searchTerm = searchTerm
         self.platformIDs = platformIDs
@@ -484,6 +577,7 @@ public struct RomMGameQuery: Equatable, Sendable {
         self.orderDirection = orderDirection
         self.limit = limit
         self.offset = offset
+        self.includeTotal = includeTotal
     }
 }
 
@@ -491,6 +585,13 @@ public protocol RomMLibraryServing: Sendable {
     func platforms(origin: ServerOrigin, accessToken: String) async throws -> [RomMPlatform]
     func collections(origin: ServerOrigin, accessToken: String) async throws -> [RomMCollection]
     func games(origin: ServerOrigin, accessToken: String, query: RomMGameQuery) async throws -> RomMGamePage
+    func game(origin: ServerOrigin, accessToken: String, id: Int) async throws -> RomMGame
+    func randomGame(
+        origin: ServerOrigin,
+        accessToken: String,
+        platformIDs: [Int],
+        collectionID: Int?
+    ) async throws -> RomMGame?
     func downloadROMFile(
         origin: ServerOrigin,
         accessToken: String,
@@ -904,7 +1005,9 @@ public struct RomMServerClient: RomMServerValidating, Sendable {
             throw RomMServerError.notRomM
         }
 
-        let version = try RomMVersion(payload.system.version)
+        guard let version = RomMServerVersion(parsing: payload.system.version) else {
+            throw RomMServerError.invalidVersion(payload.system.version)
+        }
         guard version.major == 5 else {
             throw RomMServerError.unsupportedVersion(payload.system.version)
         }
@@ -1052,19 +1155,6 @@ private struct HeartbeatPayload: Decodable {
     }
 }
 
-private struct RomMVersion {
-    let major: Int
-
-    init(_ value: String) throws {
-        let normalized = value.hasPrefix("v") ? String(value.dropFirst()) : value
-        guard let first = normalized.split(separator: ".", maxSplits: 1).first,
-              let major = Int(first) else {
-            throw RomMServerError.invalidVersion(value)
-        }
-        self.major = major
-    }
-}
-
 extension RomMServerClient: RomMDeviceAuthorizing {
     public func beginDeviceAuthorization(
         origin: ServerOrigin,
@@ -1187,11 +1277,64 @@ extension RomMServerClient: RomMLibraryServing {
         if let value = query.lastPlayed {
             queryItems.append(URLQueryItem(name: "last_played", value: String(value)))
         }
+        // Only sent when skipping the count. RomM defaults to `true`, so
+        // omitting the parameter keeps pre-5.2 servers on a request shape they
+        // already answer rather than relying on them ignoring an unknown flag.
+        if !query.includeTotal {
+            queryItems.append(URLQueryItem(name: "with_total", value: "false"))
+        }
         return try await authorizedJSON(
             RomMGamePage.self,
             url: origin.apiURL(path: "roms", queryItems: queryItems),
             accessToken: accessToken
         )
+    }
+
+    /// Reads one ROM complete with its file records.
+    ///
+    /// `GET /roms/{id}` answers with RomM's detailed schema, which is what the
+    /// launch path needs: the lighter schema behind list and random responses
+    /// can arrive without `files`, and a game with no files cannot be launched.
+    public func game(origin: ServerOrigin, accessToken: String, id: Int) async throws -> RomMGame {
+        try await authorizedJSON(
+            RomMGame.self,
+            url: origin.apiURL(path: "roms/\(id)"),
+            accessToken: accessToken
+        )
+    }
+
+    /// Picks one ROM at random from an optional platform/collection scope, or
+    /// nil when the scope holds none.
+    ///
+    /// Requires `RomMServerCapability.randomGame`; check before calling, since
+    /// an older server misreads the path as `/roms/{rom_id}` and answers 422.
+    /// The pick arrives without file records — the endpoint has no `with_files`
+    /// parameter — so a caller that intends to launch it must re-read the id
+    /// through ``game(origin:accessToken:id:)``.
+    public func randomGame(
+        origin: ServerOrigin,
+        accessToken: String,
+        platformIDs: [Int] = [],
+        collectionID: Int? = nil
+    ) async throws -> RomMGame? {
+        var queryItems = platformIDs.map { URLQueryItem(name: "platform_ids", value: String($0)) }
+        if let collectionID {
+            queryItems.append(URLQueryItem(name: "collection_id", value: String(collectionID)))
+        }
+        let (data, response) = try await send(
+            origin.apiURL(path: "roms/random", queryItems: queryItems),
+            method: "GET",
+            accessToken: accessToken
+        )
+        guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
+        // An empty scope is answered with a literal `null` body and a 200, so
+        // it is a result rather than a decode failure.
+        let body = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if body == "null" { return nil }
+        guard let game = try? JSONDecoder().decode(RomMGame.self, from: data) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return game
     }
 
     public func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data {

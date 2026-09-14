@@ -81,6 +81,51 @@ Swift package (`Packages/Romm5Shared`) for domain and emulator code. The prototy
 proved the basic on-device path for source-built libretro cores: RomM-provided content,
 video frames, controller input, and audio submission.
 
+### Optional RomM 5.2 capabilities (September 13, 2026)
+
+RomM 5.2 added endpoints this app can use, and RomM publishes no API version to
+route on — [rommapp/romm#4169](https://github.com/rommapp/romm/issues/4169) is open
+and unassigned. The heartbeat's `SYSTEM.VERSION` release string is therefore the
+whole signal, and the app now reads it properly instead of discarding everything
+but the major component.
+
+`RomMServerVersion` parses that string, `RomMServerCapability` names the first
+release that shipped each feature, and `RomMHeartbeat.supports(_:)` is the only
+gate. Nothing gated is required: every path keeps its pre-5.2 behaviour as the
+fallback, and a version the app cannot read (`latest`, an empty string) supports
+nothing rather than being probed.
+
+Probing instead of gating was tested and rejected. RomM 5.1 answers
+`GET /roms/random` with **422, not 404**, because `random` falls through to
+`/roms/{rom_id}` and fails integer validation — a status that says nothing about
+whether the route exists. An `api_version` accepted upstream would also first
+appear in 5.3 or later, so a 5.2 server would never report one; detecting 5.2
+will always mean reading the release string.
+
+Two capabilities are wired:
+
+- **Surprise Me** (`GET /roms/random`). A Home row that picks one game at random
+  from the whole library. The endpoint has no `with_files` parameter and answers
+  with RomM's light schema, so the pick arrives with no file records and cannot be
+  launched as-is; the chosen id is re-read through `GET /roms/{id}`, whose detailed
+  schema carries them. An empty library answers HTTP 200 with a literal `null`,
+  which is a result rather than an error. The row is absent entirely on 5.1.
+- **Skipping the match count** (`GET /roms?with_total=false`). The background
+  search-index crawl walks the whole library, so the COUNT query behind every page
+  is pure overhead; the loop has always terminated on a short page. `with_total` is
+  sent only when skipping the count, so a pre-5.2 server is never handed a
+  parameter it does not know.
+
+`RomMGamePage.total` is now `Int?`, matching the nullable `total` RomM 5.2
+introduced. It was previously a non-optional `Int`, which would have failed to
+decode any response with the count skipped — latent today only because the app
+never asked for one.
+
+**Not verified against a 5.2 server.** The paired test server runs 5.1.0, so the
+5.2 request/response contract here was read from the RomM 5.2.0 sources rather
+than exercised. What is verified is the gate: on 5.1 the app sends exactly the
+requests it sent before, and shows no Surprise Me row.
+
 ### Implemented
 
 - Focusable tvOS library prototype that launches RomM library content through bundled
@@ -99,7 +144,11 @@ video frames, controller input, and audio submission.
   See [`server-discovery.md`](server-discovery.md) for the complete algorithm, observed
   reverse-proxy/TLS behavior, verification procedure, and troubleshooting guidance.
 - Open RomM 5 `/api/heartbeat` validation with tolerant response decoding. Only a
-  successfully verified RomM 5.x origin is saved before pairing can begin.
+  successfully verified RomM 5.x origin is saved before pairing can begin. The
+  reported release is also parsed into `RomMServerVersion` and used to gate optional
+  RomM 5.2 capabilities, which always degrade to the pre-5.2 path.
+- A Home "Surprise Me" row against RomM 5.2 and newer, picking one game at random
+  from the library and opening its detail screen. Absent on older servers.
 - RomM 5 device authorization using `/api/auth/device/init` and `/api/auth/device/token`,
   including a tvOS QR/short-code screen, server-controlled polling cadence, expiry,
   pending/slow-down/denied handling, restart/cancel actions, and automatic transition
@@ -275,6 +324,51 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Optional RomM 5.2 capabilities, build 36 (September 13, 2026)
+
+Automated, all passing:
+
+- Shared package: **71 XCTest** (13 new in `RomMServerCapabilityTests`) and **21
+  Swift Testing**. The new cases pin version parsing (`5.1.0`, `v5.2.0`, `5.2`,
+  `5.2.0.dev0`, `5.2.0-rc.1`, and the non-numeric tags that must fail), component
+  ordering (`5.2 < 5.10`, not the lexical answer), that every capability is
+  withheld from 5.1 and from an unreadable version, that `with_total` is omitted
+  by default and sent only when skipping the count, that a null `total` decodes,
+  that an empty random scope reads as nil, and that the detailed record supplies
+  the files a random pick lacks.
+- tvOS simulator Debug build (Apple TV 4K 3rd generation): `** BUILD SUCCEEDED **`.
+  The only warnings were the two already expected here — skipped AppIntents
+  metadata (no AppIntents.framework dependency) and the `Embed Bundled Libretro
+  Cores` dependency-analysis note.
+- tvOS app suite: **41 tests, 0 failures** (`LibrarySearchTests`,
+  `ROMPreparationTests`, `AnalyticsPrivacyTests`, `GameplayPauseStateTests`,
+  `CueSheetSynthesisTests`).
+
+Against the live paired server (`romm.dacrib.net`, RomM **5.1.0**):
+
+- `/api/heartbeat` reports `SYSTEM.VERSION` `5.1.0`, and the 5.2-only
+  `METADATA_SOURCES.SS_DEV_CREDENTIALS_SET` field is absent — so the gate closes,
+  and a 5.1 server receives exactly the requests it received before.
+- `GET /api/roms/random` answers **422**, not 404. This is the measurement that
+  rules out probing as an alternative to version gating: `random` falls through to
+  `/roms/{rom_id}` and fails integer validation, so the status code says nothing
+  about whether the route exists.
+
+Not verified, and both must happen before this is claimed to work:
+
+- **The 5.2 request/response contract itself.** No 5.2 server has been reachable
+  during this change, so the endpoint behaviour was read from the RomM 5.2.0
+  sources rather than exercised. Specifically unconfirmed: that a random pick
+  really does arrive without `files` (the reason the coordinator makes a second
+  request), that an empty library answers 200 with a literal `null`, and that
+  `with_total=false` yields a null `total` that still decodes.
+- **Focus behaviour of the Surprise Me row.** Per
+  [`tvos-ui-learnings.md`](tvos-ui-learnings.md), the simulator cannot prove focus
+  movement or how the row behaves under the Siri Remote. The row reserves its
+  spinner's space and its subtitle's second line so a pick in flight or a failure
+  message cannot move a focused control, but that is a design precaution, not a
+  measurement.
 
 ### Legal package assembled for counsel (July 31, 2026)
 

@@ -1,10 +1,38 @@
 # Current implementation status
 
-**Updated:** September 13, 2026
+**Updated:** September 14, 2026
 **Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
 device pairing, and the first native library shell.
 
 ## Where the prototype is today
+
+### Distribution preparation — build 37
+
+Version **1.0 (37)** uploaded successfully to TestFlight on September 14, 2026 at
+20:24 EDT, from committed revision
+`dd819f16b082456b85092be4c79e672225804f37`. Xcode reported `Upload succeeded` and
+`EXPORT SUCCEEDED`, with no missing-dSYM, `Upload Symbols Failed`, or other
+warnings in the export log. Apple processing had begun; tester availability has
+not been independently confirmed.
+
+The archive passed both dSYM gates — `Scripts/test-core-dsym-pipeline.sh`, and
+`Scripts/verify-core-dsyms.sh` against `.build/cores` (24 cores) and against the
+archive (24 cores plus the app). `Scripts/archive-inventory.py` reported bundle
+`games.romm.romm5` 1.0 (37), 24 validly signed core frameworks matching the
+allowlist exactly, the five removed cores absent, and source provenance pinned to
+the release commit. Archive and export logs plus the inventory are retained under
+`.build/releases/build-37/` (ignored by Git); the archive itself is at
+`/tmp/romm5-archive/Romm5TV.xcarchive`.
+
+Build 37 carries this release's typed-address fix **and** the build-36 RomM 5.2
+capability work, which was prepared and committed but never uploaded.
+
+`.build/ExportOptions.plist` does **not** set `testFlightInternalTestingOnly`, so
+this upload is not restricted to internal testers. That is the maintainer's
+standing decision; the external gates in
+[`app-store-release-gates.md`](app-store-release-gates.md) and
+[`app-store-license-review.md`](app-store-license-review.md) are otherwise
+unchanged and still open.
 
 ### Distribution preparation — build 35
 

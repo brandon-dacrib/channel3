@@ -84,12 +84,12 @@ struct ServerConnectionView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .focused($focusedField, equals: .address)
-                .accessibilityIdentifier("romm-server-address")
+                .accessibilityIdentifier("channel3-server-address")
 
             Text("An address or IP alone is enough — this app tries plain HTTP and HTTPS, and the RomM container's default port 8080. Type http:// or https:// to use exactly one.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .accessibilityIdentifier("romm-server-address-hint")
+                .accessibilityIdentifier("channel3-server-address-hint")
 
             HStack(spacing: 20) {
                 Button {
@@ -189,7 +189,7 @@ struct ServerConnectionView: View {
                         .focused($focusedField, equals: .disconnect)
                         .accessibilityIdentifier("disconnect-romm-device")
                     }
-                    .accessibilityIdentifier("romm-pairing-success")
+                    .accessibilityIdentifier("channel3-pairing-success")
                 case let .failed(message):
                     VStack(alignment: .leading, spacing: 18) {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -222,7 +222,7 @@ struct ServerConnectionView: View {
                 Text(authorization.userCode)
                     .font(.system(size: 58, weight: .bold, design: .monospaced))
                     .tracking(5)
-                    .accessibilityIdentifier("romm-pairing-code")
+                    .accessibilityIdentifier("channel3-pairing-code")
                 Text(authorization.verificationURL.host ?? authorization.verificationURL.absoluteString)
                     .font(.title3)
                     .foregroundStyle(.secondary)
@@ -255,19 +255,19 @@ struct ServerConnectionView: View {
             .foregroundStyle(.secondary)
         case .discovering:
             progressRow("Looking for RomM on your network…")
-                .accessibilityIdentifier("romm-discovery-progress")
+                .accessibilityIdentifier("channel3-discovery-progress")
         case .checking:
             progressRow("Checking RomM…")
-                .accessibilityIdentifier("romm-connection-checking")
+                .accessibilityIdentifier("channel3-connection-checking")
         case let .connected(heartbeat):
             Label("Connected to RomM \(heartbeat.version)", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .font(.headline)
-                .accessibilityIdentifier("romm-connection-success")
+                .accessibilityIdentifier("channel3-connection-success")
         case let .failed(message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.red)
-                .accessibilityIdentifier("romm-connection-error")
+                .accessibilityIdentifier("channel3-connection-error")
         }
     }
 

@@ -29,6 +29,38 @@ final class BrandIdentityTests: XCTestCase {
         )
     }
 
+    /// The persisted-storage keys are not user-visible, but they are the app's
+    /// storage addresses: a rename orphans whatever is already stored under the
+    /// old one. They were renamed off the `romm.` prefix on September 15, 2026,
+    /// which was free only because the bundle identifier change had already
+    /// given every install a fresh container and Keychain service. There is no
+    /// second free rename, so this pins them.
+    func testPersistedStorageKeysDoNotCarryAFormerName() {
+        for key in StorageKey.all {
+            for formerName in ["romm5", "bezel"] {
+                XCTAssertFalse(
+                    key.lowercased().contains(formerName),
+                    "Former product name '\(formerName)' leaked into storage key: \(key)"
+                )
+            }
+            XCTAssertFalse(
+                key.hasPrefix("romm."),
+                "Storage key '\(key)' still uses the pre-rename romm. prefix."
+            )
+            XCTAssertTrue(
+                key.hasPrefix("channel3."),
+                "Storage key '\(key)' should be namespaced under channel3."
+            )
+        }
+    }
+
+    func testPersistedStorageKeysAreDistinct() {
+        XCTAssertEqual(
+            Set(StorageKey.all).count, StorageKey.all.count,
+            "Two storage keys collide, so one would overwrite the other."
+        )
+    }
+
     func testNoUserFacingIdentityStillCarriesAFormerName() {
         let keys = ["CFBundleDisplayName", "CFBundleName", "NSLocalNetworkUsageDescription"]
         for key in keys {

@@ -38,7 +38,7 @@ final class GameplayFullscreenUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 15))
         XCTAssertEqual(
-            app.textFields["romm-server-address"].value as? String,
+            app.textFields["channel3-server-address"].value as? String,
             "https://romm.dacrib.net"
         )
     }
@@ -54,12 +54,12 @@ final class GameplayFullscreenUITests: XCTestCase {
         let success = app.staticTexts["Connected to RomM 5.0.0"]
         XCTAssertTrue(success.waitForExistence(timeout: 5))
         XCTAssertEqual(
-            app.textFields["romm-server-address"].value as? String,
+            app.textFields["channel3-server-address"].value as? String,
             "http://romm.local:8080"
         )
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "romm-automatic-discovery-success"
+        attachment.name = "channel3-automatic-discovery-success"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -83,12 +83,12 @@ final class GameplayFullscreenUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 10))
         XCTAssertEqual(
-            app.textFields["romm-server-address"].value as? String,
+            app.textFields["channel3-server-address"].value as? String,
             "http://192.168.7.243:8090"
         )
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "romm-plaintext-address-connected"
+        attachment.name = "channel3-plaintext-address-connected"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -99,7 +99,7 @@ final class GameplayFullscreenUITests: XCTestCase {
         app.launchEnvironment["CHANNEL3_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
 
-        XCTAssertTrue(app.textFields["romm-server-address"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["channel3-server-address"].waitForExistence(timeout: 5))
         let testButton = app.buttons["test-romm-connection"]
         let discoveryButton = app.buttons["discover-romm-server"]
         XCTAssertTrue(testButton.exists)
@@ -116,7 +116,7 @@ final class GameplayFullscreenUITests: XCTestCase {
         XCTAssertTrue(error.waitForExistence(timeout: 5))
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "romm-server-validation-error"
+        attachment.name = "channel3-server-validation-error"
         attachment.lifetime = .keepAlways
         add(attachment)
 
@@ -141,11 +141,11 @@ final class GameplayFullscreenUITests: XCTestCase {
         focus(pairButton, moving: .down)
         XCUIRemote.shared.press(.select)
 
-        XCTAssertTrue(app.staticTexts["romm-pairing-code"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["romm-pairing-code"].label, "ABCD1234")
+        XCTAssertTrue(app.staticTexts["channel3-pairing-code"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["channel3-pairing-code"].label, "ABCD1234")
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "romm-device-pairing"
+        attachment.name = "channel3-device-pairing"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

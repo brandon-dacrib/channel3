@@ -14,6 +14,20 @@ public enum LibraryBrowseState: Equatable {
     case failed(String)
 }
 
+/// Keys for everything the app persists across launches: UserDefaults entries
+/// and Keychain account names. Internal rather than private so
+/// `BrandIdentityTests` can assert they never drift back to a former product
+/// name — see `docs/legal/trademark.md`. These are storage addresses, not
+/// cosmetic strings: renaming one orphans whatever is already stored under it.
+enum StorageKey {
+    static let serverOrigin = "channel3.server.origin"
+    static let installIdentifier = "channel3.install.identifier"
+    static let deviceCredentials = "channel3.device.credentials"
+    static let queuedPlaySessions = "channel3.play-sessions.pending"
+
+    static let all = [serverOrigin, installIdentifier, deviceCredentials, queuedPlaySessions]
+}
+
 @MainActor
 final class ServerConnectionCoordinator: ObservableObject {
     enum State {
@@ -107,10 +121,10 @@ final class ServerConnectionCoordinator: ObservableObject {
     private let defaults: UserDefaults
     private let credentialStore: KeychainCredentialStore
     private let automaticDiscoveryEnabled: Bool
-    private let addressKey = "romm.server.origin"
-    private let installIdentifierKey = "romm.install.identifier"
-    private let credentialsKey = "romm.device.credentials"
-    private let queuedPlaySessionsKey = "romm.play-sessions.pending"
+    private let addressKey = StorageKey.serverOrigin
+    private let installIdentifierKey = StorageKey.installIdentifier
+    private let credentialsKey = StorageKey.deviceCredentials
+    private let queuedPlaySessionsKey = StorageKey.queuedPlaySessions
     private var session: RomMAuthenticatedSession?
     private var sessionOrigin: ServerOrigin?
     private var pollingTask: Task<Void, Never>?

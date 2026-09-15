@@ -1,6 +1,6 @@
 # Current implementation status
 
-**Updated:** September 14, 2026
+**Updated:** September 15, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
@@ -30,6 +30,8 @@ interest except as commit history.
 | Keychain service `net.dacrib.romm5` | `games.channel3.atv` |
 | C symbol prefix `romm5_libretro_*`, `romm5_copy_dns_search_domain` | `channel3_libretro_*`, `channel3_copy_dns_search_domain` |
 | Env var prefix `ROMM5_*` (UI-test hooks, `ROMM5_RUN_LIVE_SERVER_TEST`) | `CHANNEL3_*` |
+| UserDefaults/Keychain keys `romm.server.origin`, `romm.install.identifier`, `romm.device.credentials`, `romm.play-sessions.pending` | `channel3.*` equivalents, collected in `StorageKey` (renamed September 15, 2026) |
+| SwiftUI accessibility identifiers `romm-*` | `channel3-*` |
 | `romm.games` | `channel3.games` |
 | `Romm5iOS/`, `Romm5iOS.xcodeproj`, `project-ios.yml` | removed |
 
@@ -135,6 +137,68 @@ another game studio's common-law use, tracked as G20 (now S2).
   dylibs that nothing consumes now. Removing them halves core build time but is core-build
   surgery ([`core-build-learnings.md`](core-build-learnings.md)) and was kept separate from
   the rename so the rename could be verified on its own.
+
+## Website moved to channel3.games, and the last old-name identifiers — September 15, 2026
+
+The rename reached the website and the app's persisted storage. Neither was
+covered by the September 14 work.
+
+**The website** lives in a separate repository (`brandon-dacrib/channel3-website`,
+renamed the same day from `romm5-website`) and is deployed as Cloudflare Workers
+static assets. All copy, titles, meta/Open Graph tags and canonical URLs now read
+Channel 3 and `channel3.games`, and the contact address is **support@channel3.games**
+— the address the legal package already commits to. References to *RomM itself*
+were deliberately left alone: RomM is the upstream server this app is a client
+for, so the requirement banner, the romm.app links, the `romm_link_click`
+analytics event and the mock server keep their names.
+
+**The site was still serving the RomM isotipo.** `public/img/app-icon-1024.png`
+was byte-identical to the asset recorded in [`legal/trademark.md`](legal/trademark.md) §1
+(SHA-256 `4de10bdf…`), with the other three icons resizes of it, so the site was
+publishing RomM's logo as its own mark and as its `og:image` months after the app
+deleted it. The site's icon generator is now a port of `Scripts/make-brand-art.swift`
+and draws the Channel 3 television mark from the same primitives.
+
+**`romm.games` had to be redirected, not just abandoned.** Renaming the Worker in
+`wrangler.jsonc` creates a *new* Worker and leaves the old one running on its
+custom domains, so the entire pre-rename site — isotipo included — stayed live
+after the new site deployed. A redirect-only Worker now deploys under the original
+`romm5-website` name, replacing the old one in place and inheriting its domains;
+every `romm.games` and `www.romm.games` URL 301s to the same path on
+`channel3.games`. Redirecting rather than deleting keeps the support and privacy
+URLs in existing App Store and TestFlight metadata working.
+
+**Persisted storage keys.** `romm.server.origin`, `romm.install.identifier`,
+`romm.device.credentials` and `romm.play-sessions.pending` are now `channel3.*`
+and collected in a `StorageKey` enum in `Channel3/App/ServerConnectionCoordinator.swift`.
+These are storage addresses, not cosmetic strings, so renaming them orphans
+whatever is stored under the old name — it was free here **only** because the
+bundle identifier change had already given every install a fresh container and a
+fresh Keychain service (`games.channel3.atv`), so nothing was stored under the old
+keys for anyone. The maintainer confirmed on September 15, 2026 that losing a
+saved server address is acceptable for the move to the new app. There is no second
+free rename: `BrandIdentityTests` now pins the keys, asserts they are distinct,
+and fails if any drifts back to a former name. The twelve `romm-*` SwiftUI
+accessibility identifiers were renamed to `channel3-*` in lockstep with the UI
+tests that query them.
+
+`tools/make_screenshots.sh` in the website repo seeds the saved server address
+through this key, and was updated with it.
+
+**Verified September 15, 2026:** `channel3.games` serves `/`, `/support/` and
+`/privacy/` (200) with a working 404 and no occurrence of the old name or domain
+in any page; `www.channel3.games` 301s to the apex preserving path and query;
+`romm.games`, `www.romm.games` and `romm.games/img/*` 301 to `channel3.games`
+with the icon path returning an empty body rather than the isotipo; and the
+13 Worker unit tests pass.
+
+**Still open:** Email Routing for `support@channel3.games` is not configured in
+the zone, so the address the site and the legal package both advertise does not
+yet deliver. The Aptabase app is still named `romm5-web` in that dashboard (the
+key `A-US-1027083655` is unchanged and working). `channel3.games/source` and
+`channel3.games/legal/report`, which the legal package commits to, do not exist —
+both drafts are marked not-yet-published pending counsel and an undecided AGPL
+source-delivery route.
 
 ## Where the prototype is today
 

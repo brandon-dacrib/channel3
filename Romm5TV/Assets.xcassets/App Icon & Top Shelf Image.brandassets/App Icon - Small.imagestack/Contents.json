@@ -1,8 +1,0 @@
-{
-  "layers" : [
-    { "filename" : "Logo.imagestacklayer" },
-    { "filename" : "Background.imagestacklayer" }
-  ],
-  "info" : { "author" : "games.romm.romm5tv", "version" : 1 },
-  "properties" : { "canvasSize" : { "height" : 240, "width" : 400 } }
-}

@@ -1,4 +1,4 @@
-# End User License Agreement — romm5 (draft)
+# End User License Agreement — Bezel (draft)
 
 **Status:** draft for counsel review. **Not adopted, not submitted.**<br>
 **Purpose:** a custom EULA that subordinates itself to the bundled open-source licenses,
@@ -42,14 +42,14 @@ document was retrieved July 31, 2026.
 
 ## Draft
 
-**romm5 End User License Agreement**
+**Bezel End User License Agreement**
 
 **Effective date:** [DATE]
 
 ### 1. This agreement is with us, not Apple
 
 This agreement is between you and **Brandon Price** ("we", "us"), and not with Apple
-Inc. We, not Apple, are solely responsible for romm5 (the "Application") and its
+Inc. We, not Apple, are solely responsible for Bezel (the "Application") and its
 content. Apple has no obligation to furnish any maintenance or support for the
 Application.
 
@@ -162,7 +162,7 @@ Questions, complaints, or claims about the Application should be directed to:
 Brandon Price<br>
 **[POSTAL ADDRESS — required by Apple's minimum terms]**<br>
 **[TELEPHONE — required by Apple's minimum terms]**<br>
-**support@romm.games**
+**support@bezel.tv**
 
 ### 13. Governing law
 

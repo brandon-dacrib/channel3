@@ -15,8 +15,8 @@ bash Scripts/build-gambatte-core.sh
 bash Scripts/build-libretro-cores.sh
 
 xcodebuild \
-  -project Romm5TV.xcodeproj \
-  -scheme Romm5TV \
+  -project Bezel.xcodeproj \
+  -scheme Bezel \
   -configuration Release \
   -destination 'generic/platform=tvOS' \
   -derivedDataPath "$derived_data/device" \
@@ -24,28 +24,12 @@ xcodebuild \
   build
 
 xcodebuild \
-  -project Romm5TV.xcodeproj \
-  -scheme Romm5TV \
+  -project Bezel.xcodeproj \
+  -scheme Bezel \
   -configuration Debug \
   -destination "$simulator_destination" \
   -derivedDataPath "$derived_data/simulator" \
   CODE_SIGNING_ALLOWED=NO \
   test
 
-xcodebuild \
-  -project Romm5iOS.xcodeproj \
-  -scheme Romm5iOS \
-  -configuration Release \
-  -destination 'generic/platform=iOS' \
-  -derivedDataPath "$derived_data/ios-device" \
-  CODE_SIGNING_ALLOWED=NO \
-  build
 
-xcodebuild \
-  -project Romm5iOS.xcodeproj \
-  -scheme Romm5iOS \
-  -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath "$derived_data/ios-simulator" \
-  CODE_SIGNING_ALLOWED=NO \
-  build

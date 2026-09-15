@@ -1,4 +1,4 @@
-# romm5 legal package
+# Bezel legal package
 
 **Assembled:** July 31, 2026, at tvOS build 33<br>
 **Audience:** the maintainer's attorney, and the maintainer when preparing a submission<br>
@@ -19,7 +19,7 @@ external testers** while the source repository is still private.
 | 1st | [`counsel-brief.md`](counsel-brief.md) | The master memo: product facts, live exposure, priority-ordered issues, and the 13 questions that need answers |
 | 2nd | [`compliance-gap-register.md`](compliance-gap-register.md) | Every open gap at build 33, with severity, required evidence, and a remediation sequence |
 | 3rd | [`app-store-submission-pack.md`](app-store-submission-pack.md) | Every App Store Connect field with draft-final text, privacy labels, export compliance, age rating, review notes, and a guideline-by-guideline mapping |
-| 4th | [`trademark.md`](trademark.md) | The RomM permission request and the rebrand contingency — decision due before the App Store record is created |
+| 4th | [`trademark.md`](trademark.md) | The RomM permission request and the **executed** rebrand to Bezel — what the rename closed, and the isotipo/clearance items it did not |
 
 Draft user-facing documents, all unpublished:
 
@@ -43,9 +43,14 @@ Draft user-facing documents, all unpublished:
 3. **There is no in-app legal surface at all.** Licenses are copied into the app bundle
    where no user can reach them, which leaves both the copyleft notice duty and Apple's
    in-app privacy policy requirement unmet.
-4. **Brand exposure includes the bundle identifier**, which is permanently fixed once the
-   App Store record ships — making the RomM question time-critical rather than
-   deferrable.
+4. **Brand exposure included the bundle identifier**, which is permanently fixed once
+   the App Store record ships — which made the RomM question time-critical rather than
+   deferrable. **Largely resolved on September 14, 2026** by the rename from romm5 to
+   **Bezel**: the name, bundle identifier (`tv.bezel.atv`), domain (`bezel.tv`),
+   repository, and module names no longer use RomM's mark. Three brand items remain —
+   the app still displays RomM's isotipo as its logo (G19), "Bezel" itself was never
+   trademark-cleared (G20), and `bezel.tv` is not yet registered (G21). See
+   [`trademark.md`](trademark.md).
 
 ## Historical record — preserved, not current
 
@@ -68,7 +73,7 @@ this package builds on. They are not maintained against the current build.
   that opens or closes a gap.
 - [`privacy-policy.md`](privacy-policy.md), the nutrition labels in
   [`app-store-submission-pack.md`](app-store-submission-pack.md) §3,
-  `Romm5TV/App/PrivacyInfo.xcprivacy`, and [`../analytics.md`](../analytics.md) must
-  always agree. `Romm5TVTests/AnalyticsPrivacyTests.swift` enforces the code side.
+  `Bezel/App/PrivacyInfo.xcprivacy`, and [`../analytics.md`](../analytics.md) must
+  always agree. `BezelTests/AnalyticsPrivacyTests.swift` enforces the code side.
 - Apple sources cited throughout were retrieved **July 31, 2026**. Apple changes its
   terms without notice — re-verify on submission day and retain a dated copy.

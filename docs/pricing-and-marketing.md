@@ -1,8 +1,8 @@
-# romm5 Pricing and Go-to-Market Plan
+# Bezel Pricing and Go-to-Market Plan
 
 - **Research snapshot:** July 15, 2026
 - **Product:** Native iOS, iPadOS, and tvOS client for a user-owned RomM 5 server
-- **Commercial assumption:** romm5 supplies no games, firmware, or hosted RomM service
+- **Commercial assumption:** Bezel supplies no games, firmware, or hosted RomM service
 - **Status:** Working recommendation; App Review and trademark questions must be cleared before promising public availability
 
 > **Pricing decision (July 31, 2026): paid up front at US $14.99.** The maintainer chose
@@ -26,11 +26,11 @@
 
 ## Executive recommendation
 
-Launch romm5 as a **free native RomM library client** with a **$9.99 USD one-time “romm5 Play” non-consumable purchase**. The unlock should cover iPhone, iPad, and Apple TV through one universal purchase and include all playback, iOS/iPadOS persistent downloads, battery-save synchronization, and emulator systems added during the supported product lifetime. The message is:
+Launch Bezel as a **free native RomM library client** with a **$9.99 USD one-time “Bezel Play” non-consumable purchase**. The unlock should cover iPhone, iPad, and Apple TV through one universal purchase and include all playback, iOS/iPadOS persistent downloads, battery-save synchronization, and emulator systems added during the supported product lifetime. The message is:
 
 > One purchase. No ads. No subscription. Your server, your library.
 
-This is the best fit because generic emulation is already anchored at free to about $5, while romm5's paid value is the complete RomM workflow: simple device pairing, a native ten-foot Apple TV interface, play-on-demand, and saves that follow the user. A subscription is difficult to justify when the developer operates no ongoing cloud service, and a paid-up-front app prevents users from proving that their server, network, controller, and games are compatible.
+This is the best fit because generic emulation is already anchored at free to about $5, while Bezel's paid value is the complete RomM workflow: simple device pairing, a native ten-foot Apple TV interface, play-on-demand, and saves that follow the user. A subscription is difficult to justify when the developer operates no ongoing cloud service, and a paid-up-front app prevents users from proving that their server, network, controller, and games are compatible.
 
 The commercial plan is intentionally modest. RomM has a healthy enthusiast community, but GitHub interest is not the same as a large addressable market. Treat 1.0 as a sustainable enthusiast product, not a venture-scale launch. The first goal is 200 happy paying users and evidence that support load and App Review risk are manageable.
 
@@ -81,7 +81,7 @@ Job to be done:
 
 ### Positioning statement
 
-> romm5 is the native Apple companion for your RomM 5 server. Browse on iPhone, iPad, or Apple TV; press Play to fetch a game from your own library; and keep battery saves in sync—without ads, tracking, or a developer-hosted cloud.
+> Bezel is the native Apple companion for your RomM 5 server. Browse on iPhone, iPad, or Apple TV; press Play to fetch a game from your own library; and keep battery saves in sync—without ads, tracking, or a developer-hosted cloud.
 
 ### Claims to use and avoid
 
@@ -104,7 +104,7 @@ Avoid:
 
 US App Store prices below are a July 15, 2026 snapshot and will change.
 
-| Product | Current model | Strength relative to romm5 | Gap romm5 can own |
+| Product | Current model | Strength relative to Bezel | Gap Bezel can own |
 | --- | --- | --- | --- |
 | RomM web UI | Free/open source | Already connected to the user's complete server; in-browser play | Native tvOS focus, controller-first navigation, native core performance, and session artifact cleanup |
 | `romm-ios-app` | Open-source TestFlight beta | Native iOS library, downloads, and emulator work already exist | RomM 5-first contract, polished tvOS target, device-code pairing, and a defined commercial support promise |
@@ -115,7 +115,7 @@ US App Store prices below are a July 15, 2026 snapshot and will change.
 | [Provenance](https://apps.apple.com/us/app/provenance-app/id1596862805) | Free; Plus IAPs listed at $3.99/$39.99/$99.99 | Broad system support and cross-device/cloud ambitions | Large binary and mixed UI/support reviews; no RomM-native source of truth |
 | [Folium](https://apps.apple.com/us/app/folium/id6498623389) | $2.99 paid up front | Simple paid precedent for multi-system emulation | Buyers cannot evaluate first; current rating illustrates the cost of charging before compatibility and controls are polished |
 
-The conclusion is not that romm5 must be cheaper than every emulator. It must make clear that the buyer is paying for the **RomM-to-Apple experience**, not for an emulator core or any game content.
+The conclusion is not that Bezel must be cheaper than every emulator. It must make clear that the buyer is paying for the **RomM-to-Apple experience**, not for an emulator core or any game content.
 
 ## Pricing models considered
 
@@ -141,7 +141,7 @@ Advantages: recurring maintenance revenue and a natural way to fund ongoing new 
 
 Problems: weak value justification without a hosted service, subscription fatigue, a poor fit with RomM's self-hosted culture, and aggressive free competitors. A subscription also creates ongoing entitlement and customer-support obligations.
 
-**Decision: do not launch with a subscription. Reconsider only if romm5 later operates a real recurring service with material ongoing costs.**
+**Decision: do not launch with a subscription. Reconsider only if Bezel later operates a real recurring service with material ongoing costs.**
 
 ### 4. Fully free with tips/sponsorship
 
@@ -162,9 +162,9 @@ Problems: unreliable funding for App Review work, multi-device testing, and long
 - View support status for each ROM and run a controller-readiness check.
 - Restore prior purchases and view a clear explanation of what Play unlocks.
 
-### romm5 Play — $9.99 once
+### Bezel Play — $9.99 once
 
-- Play every emulator system that the installed romm5 version supports.
+- Play every emulator system that the installed Bezel version supports.
 - Apple TV play-on-demand and automatic ROM/preparation-artifact cleanup.
 - Persistent user-managed downloads on iPhone/iPad.
 - Battery-save synchronization and continue-playing workflow.
@@ -374,7 +374,7 @@ Do not pay for:
 
 Apple currently permits retro console and PC emulator apps to offer game downloads, but makes the app developer responsible for the downloaded software. Guideline 4.7 also includes privacy, objectionable-content controls, an index with universal links, metadata, and age-restriction requirements ([App Review Guidelines §4.7](https://developer.apple.com/app-store/review/guidelines/#third-party-software)).
 
-A dynamic library on an arbitrary private RomM server does not map neatly to the universal-link and catalog rules. Existing emulators that import user files show that user-supplied ROMs can be accepted, but romm5's direct server download is a materially different review fact. Do not assume another emulator's approval guarantees romm5's approval.
+A dynamic library on an arbitrary private RomM server does not map neatly to the universal-link and catalog rules. Existing emulators that import user files show that user-supplied ROMs can be accepted, but Bezel's direct server download is a materially different review fact. Do not assume another emulator's approval guarantees Bezel's approval.
 
 Mitigation:
 
@@ -393,7 +393,7 @@ Mitigation: distribute no games/BIOS, link to no ROM download sites, use license
 
 ### 3. RomM name and affiliation
 
-The working name “romm5” may imply official status. Open-source code licensing does not automatically grant trademark or branding rights.
+The working name “Bezel” may imply official status. Open-source code licensing does not automatically grant trademark or branding rights.
 
 Mitigation: obtain written permission, use a distinct icon and developer identity, and display “third-party client” unless formally adopted by the RomM project. Keep a rename option ready before App Store record creation.
 
@@ -405,7 +405,7 @@ Mitigation: ship no core until its license row has an owner, exact version/commi
 
 ### 5. Free competition and price anchoring
 
-Users can play many of the same systems in Delta, RetroArch, PPSSPP, or Provenance for free. A single-system romm5 release can look expensive if the App Store page leads with emulation.
+Users can play many of the same systems in Delta, RetroArch, PPSSPP, or Provenance for free. A single-system Bezel release can look expensive if the App Store page leads with emulation.
 
 Mitigation: lead with RomM and Apple TV, keep browsing free, make saves and play-on-demand reliable, and sell one lifetime workflow unlock rather than core packs.
 
@@ -460,6 +460,6 @@ Mitigation: preserve unsynced saves, show explicit durable/pending/failed states
 
 ## Bottom line
 
-romm5 should not try to win “best emulator per dollar.” It should be the easiest and most trustworthy way for an existing RomM user to turn Apple devices—especially Apple TV—into one coherent play surface. A free library client plus a $9.99 lifetime universal Play unlock matches that value, keeps setup risk out of the purchase decision, and respects a self-hosted audience's dislike of ads and subscriptions.
+Bezel should not try to win “best emulator per dollar.” It should be the easiest and most trustworthy way for an existing RomM user to turn Apple devices—especially Apple TV—into one coherent play surface. A free library client plus a $9.99 lifetime universal Play unlock matches that value, keeps setup risk out of the purchase decision, and respects a self-hosted audience's dislike of ads and subscriptions.
 
 The two conditions that can overturn this recommendation are external: inability to secure clean branding/core rights, or App Review applying Guideline 4.7 in a way that makes private-server ROM downloads impractical. Preserve a free library-only App Store release as the fallback while those questions are tested.

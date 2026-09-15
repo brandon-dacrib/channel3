@@ -42,7 +42,7 @@ def snapshot(repo, destination, revision):
 def main():
     root = Path.cwd()
     revision = git(root, "rev-parse", sys.argv[1] if len(sys.argv) > 1 else "HEAD")
-    name = sys.argv[2] if len(sys.argv) > 2 else f"romm5-source-{revision[:12]}"
+    name = sys.argv[2] if len(sys.argv) > 2 else f"bezel-source-{revision[:12]}"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise SystemExit("Release name must be a filename, not a path.")
     if revision != git(root, "rev-parse", "HEAD"):
@@ -51,7 +51,7 @@ def main():
         raise SystemExit("Refusing to package a dirty working tree.")
     if any(line[:1] in "-+U" for line in git(root, "submodule", "status", "--recursive").splitlines()):
         raise SystemExit("Initialize matching submodules before packaging.")
-    resolved = json.loads((root / "Romm5TV.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
+    resolved = json.loads((root / "Bezel.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
     sdk = Path(os.environ.get("SOURCE_PACKAGE_CHECKOUT", str(root / ".build/DerivedData/SourcePackages/checkouts/aptabase-swift")))
     pins = resolved["pins"]
     if len(pins) != 1 or pins[0]["identity"] != "aptabase-swift":
@@ -65,7 +65,7 @@ def main():
     manifest = output / f"{name}.manifest.json"
     if archive.exists() or manifest.exists():
         raise SystemExit("Refusing to overwrite existing release artifacts.")
-    with tempfile.TemporaryDirectory(prefix="romm5-source-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="bezel-source-") as temporary:
         exported = Path(temporary) / name
         snapshot(root, exported, revision)
         snapshot(sdk, exported / ".source-dependencies/aptabase-swift", sdk_revision)

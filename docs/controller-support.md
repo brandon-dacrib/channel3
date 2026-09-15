@@ -1,9 +1,15 @@
 # Controller support plan
 
-**Scope:** romm5 on iOS, iPadOS, and tvOS 18.0 or later\
+**Scope:** Bezel on tvOS 18.0 or later\
 **First playable systems:** Game Boy and Game Boy Color\
 **Status:** implementation plan; decisions marked "open" require a device spike\
 **Research snapshot:** July 15, 2026
+
+> **Renamed and descoped, September 14, 2026.** The project was renamed from
+> romm5 to **Bezel** (website bezel.tv) and iOS/iPadOS support was dropped;
+> Apple TV is the only supported platform. iPhone/iPad requirements and
+> acceptance criteria below are retained as historical record and are no
+> longer in scope.
 
 ## Recommendation
 
@@ -14,7 +20,7 @@ Build controller support once in `EmulatorKit`, behind a small normalized Game B
 - On iPhone and iPad, always provide touch controls and make a physical controller optional.
 - On Apple TV, require an eligible physical controller before downloading or launching a GB/GBC ROM. The Siri Remote navigates the library and pause menu and can always open the pause/exit control plane, but it is not a promised gameplay controller.
 - Use UIKit/tvOS focus routing for app and pause-menu UI, and raw GameController input only while gameplay owns input. A state machine must switch those paths atomically.
-- Respect Apple's system-level and per-app controller remapping first, then apply romm5's system/action mapping. Store romm5 mappings by controller family, not by an undocumented hardware identifier.
+- Respect Apple's system-level and per-app controller remapping first, then apply Bezel's system/action mapping. Store Bezel mappings by controller family, not by an undocumented hardware identifier.
 - Pause and neutralize input on disconnect, interruption, or ownership change. Never auto-resume merely because a controller reconnects.
 
 Apple's current Game Controller framework supports MFi, console controllers, and platform-specific inputs, exposes connections through `GCController`, and supports polling or callbacks through controller profiles ([Game Controller](https://developer.apple.com/documentation/gamecontroller), [Discovering game controllers](https://developer.apple.com/documentation/gamecontroller/discovering-game-controllers), [Handling input events](https://developer.apple.com/documentation/gamecontroller/handling-input-events)).
@@ -59,7 +65,7 @@ The code must not encode the single-player limit into the core protocol: use a p
 
 Apple documents Extended, Micro, and Directional profiles through `GCSupportedGameControllers`; Directional represents the second-generation Siri Remote and Micro the first generation ([supported profile key](https://developer.apple.com/documentation/bundleresources/information-property-list/gcsupportedgamecontrollers)). Apple's current Apple TV guide explicitly lists DualShock 4, DualSense, Bluetooth Xbox, Xbox Elite Series 2, Xbox Adaptive, and MFi-compatible controllers, and documents controller profiles and Buddy Controller ([Use a game controller on Apple TV 4K](https://support.apple.com/guide/tv/use-a-game-controller-atvbc9f8f810/tvos)). Apple separately lists current supported [PlayStation controllers](https://support.apple.com/en-us/111100) and [Xbox controllers](https://support.apple.com/en-ca/111101).
 
-"Supported" in romm5 means the connected object exposes the profile and semantic elements needed by the current mapping. It does not mean every optional feature of the hardware works. Apple's own guidance notes that support for lights, audio jacks, and other features varies by controller and app ([wireless controller guidance](https://support.apple.com/en-ie/111099)).
+"Supported" in Bezel means the connected object exposes the profile and semantic elements needed by the current mapping. It does not mean every optional feature of the hardware works. Apple's own guidance notes that support for lights, audio jacks, and other features varies by controller and app ([wireless controller guidance](https://support.apple.com/en-ie/111099)).
 
 ## Target configuration
 
@@ -71,7 +77,7 @@ Provisional profile order:
 2. `DirectionalGamepad` on the tvOS target
 3. `MicroGamepad` on the tvOS target
 
-`ExtendedGamepad` is the only gameplay-eligible profile. The remote profiles declare the tvOS control-plane behavior; code must still reject them during gameplay claiming. Do not set `GCSupportsMultipleMicroGamepads` unless testing proves that romm5 needs to distinguish the physical Siri Remote from the Control Center Remote. Apple defines that key specifically to split those devices ([Game Controller configuration keys](https://developer.apple.com/documentation/gamecontroller)).
+`ExtendedGamepad` is the only gameplay-eligible profile. The remote profiles declare the tvOS control-plane behavior; code must still reject them during gameplay claiming. Do not set `GCSupportsMultipleMicroGamepads` unless testing proves that Bezel needs to distinguish the physical Siri Remote from the Control Center Remote. Apple defines that key specifically to split those devices ([Game Controller configuration keys](https://developer.apple.com/documentation/gamecontroller)).
 
 Do not recommend a controller in iOS App Store metadata: touch is a complete alternative. Revalidate tvOS store metadata in the release spike. Apple's current `GCRequiresControllerUserInteraction` reference describes iOS recommendation and visionOS requirement, while the current HIG still discusses a tvOS Controller Required badge; this documentation mismatch is an explicit release question ([property-list reference](https://developer.apple.com/documentation/bundleresources/information-property-list/gcrequirescontrolleruserinteraction), [Game controls HIG](https://developer.apple.com/design/human-interface-guidelines/game-controls)).
 
@@ -182,7 +188,7 @@ At Play preflight:
 2. If exactly one is eligible, show it as selected.
 3. On iOS/iPadOS, prefer an attached eligible controller; otherwise prefer the most recently active eligible controller.
 4. If several are eligible on tvOS, show "Press any button on the controller you want to use." Do not let a Siri Remote claim gameplay.
-5. Assign the claimed controller `playerIndex = .index1`; set unused controllers to `.indexUnset` when romm5 no longer uses them.
+5. Assign the claimed controller `playerIndex = .index1`; set unused controllers to `.indexUnset` when Bezel no longer uses them.
 6. Begin the tvOS ROM download only after a controller is ready. This avoids acquiring a session ROM the user cannot play.
 
 Apple defines `playerIndex` as the player association and notes that it can illuminate the corresponding controller LED ([`playerIndex`](https://developer.apple.com/documentation/gamecontroller/gccontroller/playerindex)). `GCController.current` may inform the initial suggestion, but an explicit claim wins.
@@ -193,7 +199,7 @@ Apple defines `playerIndex` as the player association and notes that it can illu
 - Unassigned controllers may navigate UI only when the UI owns input; they cannot inject gameplay or steal ownership.
 - A new connection never replaces the active controller automatically.
 - A "Change Controller" pause-menu action neutralizes the old owner, clears its player index, then enters claim mode.
-- Buddy Controller is accepted as the logical controller the OS presents. romm5 must not try to split or independently assign its paired physical devices.
+- Buddy Controller is accepted as the logical controller the OS presents. Bezel must not try to split or independently assign its paired physical devices.
 
 Apple TV currently supports up to four Bluetooth game controllers, but only one when a Bluetooth audio accessory is also in use, so multi-controller assumptions must be tested with audio routes ([Apple wireless-controller guidance](https://support.apple.com/en-ie/111099)).
 
@@ -251,7 +257,7 @@ The remote is always sufficient to browse, start pairing, cancel download, opera
 - Exit is a focusable menu command, not a double-Back shortcut.
 - Press-and-hold Back and the TV/Home button remain system behaviors.
 
-Apple's current remote HIG explicitly recommends that Back open an in-game pause menu during active gameplay and that Back close that menu and resume; it also reserves press-and-hold Back for returning Home ([Remotes HIG](https://developer.apple.com/design/human-interface-guidelines/remotes)). The second-generation remote can appear as a `GCDirectionalGamepad`, but romm5 uses that only for the control plane ([second-generation Siri Remote integration](https://developer.apple.com/documentation/gamecontroller/letting-players-use-their-second-generation-siri-remote-as-a-game-controller)).
+Apple's current remote HIG explicitly recommends that Back open an in-game pause menu during active gameplay and that Back close that menu and resume; it also reserves press-and-hold Back for returning Home ([Remotes HIG](https://developer.apple.com/design/human-interface-guidelines/remotes)). The second-generation remote can appear as a `GCDirectionalGamepad`, but Bezel uses that only for the control plane ([second-generation Siri Remote integration](https://developer.apple.com/documentation/gamecontroller/letting-players-use-their-second-generation-siri-remote-as-a-game-controller)).
 
 ## Remapping and persistence
 
@@ -260,7 +266,7 @@ Apple's current remote HIG explicitly recommends that Back open an in-game pause
 There are two mapping layers:
 
 1. **System customization.** Respect global and per-app controller profiles configured in iOS/iPadOS/tvOS Settings. Do not attempt to reverse or silently override them.
-2. **romm5 mapping.** Convert the semantic GameController elements received after system customization into emulator actions.
+2. **Bezel mapping.** Convert the semantic GameController elements received after system customization into emulator actions.
 
 GameController exposes `hasRemappedElements`, physical-to-alias lookup, and `GCControllerUserCustomizationsDidChange`; Apple instructs apps to update their UI when customization changes ([`GCPhysicalInputProfile`](https://developer.apple.com/documentation/gamecontroller/gcphysicalinputprofile), [customization notification](https://developer.apple.com/documentation/gamecontroller/gccontrollerusercustomizationsdidchangenotification)). On that notification, pause if playing, neutralize state, rebuild displayed glyphs/mapping resolution, and ask the user to Resume. This prevents a held control from changing meaning mid-frame.
 
@@ -287,7 +293,7 @@ The remapping screen must:
 - Capture one input at a time only after all controls are released.
 - Detect conflicts and offer Swap, Replace, or Cancel.
 - Require bindings for all eight GB controls before saving.
-- Preserve at least one accessible path to Pause/Menu. On tvOS the Siri Remote Back action is a fixed escape path; it is not remappable by romm5.
+- Preserve at least one accessible path to Pause/Menu. On tvOS the Siri Remote Back action is a fixed escape path; it is not remappable by bezel.
 - Never offer Home/logo as a binding.
 - Show action names plus device-appropriate symbols/labels, not color alone.
 - Provide Test Mapping without launching a ROM and Reset to Defaults.
@@ -306,7 +312,7 @@ Apple recommends matching the connected controller's labeling scheme and provide
 - Touch controls use at least 44-by-44-point frequent targets, visible pressed state, and optional sound/haptic feedback. Offer left-handed layout, opacity, size, and position adjustments. Apple recommends at least 44-by-44 points for frequent touch controls and visible/tactile press feedback ([Game controls HIG](https://developer.apple.com/design/human-interface-guidelines/game-controls)).
 - Keep system-level UI reachable with Switch Control. Apple's accessibility guidance notes that Switch Control can use separate hardware or game controllers, and advises familiar, consistent interactions ([Accessibility HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - Add text beside unfamiliar glyphs in setup and recovery screens. Do not assume a user can identify a control by symbol, color, vibration, or audio alone.
-- Accessibility acceptance applies to romm5 UI and control configuration. Do not claim that arbitrary emulated game content itself is VoiceOver-accessible.
+- Accessibility acceptance applies to Bezel UI and control configuration. Do not claim that arbitrary emulated game content itself is VoiceOver-accessible.
 
 ## Testing strategy
 
@@ -316,7 +322,7 @@ Unit-test without hardware using protocol fakes and captured normalized fixtures
 
 - Eligibility for extended, directional, micro, virtual-touch, missing-profile, and missing-element controllers.
 - Default mappings for each layout family and schema migration/reset.
-- System-remap plus romm5-remap composition.
+- System-remap plus bezel-remap composition.
 - D-pad/thumbstick priority, dead zone, impossible opposite-direction neutralization, and pressed-edge behavior.
 - Ownership state transitions, including duplicate/out-of-order lifecycle events.
 - Claiming, player-index release, owner replacement, and unassigned-controller isolation.
@@ -348,7 +354,7 @@ For every representative controller, cover:
 1. Connected before launch, connected at preflight, disconnected during play, reconnected, forgotten/unpaired, and powered off.
 2. Multiple eligible controllers and deliberate Player 1 claiming.
 3. Library navigation, game download preflight, playing, pause-menu navigation, remapping, exit, and focus restoration.
-4. System default mapping, system per-app mapping, romm5 custom mapping, and both layers together.
+4. System default mapping, system per-app mapping, Bezel custom mapping, and both layers together.
 5. Background/foreground, Control Center/system overlay, sleep/wake, audio interruption, and twenty launch/exit cycles.
 6. Thirty-minute gameplay soak with no stuck input, duplicate action, handler leak, focus leak, save corruption, or continuing play after disconnect.
 
@@ -432,7 +438,7 @@ Controller support is complete for the first playable release only when all of t
 - In all routing states, one physical press is delivered to either UI focus or emulator input, never both.
 - Default mappings make all eight GB inputs and Pause available without a chord or hold.
 - App prompts reflect system remapping and the active controller's labels/glyphs.
-- romm5 mappings survive relaunch, migrate safely, reset cleanly, and never rely on controller object identity.
+- Bezel mappings survive relaunch, migrate safely, reset cleanly, and never rely on controller object identity.
 - Disconnect/background/ownership change pauses, clears every pressed bit, flushes the battery save, and never auto-resumes.
 - Resume does not leak the selecting press into the emulated game.
 - An unassigned second controller cannot affect gameplay or steal ownership.
@@ -447,7 +453,7 @@ Controller support is complete for the first playable release only when all of t
 | tvOS focus and direct input both receive an event | Accidental navigation or duplicate gameplay action | C0 physical-device gate; single ownership state; `GCEventViewController` routing tests |
 | Remote behavior differs by generation or Control Center Remote | User loses pause/exit path | Test each available category; Back is mandatory path; remote is never gameplay owner |
 | Controller reconnect lacks stable identity | Wrong device silently takes Player 1 | Session-only descriptors; explicit press-to-claim; never persist object/vendor identity |
-| System and romm5 mappings compose unexpectedly | Prompts/actions disagree | Observe customization changes; pause/neutralize; resolver tests; physical per-app-remap matrix |
+| System and Bezel mappings compose unexpectedly | Prompts/actions disagree | Observe customization changes; pause/neutralize; resolver tests; physical per-app-remap matrix |
 | Bluetooth audio reduces Apple TV controller capacity | Multi-device setup fails | Single-player v1; include Bluetooth-audio case; show actionable system guidance |
 | Callback/thread race leaves stuck input | Uncontrolled movement or core instability | Coherent snapshots/atomic bitset; neutralize on every transition; lifecycle fuzzing |
 | SwiftUI host obscures UIKit first-responder/focus behavior | Remote/controller cannot navigate overlay | Isolate UIKit gameplay host; C0 proof before production integration |
@@ -459,7 +465,7 @@ Controller support is complete for the first playable release only when all of t
 
 1. Does the current tvOS App Store submission flow expose a reliable "controller required" declaration despite the current property-list documentation omitting a tvOS platform key? Resolve in C0/App Store Connect before release metadata is frozen.
 2. Should tvOS Play/Pause duplicate Back as Pause, or retain a secondary behavior? Default to duplicate Pause only after remote-generation testing.
-3. Does the Touch Controller framework offer enough visual/layout control for romm5, or should the mobile target use a custom SwiftUI/UIKit overlay?
+3. Does the Touch Controller framework offer enough visual/layout control for Bezel, or should the mobile target use a custom SwiftUI/UIKit overlay?
 4. What left-thumbstick dead zone feels correct across the qualification devices? Start at 0.5 and decide from the device spike.
 5. Should app-level mappings be shared by GB and GBC as one family (recommended) or separate them before persistence ships?
 6. Which non-console MFi/attached controller and accessibility hardware will be continuously available in CI/device-lab rotation?

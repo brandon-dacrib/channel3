@@ -3,13 +3,36 @@
 ## September 12, 2026 engineering update (build 35)
 
 September 13 owner follow-up: repository visibility stays private pending history
-review. Public support/privacy/security contact is support@romm.games. G8 now has
+review. Public support/privacy/security contact is support@bezel.tv. G8 now has
 maintainer-reported permission on Discord; preserve the actual message and verify
 scope. Six-month Aptabase retention is tentative and conflicts with the provider's
 published up-to-five-year period, so no shorter deletion promise is made.
 
 This update takes precedence over the historical findings below. External
 TestFlight and App Store remain blocked under the repository's standing rule.
+
+## September 14, 2026 rebrand update (Bezel)
+
+The product was renamed from **romm5** to **Bezel** and the iOS/iPadOS target was
+dropped. This changes the brand items below and takes precedence over them:
+
+- **G8 narrows to the isotipo.** The name, bundle identifier (`tv.bezel.atv`), domain
+  (`bezel.tv`), repository (`bezel-tv`), and module names no longer use RomM's mark, so
+  the reported Discord permission only needs to cover the **logo** and commercial
+  distribution carrying it. Preserving the message is still required.
+- **A new brand gap, G19, replaces the old urgency:** the app still ships and displays
+  RomM's 5.0.0 isotipo as its logo, now under an unrelated product name. See
+  [`trademark.md`](trademark.md) for the full position.
+- **A new gap, G20: "Bezel" has not been trademark-cleared.** The rename adopted the name
+  without the USPTO TESS / App Store search that `trademark.md` §3.1 required as a
+  precondition, and "Bezel" is a common term in consumer electronics.
+- **A new App Store Connect record is required.** `tv.bezel.atv` cannot be applied to the
+  existing `games.romm.romm5` record, so build 37 and its TestFlight history do not carry
+  over, and current testers must re-pair.
+- **`bezel.tv` is not registered yet** (purchase expected September 15, 2026). Every
+  `support@bezel.tv` address and `https://bezel.tv/...` URL in this package — including
+  the public contact commitment above and the privacy policy's hosting location — is a
+  dead reference until it completes. This blocks G2/G3-adjacent publication promises.
 See [`../distribution-readiness.md`](../distribution-readiness.md).
 
 - G3: offline in-app privacy/legal/provenance browsing is implemented, including
@@ -24,7 +47,7 @@ See [`../distribution-readiness.md`](../distribution-readiness.md).
 - G1/G4: remain open. Source export now includes the SDK and shallow Git metadata;
   a build-35 archive and hash manifest are staged as a private draft release.
   Public archives and a final independent rebuild remain pending. The policy still
-  needs retention verification and publication; contact is support@romm.games.
+  needs retention verification and publication; contact is support@bezel.tv.
 - G18: build 35's signed archive passed the exact 24-framework allowlist check,
   signature validation, and legal checksum verification. The retained
   `archive-inventory-e99828c.json` lists all 209 app files with hashes, including
@@ -53,14 +76,14 @@ does not block other work.
 
 | ID | Gap | Sev | Evidence needed to close | Owner |
 | --- | --- | --- | --- | --- |
-| **G1** | **Corresponding Source is not available for binaries already distributed.** Builds 27, 28, 29, and 33 went to external TestFlight testers; `github.com/brandon-dacrib/romm5` is private; no source archive, notice set, or written offer accompanied any of them | **S1** | Counsel's cure instruction; a chosen route from [`source-and-licenses.md`](source-and-licenses.md) §2; published archives verified from a logged-out browser; the build→commit map already retained | Counsel, then maintainer |
+| **G1** | **Corresponding Source is not available for binaries already distributed.** Builds 27, 28, 29, and 33 went to external TestFlight testers; `github.com/brandon-dacrib/bezel-tv` is private; no source archive, notice set, or written offer accompanied any of them | **S1** | Counsel's cure instruction; a chosen route from [`source-and-licenses.md`](source-and-licenses.md) §2; published archives verified from a logged-out browser; the build→commit map already retained | Counsel, then maintainer |
 | **G2** | **Apple's mandatory terms vs. GPL/AGPL "further restrictions"** — unresolved, and Apple's Minimum Terms *require* the non-transferable grant, so a custom EULA cannot remove it | **S2** | Written opinion, or App Store distribution exceptions from every affected rightsholder | Counsel |
 | **G3** | **No in-app legal surface.** `Legal/` is embedded in the bundle but nothing displays it; a tvOS user cannot open bundle files. This defeats both the copyleft notice duty and Guideline 5.1.1(i)'s in-app privacy policy requirement | **S1/S2** | A Settings → Legal screen rendering licenses, source URL, and privacy policy. Spec in [`source-and-licenses.md`](source-and-licenses.md) §4 | Maintainer |
 | **G4** | **No privacy policy exists** at any URL, while analytics have shipped since build ~15 including to external testers | **S1/S2** | [`privacy-policy.md`](privacy-policy.md) finalized and published; URL entered in App Store Connect | Maintainer, counsel review |
 | **G5** | **Analytics default to ON with no consent prompt.** Guideline 5.1.1(ii) requires consent for usage data "even if such data is considered to be anonymous"; GDPR applies to EU testers already receiving builds | **S1/S2** | Counsel's consent decision, then either a first-run opt-in or a default-off toggle, with the policy and labels updated to match | Counsel, then maintainer |
 | **G6** | **Combined work vs. mere aggregation unresolved**, so GPL-2.0-only ↔ GPLv3/AGPLv3 compatibility is unresolved | **S2** | Written separateness conclusion, or compatible permissions for every combination | Counsel |
 | **G7** | **GPLv3 §6 Installation Information** unresolved for six GPLv3-family cores and the AGPLv3 app on a signed Apple platform | **S2** | Written conclusion; if required, reproducible installation information — which Apple's model may make impossible | Counsel |
-| **G8** | **RomM permission reported on Discord; grant evidence and scope not yet retained** | **S2** | Preserve the message and check coverage against [`trademark.md`](trademark.md) §2.1, including name, isotipo, bundle ID, domain, and distribution | Maintainer |
+| **G8** | **RomM permission reported on Discord; grant evidence and scope not yet retained.** Narrowed by the September 14, 2026 rebrand to the isotipo and commercial distribution carrying it | **S2** | Preserve the message and check coverage against [`trademark.md`](trademark.md) §2.1 | Maintainer |
 | **G9** | **Notice closure incomplete.** Filename-based discovery misses source-header-only notices — Gearsystem's `miniz.c` (MIT) and bsnes's libco (ISC) confirmed | **S2** | A notice set generated from the final build manifest and reconciled against [`../compiled-license-closure.md`](../compiled-license-closure.md) | Maintainer |
 | **G10** | **FCEUmm has no `LibretroCores/*-core.json` manifest** while the other 23 cores do — one bundled core is missing from the machine-readable provenance inventory | **S3** | Add the manifest with repository, commit `afe65ef1b4328c0bf2df05fb47a6b31a45bccf47`, license, systems, and Apple outputs | Maintainer |
 | **G11** | **Release-final SBOM does not exist.** The closure evidence is ignored build-log output, not a manifest generated from the signed archive | **S2** | Machine-readable compiler/linker/resource/framework manifests from a clean final build, hashed and archived with the source release | Maintainer |
@@ -71,6 +94,9 @@ does not block other work.
 | **G16** | **App-code ownership not declared.** Two git identities (both the maintainer), no contributor declaration, AI-assisted authorship not characterized | **S3** | Signed ownership declaration, if dual licensing is pursued | Counsel + maintainer |
 | **G17** | **External TestFlight record never checked** against Apple's requirements — beta description, feedback email, privacy policy URL, per-build export compliance | **S3** | Verified App Store Connect record | Maintainer |
 | **G18** | **Signed-archive absence proof for removed cores** never captured — no archive-level search confirming Snes9x and Genesis Plus GX are truly gone from a shipped build | **S3** | Archive inventory, framework list, and hashes for the submitted build | Maintainer |
+| **G19** | **The app still uses RomM's 5.0.0 isotipo as its own logo**, now under the unrelated product name Bezel. `RommIsotipo.imageset` ships and is displayed by `LibraryView.swift` and `ServerConnectionView.swift`; the layered tvOS icon stack is built on it. Guideline 5.2.1 applies, and the mark under a different product name reads as a claim of affiliation | **S2** | An original logo replacing the isotipo and its icon stack, or a written grant covering exactly this use ([`trademark.md`](trademark.md) §2.1) | Maintainer |
+| **G20** | **"Bezel" was adopted without a trademark clearance search**, which [`trademark.md`](trademark.md) §3.1 required before adopting any name. It is a common term in consumer electronics and watchmaking, so it is both weakly distinctive and plausibly already in use | **S2** | USPTO TESS and App Store searches, plus counsel's clearance, before the App Store Connect record is created — the name freezes with it | Counsel + maintainer |
+| **G21** | **`bezel.tv` is not registered** (expected September 15, 2026), so every `support@bezel.tv` contact and `https://bezel.tv/...` URL published in this package is currently dead — including the public support/privacy/security contact and the privacy-policy hosting location | **S2** | Domain registered, mailbox live, and the committed URLs actually resolving before any of them is published or submitted | Maintainer |
 
 ## Closed since the build-11 register
 
@@ -102,10 +128,13 @@ Ordered by what unblocks the most, not by difficulty.
    review server, screenshots, and store copy are all wasted work if the answer is
    Option B in [`counsel-brief.md`](counsel-brief.md) §7.
 
-**In parallel — brand, because of the deadline (G8)**
+**In parallel — brand (G8, G19, G20)**
 
-5. Send the RomM permission request with a 30-day deadline; prepare the rebrand.
-   The bundle identifier freezes at App Store record creation.
+5. The rebrand to Bezel is done, which removes the bundle-identifier deadline that made
+   this urgent. What is left: commission an original logo to close G19 (preferred over
+   sending the narrowed isotipo request — see [`trademark.md`](trademark.md) §4), run the
+   `Bezel` clearance search to close G20, register `bezel.tv`, and create the new App
+   Store Connect record for `tv.bezel.atv`.
 
 **Then — engineering cleanup (G3, G9, G10, G11)**
 

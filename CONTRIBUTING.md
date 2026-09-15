@@ -1,21 +1,21 @@
-# Contributing to romm5
+# Contributing to Bezel
 
-romm5 is an independent RomM client and an experimental tvOS emulator frontend.
+Bezel is an independent RomM client and an experimental tvOS emulator frontend.
 The iOS/iPadOS target is currently a shell. Start with README.md and
 docs/current-status.md for supported behavior and qualification limits.
 
 ## Development
 
 Clone with `git clone --recurse-submodules`. Install Xcode and its tvOS SDK,
-the Apple TV Simulator runtime, and XcodeGen for the generated iOS project.
-Run `swift test --package-path Packages/Romm5Shared` for shared logic and
+and the Apple TV Simulator runtime.
+Run `swift test --package-path Packages/BezelShared` for shared logic and
 `bash Scripts/ci-build.sh` for the full Apple build/test workflow.
 Core builds clean their vendor source trees: use a disposable checkout and
 preserve any local core work in a patch before invoking them.
 
 Keep changes focused and include regression coverage for behavior changes.
 Update relevant documentation and the status record. Add Swift app files to the
-tvOS Xcode project; edit `project-ios.yml` and regenerate for iOS. See
+tvOS Xcode project. See
 docs/release-workflow.md for the maintainer's signing, build-number, and internal
 TestFlight process. Contributors do not need distribution credentials.
 

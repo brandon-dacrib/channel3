@@ -1,0 +1,2329 @@
+import EmulatorKit
+import BezelAPI
+import BezelDomain
+import SwiftUI
+
+public enum LibraryBrowsePresentation: Equatable {
+    case loading
+    case games
+    case empty
+    case failed(String)
+}
+
+public func libraryBrowsePresentation(
+    state: LibraryBrowseState,
+    hasResults: Bool
+) -> LibraryBrowsePresentation {
+    switch state {
+    case .idle, .loading: .loading
+    case .loaded: hasResults ? .games : .empty
+    case let .failed(message): .failed(message)
+    }
+}
+
+/// Pure bookkeeping for the library's Search screen.
+///
+/// The Apple TV keyboard reports one text change per key, so a naive screen
+/// spends a round trip to RomM — and an empty grid — on every letter. This
+/// planner answers as much of each keystroke as it can from results already on
+/// screen: an exact repeat of a term typed earlier, or the results of a shorter
+/// prefix of it narrowed locally. Only what it cannot answer becomes a request.
+public struct LibrarySearchPlanner {
+    public enum Plan: Equatable {
+        /// The term is empty. Clear the grid and go back to the resting state.
+        case clear
+        /// Answered entirely from memory — no request, no spinner.
+        case cached([RomMGame])
+        /// The server has to be asked. `provisional` is what to show while the
+        /// request is in flight: the closest cached prefix narrowed to the new
+        /// term. It is exact whenever that prefix's page was not truncated, and
+        /// it is replaced by the authoritative response either way.
+        case fetch(term: String, provisional: [RomMGame])
+    }
+
+    private var cache: [String: [RomMGame]] = [:]
+    /// Least-recently-used first, so eviction drops the oldest term.
+    private var recency: [String] = []
+    private let capacity: Int
+
+    public init(capacity: Int = 32) {
+        self.capacity = capacity
+    }
+
+    /// Terms are matched case- and whitespace-insensitively so "Zelda ",
+    /// "zelda", and "ZELDA" share one cache entry and one request.
+    public static func key(for term: String) -> String {
+        term.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    public mutating func plan(for term: String) -> Plan {
+        let key = Self.key(for: term)
+        guard !key.isEmpty else { return .clear }
+        if let hit = cache[key] {
+            touch(key)
+            return .cached(hit)
+        }
+        return .fetch(term: key, provisional: narrowedFromPrefix(of: key))
+    }
+
+    public mutating func record(_ games: [RomMGame], for key: String) {
+        guard !key.isEmpty else { return }
+        cache[key] = games
+        touch(key)
+        while recency.count > capacity, let oldest = recency.first {
+            recency.removeFirst()
+            cache.removeValue(forKey: oldest)
+        }
+    }
+
+    public mutating func reset() {
+        cache.removeAll()
+        recency.removeAll()
+    }
+
+    /// Every match for `key` is also a match for any prefix of it, so the
+    /// longest cached prefix is the tightest local answer available.
+    private func narrowedFromPrefix(of key: String) -> [RomMGame] {
+        let prefix = cache.keys
+            .filter { $0.count < key.count && key.hasPrefix($0) }
+            .max { $0.count < $1.count }
+        guard let prefix, let games = cache[prefix] else { return [] }
+        return games.filter { Self.matches($0, key) }
+    }
+
+    /// Mirrors what RomM's `search_term` matches on: the game's name and the
+    /// name of the file it came from.
+    static func matches(_ game: RomMGame, _ key: String) -> Bool {
+        game.displayName.lowercased().contains(key)
+            || game.fileName.lowercased().contains(key)
+    }
+
+    private mutating func touch(_ key: String) {
+        recency.removeAll { $0 == key }
+        recency.append(key)
+    }
+}
+
+/// The whole library's searchable metadata, held on the device.
+///
+/// A RomM library is a few thousand rows of text. Once it has been pulled
+/// down, every keystroke can be answered out of memory in well under a frame,
+/// which is the difference between search that feels like a filter and search
+/// that feels like a web page. The index is built in the background after the
+/// library loads; until it is ready the screen falls back to asking the server.
+public struct LibrarySearchIndex: Sendable {
+    /// Pre-lowercased haystacks. Folding case once per game at build time
+    /// rather than once per game per keystroke is most of why this is fast.
+    private struct Entry: Sendable {
+        let game: RomMGame
+        let name: String
+        let file: String
+    }
+
+    private var entries: [Entry] = []
+    public private(set) var isReady = false
+
+    public init() {}
+
+    public init(games: [RomMGame]) {
+        entries = games.map {
+            Entry(game: $0, name: $0.displayName.lowercased(), file: $0.fileName.lowercased())
+        }
+        isReady = true
+    }
+
+    public var count: Int { entries.count }
+
+    /// Matches ranked so the title you are typing surfaces above the titles
+    /// that merely contain those letters somewhere.
+    public func results(for term: String, limit: Int) -> [RomMGame] {
+        let key = LibrarySearchPlanner.key(for: term)
+        guard !key.isEmpty else { return [] }
+        return entries
+            .compactMap { entry -> (rank: Int, entry: Entry)? in
+                guard let rank = Self.rank(entry, key) else { return nil }
+                return (rank, entry)
+            }
+            .sorted {
+                $0.rank == $1.rank
+                    ? $0.entry.name.localizedStandardCompare($1.entry.name) == .orderedAscending
+                    : $0.rank < $1.rank
+            }
+            .prefix(limit)
+            .map { $0.entry.game }
+    }
+
+    private static func rank(_ entry: Entry, _ key: String) -> Int? {
+        if entry.name.hasPrefix(key) { return 0 }
+        // A word inside the title starting with the term — "mario" finding
+        // "Super Mario Bros." — beats an incidental mid-word hit.
+        if entry.name.contains(" " + key) { return 1 }
+        if entry.name.contains(key) { return 2 }
+        if entry.file.contains(key) { return 3 }
+        return nil
+    }
+}
+
+public enum GameplayStartupPhase: Equatable {
+    case preparing
+    case awaitingResumeChoice
+    case running
+
+    public var acceptsGameplayInput: Bool { self == .running }
+    public var advancesFrames: Bool { self == .running }
+}
+
+/// Pure pause bookkeeping for the gameplay surface. The Apple TV remote's Menu
+/// press reaches the view on two independent paths — the microGamepad Menu
+/// handler and SwiftUI's `onExitCommand` — which can both fire for one physical
+/// press once the pause overlay re-enables focus routing. This type debounces so
+/// one press yields exactly one pause/resume decision, and it owns the
+/// paused flag so the view has a single source of truth to drive frame advance,
+/// active-play timing, and focus from.
+public struct GameplayPauseState: Equatable {
+    public enum MenuOutcome: Equatable {
+        case pause
+        case resume
+        case ignored
+    }
+
+    public private(set) var isPaused = false
+    private var lastMenuHandledAt: Date?
+    private let debounce: TimeInterval
+
+    public init(debounce: TimeInterval = 0.3) {
+        self.debounce = debounce
+    }
+
+    /// Decides what a Menu press means while the core is running. Presses within
+    /// `debounce` of the last handled one are ignored (the double-path guard);
+    /// otherwise it toggles between pause and resume based on the current state.
+    /// The caller applies the outcome via `setPaused` so this type stays the one
+    /// owner of the flag.
+    public mutating func menuPress(at now: Date = Date()) -> MenuOutcome {
+        if let lastMenuHandledAt, now.timeIntervalSince(lastMenuHandledAt) < debounce {
+            return .ignored
+        }
+        lastMenuHandledAt = now
+        return isPaused ? .resume : .pause
+    }
+
+    public mutating func setPaused(_ paused: Bool) {
+        isPaused = paused
+    }
+}
+
+/// Drives one ROM acquisition for the detail screen: download, archive
+/// expansion, and the failure/cancel paths around them.
+///
+/// This is a reference type rather than view state because the download reports
+/// progress from a URLSession delegate off the main actor, and a `@State`
+/// binding cannot be handed across actor boundaries safely.
+@MainActor
+final class ROMAcquisition: ObservableObject {
+    enum Phase: Equatable {
+        case idle
+        case downloading(Double)
+        /// Expanding an archive and choosing the entry to boot. No fraction is
+        /// available and it is normally brief, so this shows an indeterminate
+        /// spinner rather than a bar that would jump.
+        case preparing
+        case failed(String)
+
+        var isBusy: Bool {
+            switch self {
+            case .downloading, .preparing: true
+            case .idle, .failed: false
+            }
+        }
+    }
+
+    @Published private(set) var phase: Phase = .idle
+    private var task: Task<Void, Never>?
+
+    func start(
+        game: RomMGame,
+        file: RomMGameFile,
+        core: BundledLibretroCore,
+        connection: ServerConnectionCoordinator,
+        onReady: @escaping (URL) -> Void
+    ) {
+        task?.cancel()
+        phase = .downloading(0)
+        task = Task { [weak self] in
+            do {
+                let romURL = try await connection.romURL(
+                    for: game,
+                    file: file,
+                    core: core,
+                    progress: { [weak self] fraction in self?.report(fraction) }
+                )
+                guard !Task.isCancelled else { return }
+                self?.phase = .idle
+                onReady(romURL)
+            } catch is CancellationError {
+                self?.phase = .idle
+            } catch {
+                guard !Task.isCancelled else { return }
+                Analytics.shared.trackCoreError(.romUnavailable, core: core)
+                self?.phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        phase = .idle
+    }
+
+    /// Called from the download delegate's queue. Redraws only on whole-percent
+    /// changes — URLSession reports every chunk, which is far more often than a
+    /// progress bar needs.
+    private nonisolated func report(_ fraction: Double) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard case let .downloading(current) = phase else { return }
+            if fraction >= 1 {
+                // The bytes are in; what remains is expansion.
+                phase = .preparing
+                return
+            }
+            guard Int(fraction * 100) != Int(current * 100) else { return }
+            phase = .downloading(fraction)
+        }
+    }
+}
+
+struct LibraryView: View {
+    private struct GameLaunch: Identifiable {
+        let id = UUID()
+        let game: RomMGame
+        let core: BundledLibretroCore
+        let romURL: URL
+    }
+
+    private enum Destination: String, CaseIterable, Identifiable {
+        case home = "Home"
+        case platforms = "Platforms"
+        case collections = "Collections"
+        case search = "Search"
+        case settings = "Settings"
+
+        var id: String { rawValue }
+        var icon: String {
+            switch self {
+            case .home: "house.fill"
+            case .platforms: "square.grid.2x2.fill"
+            case .collections: "rectangle.stack.fill"
+            case .search: "magnifyingglass"
+            case .settings: "gearshape.fill"
+            }
+        }
+    }
+
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @State private var destination: Destination = .home
+    @State private var showingControllerSettings = false
+    @State private var showingLegal = false
+    @State private var showingServerConnection: Bool
+    @State private var searchTerm = ""
+    @FocusState private var searchFieldFocused: Bool
+    @State private var selectedPlatform: RomMPlatform?
+    @State private var selectedCollection: RomMCollection?
+    @State private var activeGame: GameLaunch?
+    @State private var detailGame: RomMGame?
+
+    init() {
+        _showingServerConnection = State(
+            initialValue: ProcessInfo.processInfo.environment["BEZEL_UI_TEST_SHOW_CONNECTION"] == "1"
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            NavigationStack {
+                ZStack {
+                    libraryBackground
+                    HStack(spacing: 0) {
+                        sidebar
+                        Divider().opacity(0.28)
+                        content
+                    }
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .navigationDestination(isPresented: $showingControllerSettings) {
+                    ControllerSettingsView()
+                }
+                .navigationDestination(isPresented: $showingLegal) {
+                    LegalView()
+                }
+                .navigationDestination(isPresented: $showingServerConnection) {
+                    ServerConnectionView()
+                }
+                // `navigationDestination(item:)` pops back to the exact card the
+                // user came from, so grid position and focus survive the round
+                // trip into details and back.
+                .navigationDestination(item: $detailGame) { game in
+                    ROMDetailView(
+                        game: game,
+                        support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                    ) { core, romURL in
+                        activeGame = GameLaunch(game: game, core: core, romURL: romURL)
+                    }
+                }
+            }
+
+            // Keep gameplay inside the root GCEventViewController's hosted
+            // hierarchy. A SwiftUI fullScreenCover creates another hosting
+            // controller, so tvOS routes controller presses back through UIKit
+            // instead of updating the low-level GCExtendedGamepad profile.
+            if let launch = activeGame {
+                LibraryGameView(
+                    game: launch.game,
+                    core: launch.core,
+                    romURL: launch.romURL,
+                    onDismiss: { activeGame = nil }
+                )
+                .zIndex(1)
+            }
+        }
+        .overlay(alignment: .top) { batterySyncBanner }
+        .animation(.easeInOut(duration: 0.25), value: connection.assetSyncStatus)
+        .task { await connection.discoverIfNeeded() }
+    }
+
+    /// Transient battery-save durability banner. Only shown in the library
+    /// (not over gameplay), so returning from a game surfaces the sync result.
+    @ViewBuilder private var batterySyncBanner: some View {
+        if activeGame == nil, let status = connection.assetSyncStatus {
+            HStack(spacing: 14) {
+                if status.isSyncing {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: status.isPending ? "exclamationmark.icloud.fill" : "checkmark.icloud.fill")
+                        .foregroundStyle(status.isPending ? .yellow : .green)
+                }
+                Text(status.message)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 18)
+            .background(.black.opacity(0.82), in: Capsule())
+            .padding(.top, 48)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .zIndex(2)
+        }
+    }
+
+    private var libraryBackground: some View {
+        ZStack {
+            Color(red: 0.025, green: 0.022, blue: 0.045)
+            RadialGradient(
+                colors: [.purple.opacity(0.25), .clear],
+                center: .topLeading,
+                startRadius: 40,
+                endRadius: 900
+            )
+        }
+        .ignoresSafeArea()
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                Image("RommIsotipo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                Text("Bezel")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+            }
+            .padding(.bottom, 22)
+
+            ForEach(Destination.allCases) { item in
+                Button {
+                    destination = item
+                    selectedPlatform = nil
+                    selectedCollection = nil
+                    connection.clearBrowse()
+                } label: {
+                    HStack(spacing: 18) {
+                        Image(systemName: item.icon)
+                            .frame(width: 32)
+                        Text(item.rawValue)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer()
+                    }
+                    .font(.system(size: 30, weight: destination == item ? .bold : .medium))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .foregroundStyle(destination == item ? .white : .secondary)
+                    .background(
+                        destination == item ? .purple.opacity(0.42) : .clear,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("nav-\(item.rawValue.lowercased())")
+            }
+
+            Spacer()
+
+            Button {
+                showingServerConnection = true
+            } label: {
+                HStack(spacing: 14) {
+                    Circle()
+                        .fill(connection.isPaired ? .green : .orange)
+                        .frame(width: 12, height: 12)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(connection.isPaired ? "Library connected" : "Pair with RomM")
+                            .font(.system(size: 23, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Text(connection.connectedHeartbeat?.origin.url.host ?? "Set up your server")
+                            .font(.system(size: 17))
+                            .lineLimit(1)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                }
+                .padding(16)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("connect-romm-server")
+        }
+        .padding(.leading, 48)
+        .padding(.trailing, 28)
+        .padding(.vertical, 48)
+        .frame(width: 410)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch destination {
+        case .home: homeView
+        case .platforms: platformsView
+        case .collections: collectionsView
+        case .search: searchView
+        case .settings: settingsView
+        }
+    }
+
+    private var homeView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 42) {
+                sectionHeader("Home", subtitle: "Your RomM library, made for the big screen")
+
+                if !connection.isPaired {
+                    onboardingHero
+                } else {
+                    libraryStatus
+                    if let featured = connection.continuePlaying.first ?? connection.recentlyAdded.first {
+                        featuredHero(featured)
+                    }
+                    surpriseMeButton
+                    gameShelf("Continue Playing", games: connection.continuePlaying)
+                    gameShelf("Recently Added", games: connection.recentlyAdded)
+                    gameShelf("Favorites", games: connection.favorites)
+                    platformShelf
+                    collectionShelf
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    /// Random-pick entry point, shown only against RomM 5.2 and newer.
+    ///
+    /// The capability is settled before the library ever renders — it comes
+    /// from the heartbeat that pairing already required — so the row does not
+    /// appear or disappear next to a control the user is focused on. The
+    /// spinner's space is reserved rather than inserted for the same reason.
+    @ViewBuilder private var surpriseMeButton: some View {
+        if connection.supports(.randomGame) {
+            Button {
+                Task {
+                    if let game = await connection.pickRandomGame() { detailGame = game }
+                }
+            } label: {
+                HStack(spacing: 22) {
+                    Image(systemName: "dice.fill")
+                        .font(.system(size: 40, weight: .semibold))
+                        .frame(width: 56)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Surprise Me")
+                            .font(.title2.bold())
+                        Text(surpriseMeSubtitle)
+                            .font(.callout)
+                            .foregroundStyle(surpriseMeSubtitleColor)
+                            // Reserved rather than measured: a two-line failure
+                            // message must not grow the row the user is focused
+                            // on when a pick fails.
+                            .lineLimit(2, reservesSpace: true)
+                    }
+                    Spacer()
+                    ProgressView()
+                        .opacity(connection.randomPickState.isPicking ? 1 : 0)
+                }
+                .padding(.horizontal, 30)
+                .padding(.vertical, 24)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-surprise-me")
+        }
+    }
+
+    private var surpriseMeSubtitle: String {
+        switch connection.randomPickState {
+        case .idle: "Pick a game at random from your whole library"
+        case .picking: "Picking a game…"
+        case let .failed(message): message
+        }
+    }
+
+    private var surpriseMeSubtitleColor: Color {
+        if case .failed = connection.randomPickState { return .orange }
+        return .secondary
+    }
+
+    private var onboardingHero: some View {
+        Button {
+            showingServerConnection = true
+        } label: {
+            HStack(spacing: 42) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 32, style: .continuous)
+                        .fill(.purple.gradient)
+                    Image(systemName: connection.connectedHeartbeat == nil ? "server.rack" : "qrcode")
+                        .font(.system(size: 100, weight: .semibold))
+                }
+                .frame(width: 270, height: 270)
+
+                VStack(alignment: .leading, spacing: 15) {
+                    Text(connection.connectedHeartbeat == nil ? "Bring your RomM library to Apple TV" : "One scan away from your library")
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
+                        .multilineTextAlignment(.leading)
+                    Text(connection.connectedHeartbeat == nil
+                         ? "Connect to your RomM 5 server, then approve this Apple TV without typing a password."
+                         : "Your server is verified. Display a QR code and approve this Apple TV from RomM on another device.")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                    Label(connection.connectedHeartbeat == nil ? "Connect to RomM" : "Start secure pairing", systemImage: "arrow.right.circle.fill")
+                        .font(.title2.bold())
+                        .padding(.top, 8)
+                }
+                Spacer()
+            }
+            .padding(34)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-pair-romm")
+    }
+
+    @ViewBuilder
+    private var libraryStatus: some View {
+        switch connection.libraryState {
+        case .locked:
+            EmptyView()
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading your library…").font(.title3)
+            }
+        case .loaded:
+            EmptyView()
+        case let .failed(message):
+            Button { connection.refreshLibrary() } label: {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private func featuredHero(_ game: RomMGame) -> some View {
+        let support = platformSupport(forRomMPlatformSlug: game.platformSlug)
+        return Button { detailGame = game } label: {
+            ZStack(alignment: .bottomLeading) {
+                RomMArtwork(path: game.coverPath, cornerRadius: 32)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 360)
+                    .unplayableShading(support.isPlayable)
+                    .overlay {
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.88)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(game.platformName.uppercased())
+                        .font(.caption.bold())
+                        .tracking(2)
+                        .foregroundStyle(.white.opacity(0.82))
+                    Text(game.displayName)
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
+                    if let reason = support.shortReason {
+                        Label(reason, systemImage: "slash.circle")
+                            .font(.headline)
+                            .foregroundStyle(.orange)
+                    } else {
+                        Label("View Game", systemImage: "play.circle.fill")
+                            .font(.headline)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(34)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!support.isPlayable)
+        .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
+    }
+
+    @ViewBuilder
+    private func gameShelf(_ title: String, games: [RomMGame]) -> some View {
+        if !games.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(title).font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 24) {
+                        ForEach(games) { game in
+                            GameCard(
+                                game: game,
+                                support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                            ) { detailGame = game }
+                                .frame(width: 235)
+                        }
+                    }
+                    .padding(.vertical, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var platformShelf: some View {
+        if !connection.platforms.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Platforms").font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 22) {
+                        ForEach(connection.platforms.prefix(12)) { platform in
+                            PlatformCard(
+                                platform: platform,
+                                support: platformSupport(for: platform)
+                            ) {
+                                destination = .platforms
+                                selectedPlatform = platform
+                                connection.browse(platform: platform)
+                            }
+                            .frame(width: 280)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var collectionShelf: some View {
+        if !connection.collections.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Collections").font(.title2.bold())
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 22) {
+                        ForEach(connection.collections.prefix(12)) { collection in
+                            CollectionCard(collection: collection) {
+                                destination = .collections
+                                selectedCollection = collection
+                                connection.browse(collection: collection)
+                            }
+                            .frame(width: 300)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private var platformsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 32) {
+                if let platform = selectedPlatform {
+                    detailHeader(title: platform.displayName, subtitle: "\(platform.romCount) games") {
+                        selectedPlatform = nil
+                        connection.clearBrowse()
+                    }
+                    browseContent(
+                        hero: connection.browseHero,
+                        retry: { connection.browse(platform: platform) }
+                    )
+                } else {
+                    sectionHeader("Platforms", subtitle: "Browse your library by system")
+                    if connection.platforms.isEmpty {
+                        librarySectionPlaceholder(section: "platforms")
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
+                            ForEach(connection.platforms) { platform in
+                                PlatformCard(
+                                    platform: platform,
+                                    support: platformSupport(for: platform)
+                                ) {
+                                    selectedPlatform = platform
+                                    connection.browse(platform: platform)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private var collectionsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 32) {
+                if let collection = selectedCollection {
+                    detailHeader(title: collection.name, subtitle: "\(collection.romCount) games") {
+                        selectedCollection = nil
+                        connection.clearBrowse()
+                    }
+                    browseContent(retry: { connection.browse(collection: collection) })
+                } else {
+                    sectionHeader("Collections", subtitle: "Your hand-picked groups and playlists")
+                    if connection.collections.isEmpty {
+                        librarySectionPlaceholder(section: "collections")
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 26)], spacing: 26) {
+                            ForEach(connection.collections) { collection in
+                                CollectionCard(collection: collection) {
+                                    selectedCollection = collection
+                                    connection.browse(collection: collection)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    /// The search field lives outside the scrolling results deliberately. When
+    /// it sat inside the same lazy stack, every arriving result relaid out and
+    /// re-identified the field underneath the tvOS keyboard, which dropped
+    /// focus and dismissed the keyboard after the first letter or two.
+    private var searchView: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            sectionHeader("Search", subtitle: "Find any game in your RomM library")
+            searchField
+            searchResultsArea
+        }
+        .padding(.horizontal, 58)
+        .padding(.vertical, 50)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: searchTerm) { _, value in connection.search(value) }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 20) {
+            Image(systemName: "magnifyingglass")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            TextField("Game title", text: $searchTerm)
+                .font(.title2)
+                .focused($searchFieldFocused)
+                .onSubmit { connection.search(searchTerm, immediate: true) }
+                .accessibilityIdentifier("library-search-field")
+            // Held in the layout at a fixed width rather than inserted and
+            // removed, so the field beside it never moves mid-keystroke.
+            ProgressView()
+                .opacity(connection.isSearching ? 1 : 0)
+                .frame(width: 44)
+        }
+        .padding(20)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .onAppear { searchFieldFocused = true }
+    }
+
+    private var searchResultsArea: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                if connection.searchResults.isEmpty {
+                    searchPlaceholder
+                } else {
+                    Text(searchResultSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    gameGrid(connection.searchResults)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var searchResultSummary: String {
+        let count = connection.searchResults.count
+        return count == 1 ? "1 game" : "\(count) games"
+    }
+
+    @ViewBuilder private var searchPlaceholder: some View {
+        switch connection.searchState {
+        case .idle:
+            ContentUnavailableView("Search your games", systemImage: "magnifyingglass", description: Text("Enter a title to begin."))
+        case .searching:
+            // Never "no results" while a request is still out: the answer is
+            // not in yet, and saying otherwise flickers on every keystroke.
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Searching…").foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 40)
+        case .results:
+            ContentUnavailableView.search(text: searchTerm)
+        case let .failed(message):
+            ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle", description: Text(message))
+        }
+    }
+
+    private var settingsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 34) {
+                sectionHeader("Settings", subtitle: "Server and controller settings")
+
+                SettingsRow(
+                    icon: "server.rack",
+                    color: .purple,
+                    title: connection.isPaired ? "RomM library connected" : "Connect and pair RomM",
+                    subtitle: connection.connectedHeartbeat?.origin.description ?? "Add your RomM 5 server"
+                ) { showingServerConnection = true }
+                .accessibilityIdentifier("settings-romm-server")
+
+                SettingsRow(
+                    icon: "gamecontroller.fill",
+                    color: .blue,
+                    title: "Controller Mapping",
+                    subtitle: "Configure Start, Select, and inspect controller input"
+                ) { showingControllerSettings = true }
+                .accessibilityIdentifier("controller-mapping")
+
+                SettingsRow(
+                    icon: "hand.raised.fill",
+                    color: .green,
+                    title: "Privacy & Legal",
+                    subtitle: "Usage sharing, privacy, licenses, and source code"
+                ) { showingLegal = true }
+                .accessibilityIdentifier("settings-privacy-legal")
+
+                Text("Independent RomM client • AGPL-3.0-only")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 18)
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+    }
+
+    private func sectionHeader(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 48, weight: .bold, design: .rounded))
+            Text(subtitle)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func detailHeader(title: String, subtitle: String, back: @escaping () -> Void) -> some View {
+        HStack(spacing: 24) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .font(.title2.bold())
+                    .frame(width: 52, height: 52)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 42, weight: .bold, design: .rounded))
+                Text(subtitle).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func gameGrid(_ games: [RomMGame]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 26)], spacing: 32) {
+            ForEach(games) { game in
+                GameCard(
+                    game: game,
+                    support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                ) { detailGame = game }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func browseContent(hero: RomMGame? = nil, retry: @escaping () -> Void) -> some View {
+        switch libraryBrowsePresentation(
+            state: connection.browseState,
+            hasResults: !connection.browseResults.isEmpty
+        ) {
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading games…").font(.title3)
+            }
+            .accessibilityIdentifier("browse-loading")
+        case .games:
+            if let hero {
+                featuredHero(hero)
+            }
+            gameGrid(connection.browseResults)
+        case .empty:
+            ContentUnavailableView(
+                "No games found",
+                systemImage: "gamecontroller",
+                description: Text("RomM did not return any games for this selection.")
+            )
+        case let .failed(message):
+            Button(action: retry) {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+            .accessibilityIdentifier("browse-retry")
+        }
+    }
+
+    @ViewBuilder
+    private func librarySectionPlaceholder(section: String) -> some View {
+        switch connection.libraryState {
+        case .loading:
+            HStack(spacing: 18) {
+                ProgressView()
+                Text("Loading \(section)…").font(.title3)
+            }
+            .accessibilityIdentifier("\(section)-loading")
+        case let .failed(message):
+            Button { connection.refreshLibrary() } label: {
+                Label("\(message)  Try Again", systemImage: "arrow.clockwise")
+                    .foregroundStyle(.orange)
+            }
+        case .loaded:
+            ContentUnavailableView(
+                "No \(section) available",
+                systemImage: "rectangle.stack.badge.minus",
+                description: Text("This can be an empty library or a permission your RomM account did not approve.")
+            )
+        case .locked:
+            ContentUnavailableView(
+                "Pair with RomM first",
+                systemImage: "lock.fill",
+                description: Text("Open Home to connect this Apple TV to your library.")
+            )
+        }
+    }
+
+}
+
+/// Whether this build can actually play a RomM platform, and why not when it
+/// cannot.
+///
+/// The library shows every platform RomM reports rather than filtering the
+/// unplayable ones out: a hidden platform is indistinguishable from a library
+/// that failed to load, and it leaves the user hunting for games that are
+/// plainly on their server. An unplayable platform therefore stays visible but
+/// shaded and unfocusable, with the reason printed on the card — the
+/// explanation has to be readable *without* selecting, because selecting is
+/// exactly what is being denied.
+public enum PlatformSupport: Equatable {
+    /// A qualified core for this platform ships in this build.
+    case supported(BundledLibretroCore)
+    /// RomM's EmulatorJS catalogue names a core for this platform, but that core
+    /// has not cleared the project's source, licensing, tvOS build, and runtime
+    /// gates, so it is not in the bundle.
+    case coreNotBundled(BundledLibretroCore)
+    /// The core ships and loads, but cannot boot a game without firmware Bezel
+    /// does not distribute and gives the user no way to supply. Blocking here
+    /// is the whole point: these cores accept the ROM and then render nothing,
+    /// so without this case the platform looks playable and fails silently.
+    case requiresBIOS(BundledLibretroCore)
+    /// No core is mapped for the platform at all.
+    case unmappedPlatform
+
+    public var core: BundledLibretroCore? {
+        switch self {
+        case let .supported(core), let .coreNotBundled(core), let .requiresBIOS(core): core
+        case .unmappedPlatform: nil
+        }
+    }
+
+    public var isPlayable: Bool {
+        if case .supported = self { return true }
+        return false
+    }
+
+    /// Terse caption for a shaded card, where there is room for a few words.
+    public var shortReason: String? {
+        switch self {
+        case .supported: nil
+        case .coreNotBundled: "Core not in this build"
+        case .requiresBIOS: "Needs BIOS files"
+        case .unmappedPlatform: "No bundled core"
+        }
+    }
+
+    /// Full explanation for the detail screen and the launch-guard alert.
+    public func explanation(platformName: String) -> String? {
+        switch self {
+        case .supported:
+            nil
+        case let .coreNotBundled(core):
+            "\(core.displayName) supports \(platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet."
+        case let .requiresBIOS(core):
+            """
+            \(core.displayName) cannot start \(platformName) without console \
+            firmware (\(core.requiredBIOSFileNames.joined(separator: " or "))). \
+            Bezel does not distribute BIOS files, so this platform cannot be \
+            played in this build.
+            """
+        case .unmappedPlatform:
+            "No bundled Libretro core is available for \(platformName)."
+        }
+    }
+}
+
+public func platformSupport(
+    forRomMPlatformSlug platformSlug: String,
+    in bundle: Bundle = .main
+) -> PlatformSupport {
+    guard let core = bundledCore(forRomMPlatformSlug: platformSlug) else { return .unmappedPlatform }
+    guard core.isAvailable(in: bundle) else { return .coreNotBundled(core) }
+    // Firmware is checked after availability: "the core is missing" is the more
+    // basic fact, and a core that is not in the build cannot want a BIOS.
+    return core.requiresExternalBIOS ? .requiresBIOS(core) : .supported(core)
+}
+
+/// RomM reports a platform's API slug and its filesystem slug, and installs vary
+/// in which one matches the catalogue. Try the API slug first, then fall back to
+/// the filesystem slug so a library organised by folder name is not written off
+/// as unsupported.
+public func platformSupport(
+    for platform: RomMPlatform,
+    in bundle: Bundle = .main
+) -> PlatformSupport {
+    let bySlug = platformSupport(forRomMPlatformSlug: platform.slug, in: bundle)
+    if bySlug.core != nil { return bySlug }
+    if let fsSlug = platform.fsSlug, !fsSlug.isEmpty {
+        let byFileSystemSlug = platformSupport(forRomMPlatformSlug: fsSlug, in: bundle)
+        if byFileSystemSlug.core != nil { return byFileSystemSlug }
+    }
+    return bySlug
+}
+
+/// Orders a RomM entry's files by how likely each is to be the one to boot,
+/// best first, and drops the files that never hold content.
+///
+/// A RomM entry is whatever was uploaded: a multi-disc set, a ROM beside its
+/// manual and cover scan, or a single file. The previous launch path took
+/// `files.first(where: \.isTopLevel) ?? files.first` and gave no way to correct
+/// it, so a two-disc game booted whichever disc RomM happened to list first.
+/// Ranking mirrors `ROMArchive.playableEntry` so an archive's contents and a
+/// server-side file list are judged by the same rules.
+public func rankedLaunchFiles(
+    _ files: [RomMGameFile],
+    core: BundledLibretroCore
+) -> [RomMGameFile] {
+    let preferred = Set(core.contentExtensions.map { $0.lowercased() })
+    let candidates = files.filter { !ROMArchive.ignoredExtensions.contains($0.launchExtension) }
+    // Everything looked like a manual — rank the raw list rather than telling
+    // the user the entry has no files at all.
+    let ranked = candidates.isEmpty ? files : candidates
+
+    return ranked.sorted { lhs, rhs in
+        let lhsRank = launchRank(lhs, preferred: preferred)
+        let rhsRank = launchRank(rhs, preferred: preferred)
+        if lhsRank != rhsRank { return lhsRank < rhsRank }
+        if lhs.isTopLevel != rhs.isTopLevel { return lhs.isTopLevel }
+        return lhs.fileName.localizedStandardCompare(rhs.fileName) == .orderedAscending
+    }
+}
+
+/// Lower sorts first: a descriptor the core declares, then a core-declared
+/// extension, then any other descriptor, then anything else.
+private func launchRank(_ file: RomMGameFile, preferred: Set<String>) -> Int {
+    let ext = file.launchExtension
+    if preferred.contains(ext), ROMArchive.descriptorExtensions.contains(ext) { return 0 }
+    if preferred.contains(ext) { return 1 }
+    if ROMArchive.descriptorExtensions.contains(ext) { return 2 }
+    return 3
+}
+
+extension RomMGameFile {
+    var launchExtension: String {
+        (fileName as NSString).pathExtension.lowercased()
+    }
+}
+
+public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibretroCore? {
+    switch platformSlug.lowercased().replacingOccurrences(of: "_", with: "-") {
+    // RomM's EmulatorJS catalogue is the source of truth for these
+    // defaults. Gambatte is the selected GB/GBC core; mGBA is reserved
+    // for Game Boy Advance.
+    case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
+    case "gba", "game-boy-advance": .mgba
+    case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .bsnes
+    case "nes", "nintendo-entertainment-system", "famicom": .fceumm
+    case "3do": .opera
+    case "amiga": .puae
+    case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
+    case "atari-2600", "atari2600": .stella2014
+    case "atari-5200", "atari-800", "atari-800xl": .atari800
+    case "atari-7800": .prosystem
+    case "atari-jaguar": .virtualJaguar
+    case "atari-lynx": .handy
+    case "commodore-64", "c64": .viceX64sc
+    case "colecovision": .gearColeco
+    case "doom": .prboom
+    case "dos", "ms-dos": .dosboxPure
+    case "neo-geo-pocket", "neo-geo-pocket-color": .mednafenNgp
+    case "nintendo-ds", "nds": .melonds
+    case "nintendo-64", "n64": .mupen64plusNext
+    case "pc-fx", "pcfx": .mednafenPcfx
+    case "playstation", "ps1", "psx": .pcsxRearmed
+    case "psp", "playstation-portable": .ppsspp
+    case "sega-32x", "sega-cd", "mega-cd": .picodrive
+    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis": .blastem
+    case "master-system", "sega-master-system", "sms", "game-gear", "sega-game-gear", "gamegear", "sg-1000", "sg1000": .gearsystem
+    case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
+    case "sega-saturn", "saturn": .mednafenSaturn
+    case "virtual-boy": .mednafenVb
+    case "wonderswan", "wonderswan-color": .mednafenWswan
+    default: nil
+    }
+}
+
+private struct LibraryGameView: View {
+    private enum ResumeChoice: Hashable {
+        case resume
+        case fresh
+    }
+
+    /// Actions offered by the in-gameplay pause overlay.
+    private enum PauseAction: Hashable {
+        case resume
+        case reset
+        case exit
+    }
+
+    let game: RomMGame
+    let core: BundledLibretroCore
+    let romURL: URL
+    let onDismiss: () -> Void
+
+    @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
+    @EnvironmentObject private var controllerInput: ControllerInputProvider
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var session: LibretroSession?
+    @State private var batteryPlan: ServerConnectionCoordinator.PreparedBatterySave?
+    @State private var displayedFrame: CGImage?
+    @State private var errorMessage: String?
+    @State private var shortcutStatus: String?
+    @State private var shortcutStatusID = UUID()
+    @State private var pendingStateResume: Data?
+    @State private var pendingStateResumeSource: ServerConnectionCoordinator.PreparedStateResume.Source?
+    @State private var startupPhase: GameplayStartupPhase = .preparing
+    @State private var playStartedAt: Date?
+    @State private var lastActiveTick: Date?
+    @State private var activeDuration: TimeInterval = 0
+    @State private var hasEndedSession = false
+    @State private var hasReportedFirstFrame = false
+    @State private var pauseState = GameplayPauseState()
+    @State private var showingResetConfirmation = false
+    @FocusState private var gameIsFocused: Bool
+    @FocusState private var resumeChoiceFocus: ResumeChoice?
+    @FocusState private var pauseFocus: PauseAction?
+    private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let displayedFrame {
+                Image(decorative: displayedFrame, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage {
+                ContentUnavailableView(
+                    "Could not start \(game.displayName)",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(errorMessage)
+                )
+                .padding(80)
+            } else {
+                ProgressView("Loading \(game.displayName)…")
+            }
+
+            if let shortcutStatus {
+                VStack {
+                    Text(shortcutStatus)
+                        .font(.title3.bold())
+                        .padding(.horizontal, 26)
+                        .padding(.vertical, 16)
+                        .background(.black.opacity(0.78), in: Capsule())
+                    Spacer()
+                }
+                .padding(.top, 54)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gameplay-surface")
+        .ignoresSafeArea()
+        .toolbar(.hidden, for: .navigationBar)
+        .focusable(startupPhase.acceptsGameplayInput && !pauseState.isPaused)
+        .focusEffectDisabled()
+        .focused($gameIsFocused)
+        .onAppear { load() }
+        .onDisappear {
+            if startupPhase.acceptsGameplayInput { controllerRouting.endGameplay() }
+            if !hasEndedSession { endSession() }
+        }
+        .onReceive(clock) { _ in
+            recordActiveTick()
+            guard startupPhase.advancesFrames, !pauseState.isPaused else { return }
+            if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
+            refreshDisplay(controllerInput.inputsForNextFrame())
+        }
+        .onMoveCommand(perform: handleMove)
+        .onPlayPauseCommand { step(start: true) }
+        .onTapGesture { step(primary: true) }
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in handleMenuPress() }
+        .onExitCommand {
+            if !controllerInput.isSystemBackControlPressed() {
+                handleMenuPress()
+            }
+        }
+        .overlay(alignment: .center) {
+            if startupPhase == .awaitingResumeChoice {
+                resumeChoicePrompt
+            } else if pauseState.isPaused {
+                pauseOverlay
+            }
+        }
+    }
+
+    /// The free-form tag stored alongside the save in RomM. It keys the save
+    /// per-core; for cross-device round-trips with RomM's web player this would
+    /// ideally match RomM's EmulatorJS core name (a later refinement).
+    private var emulatorTag: String { core.rawValue }
+
+    /// The name RomM stores the uploaded save under: the ROM's base name with
+    /// the conventional battery-save extension.
+    private var batterySaveFileName: String {
+        (game.fileName as NSString).deletingPathExtension + ".srm"
+    }
+
+    private func load() {
+        let systemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
+        try? FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
+        // Resolve battery and state choices before creating the core. Controller
+        // routing remains with SwiftUI while the resume prompt is visible, and
+        // no audio/video frame can run behind that prompt.
+        Task {
+            connection.recordLaunch(of: game)
+            let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
+            // Compare the durable local save point with RomM's latest state. This
+            // keeps a just-created state resumable when its fire-and-forget upload
+            // has not completed (or failed), while preserving newer cross-device
+            // states. Offer the choice before core/controller startup.
+            let localStateData = try? Data(contentsOf: savePointURL)
+            let localStateModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let preparedState = await connection.prepareStateResume(
+                forRomID: game.id,
+                emulatorTag: emulatorTag,
+                localData: localStateData,
+                localModifiedAt: localStateModifiedAt
+            ) {
+                pendingStateResume = preparedState.data
+                pendingStateResumeSource = preparedState.source
+                batteryPlan = plan
+                startupPhase = .awaitingResumeChoice
+                await Task.yield()
+                resumeChoiceFocus = .resume
+                return
+            }
+            batteryPlan = plan
+            startGameplay(systemDirectory: systemDirectory, batteryPlan: plan)
+        }
+    }
+
+    private func startGameplay(
+        systemDirectory: URL? = nil,
+        batteryPlan plan: ServerConnectionCoordinator.PreparedBatterySave,
+        stateData: Data? = nil,
+        stateSource: ServerConnectionCoordinator.PreparedStateResume.Source? = nil
+    ) {
+        let directory = systemDirectory ?? Self.emulatorStorageDirectory(named: "EmulatorSystem")
+        let created: LibretroSession
+        do {
+            created = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: directory)
+        } catch {
+            Analytics.shared.trackCoreError(.sessionStartFailed, core: core)
+            errorMessage = error.localizedDescription
+            return
+        }
+        if let staged = plan.stagedData {
+            created.loadBatterySave(staged)
+            showShortcutStatus(plan.stagedFromRemote ? "Save loaded from RomM" : "Restored unsynced save")
+        }
+        if let stateData {
+            // Prime cores that allocate serialization state on their first frame.
+            created.step()
+            let rawState = RetroArchState.rawSerializedState(from: stateData)
+            do {
+                try created.loadState(rawState)
+                showShortcutStatus(stateSource == .local ? "Resumed from local save point" : "Resumed from RomM")
+            } catch {
+                showShortcutStatus("Couldn't load save state (\(rawState.count) B) — starting fresh")
+            }
+        }
+
+        pendingStateResume = nil
+        pendingStateResumeSource = nil
+        session = created
+        startupPhase = .running
+        Analytics.shared.trackCoreLaunched(core)
+        beginPlayTiming()
+        controllerInput.prepareForGameplay()
+        controllerRouting.beginGameplay()
+        gameIsFocused = true
+        refreshDisplay()
+    }
+
+    /// Push-on-exit: capture the core's current SRAM and hand it to the
+    /// coordinator to stage and sync, then dismiss. The bytes are copied out
+    /// before teardown, so the upload survives the view going away.
+    private func endSession() {
+        guard !hasEndedSession else { return }
+        hasEndedSession = true
+        recordActiveTick()
+        if let session, let plan = batteryPlan {
+            connection.commitBatterySave(
+                session.batterySave(),
+                forRomID: game.id,
+                gameName: game.displayName,
+                fileName: batterySaveFileName,
+                screenshot: frameScreenshotData,
+                plan: plan
+            )
+        }
+        if let playStartedAt {
+            connection.recordPlaySession(
+                romID: game.id,
+                startedAt: playStartedAt,
+                endedAt: Date(),
+                activeDuration: activeDuration
+            )
+        }
+        onDismiss()
+    }
+
+    private func beginPlayTiming() {
+        guard playStartedAt == nil else { return }
+        let now = Date()
+        playStartedAt = now
+        lastActiveTick = now
+    }
+
+    private func recordActiveTick() {
+        let now = Date()
+        defer { lastActiveTick = now }
+        guard scenePhase == .active, startupPhase == .running, !pauseState.isPaused, session != nil,
+              let lastActiveTick else { return }
+        activeDuration += min(max(now.timeIntervalSince(lastActiveTick), 0), 0.25)
+    }
+
+    private var frameScreenshotData: Data? {
+        guard let displayedFrame else { return nil }
+        return UIImage(cgImage: displayedFrame).jpegData(compressionQuality: 0.82)
+    }
+
+    /// tvOS only permits persistent writes under `Library/Caches`; Application
+    /// Support and Documents are read-only on device (they silently work on the
+    /// simulator, which is why this only failed on real hardware). Cores are
+    /// handed a system directory here and mednafen faults if it cannot open
+    /// files in it, so the emulator scratch and save points must live in
+    /// Caches. Note: Caches is purgeable under storage pressure — acceptable
+    /// for the system dir and save-state convenience, but battery saves that
+    /// have not synced to RomM must not be stored here.
+    static func emulatorStorageDirectory(named name: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: name, directoryHint: .isDirectory)
+    }
+
+    private func step(up: Bool = false, down: Bool = false, left: Bool = false, right: Bool = false, primary: Bool = false, secondary: Bool = false, start: Bool = false, select: Bool = false) {
+        var input = GameInput()
+        input.up = up
+        input.down = down
+        input.left = left
+        input.right = right
+        input.primary = primary
+        input.secondary = secondary
+        input.start = start
+        input.select = select
+        refreshDisplay(input)
+    }
+
+    private func handleMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .up: step(up: true)
+        case .down: step(down: true)
+        case .left: step(left: true)
+        case .right: step(right: true)
+        @unknown default: break
+        }
+    }
+
+    private func refreshDisplay(_ input: GameInput = GameInput()) {
+        session?.step(input)
+        displayedFrame = session?.frame
+        reportFirstFrameIfNeeded()
+    }
+
+    private func refreshDisplay(_ inputs: [GameInput]) {
+        session?.step(inputs)
+        displayedFrame = session?.frame
+        reportFirstFrameIfNeeded()
+    }
+
+    /// Fires `gameplay_started` once the core has actually produced a frame.
+    /// A core that crashes on launch never reaches this, so in aggregate its
+    /// `core_launched` count without a matching `gameplay_started` flags the
+    /// startup crash — the analytics counterpart to a device crash report.
+    private func reportFirstFrameIfNeeded() {
+        guard !hasReportedFirstFrame, (session?.framesRendered ?? 0) > 0 else { return }
+        hasReportedFirstFrame = true
+        Analytics.shared.trackGameplayStarted(core)
+    }
+
+    private func applyPendingStateResume() {
+        guard let plan = batteryPlan, let stateData = pendingStateResume else { return }
+        startGameplay(
+            batteryPlan: plan,
+            stateData: stateData,
+            stateSource: pendingStateResumeSource
+        )
+    }
+
+    private func skipPendingStateResume() {
+        guard let plan = batteryPlan else { return }
+        startGameplay(batteryPlan: plan)
+        showShortcutStatus("Starting fresh")
+    }
+
+    /// Returns true when gameplay ended and the caller must not step another frame.
+    private func handleShortcutActions(_ actions: [ControllerShortcutAction]) -> Bool {
+        for action in actions {
+            switch action {
+            case .exitGame:
+                endSession()
+                return true
+            case .saveState:
+                createSavePoint()
+            case .loadState:
+                loadSavePoint()
+            }
+        }
+        return false
+    }
+
+    /// The Apple TV remote's Menu button is the intended pause/back control
+    /// during gameplay. It arrives on two paths — the microGamepad Menu handler
+    /// (`remoteBackCount`) and SwiftUI's `onExitCommand` — which can both fire
+    /// for a single press once the pause overlay re-enables focus routing.
+    /// Debounce so one physical press is one toggle.
+    private func handleMenuPress() {
+        // Before the core is running (loading or the resume prompt), Menu backs
+        // out to the library as it always has. Once running, Menu toggles pause.
+        guard startupPhase == .running else {
+            endSession()
+            return
+        }
+        switch pauseState.menuPress() {
+        case .pause: pauseGameplay()
+        case .resume: resumeGameplay()
+        case .ignored: break
+        }
+    }
+
+    private func pauseGameplay() {
+        guard !pauseState.isPaused else { return }
+        pauseState.setPaused(true)
+        recordActiveTick()
+        // Hand input back to the focus engine so the overlay is navigable by the
+        // remote and any connected gamepad; emulation frames stop advancing.
+        controllerRouting.endGameplay()
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .resume
+        }
+    }
+
+    private func resumeGameplay() {
+        guard pauseState.isPaused else { return }
+        showingResetConfirmation = false
+        pauseState.setPaused(false)
+        // Drop any input pressed while navigating the overlay so it does not
+        // leak into the first resumed frame, then reclaim direct gamepad input.
+        _ = controllerInput.consumePendingShortcutActions()
+        controllerInput.prepareForGameplay()
+        controllerRouting.beginGameplay()
+        gameIsFocused = true
+        beginPlayTiming()
+    }
+
+    /// Swap the overlay to its destructive-reset confirmation, defaulting focus
+    /// to the safe Cancel action once that button exists.
+    private func presentResetConfirmation() {
+        showingResetConfirmation = true
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .resume
+        }
+    }
+
+    private func dismissResetConfirmation() {
+        showingResetConfirmation = false
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = .reset
+        }
+    }
+
+    private func performReset() {
+        session?.reset()
+        showingResetConfirmation = false
+        refreshDisplay()
+        resumeGameplay()
+        showShortcutStatus("Game reset")
+    }
+
+    private func createSavePoint() {
+        guard let session else { return }
+        do {
+            let state = try session.saveState()
+            let directory = savePointURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try state.write(to: savePointURL, options: .atomic)
+            // Sync the snapshot to RomM so it resumes on other devices and the
+            // web player. Wrap it in a RASTATE container so EmulatorJS can load
+            // it. The local file just written is the retry artifact.
+            connection.commitState(
+                RetroArchState.container(wrappingSerializedState: state),
+                forRomID: game.id,
+                emulatorTag: emulatorTag,
+                gameName: game.displayName,
+                fileName: stateFileName,
+                screenshot: frameScreenshotData
+            )
+            showShortcutStatus("Save point created — syncing to RomM")
+        } catch {
+            showShortcutStatus(error.localizedDescription)
+        }
+    }
+
+    /// The name RomM stores an uploaded state under: the ROM's base name plus a
+    /// timestamp, matching RomM's own `<name> [<timestamp>].state` convention.
+    private var stateFileName: String {
+        let base = (game.fileName as NSString).deletingPathExtension
+        return "\(base) [\(Self.stateTimestampFormatter.string(from: Date()))].state"
+    }
+
+    private static let stateTimestampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return formatter
+    }()
+
+    private func loadSavePoint() {
+        guard let session else { return }
+        do {
+            guard FileManager.default.fileExists(atPath: savePointURL.path) else {
+                showShortcutStatus("No save point exists for this game")
+                return
+            }
+            try session.loadState(Data(contentsOf: savePointURL))
+            refreshDisplay()
+            showShortcutStatus("Save point loaded")
+        } catch {
+            showShortcutStatus(error.localizedDescription)
+        }
+    }
+
+    private var savePointURL: URL {
+        Self.emulatorStorageDirectory(named: "SavePoints")
+            .appending(path: "\(core.rawValue)-romm-\(game.id).state", directoryHint: .notDirectory)
+    }
+
+    private func showShortcutStatus(_ message: String) {
+        let statusID = UUID()
+        shortcutStatusID = statusID
+        shortcutStatus = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if shortcutStatusID == statusID { shortcutStatus = nil }
+        }
+    }
+
+    @ViewBuilder private var pauseOverlay: some View {
+        VStack(spacing: 20) {
+            Text(showingResetConfirmation ? "Reset Game?" : "Paused")
+                .font(.title2.bold())
+            if showingResetConfirmation {
+                Text("This restarts \(game.displayName) from the beginning. Unsaved progress is lost.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                VStack(spacing: 14) {
+                    Button("Reset", role: .destructive) { performReset() }
+                        .focused($pauseFocus, equals: .reset)
+                    Button("Cancel") { dismissResetConfirmation() }
+                        .focused($pauseFocus, equals: .resume)
+                }
+                .padding(.top, 8)
+            } else {
+                Text(game.displayName)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                VStack(spacing: 14) {
+                    Button("Resume") { resumeGameplay() }
+                        .focused($pauseFocus, equals: .resume)
+                    Button("Reset") { presentResetConfirmation() }
+                        .focused($pauseFocus, equals: .reset)
+                    Button("Exit", role: .destructive) { endSession() }
+                        .focused($pauseFocus, equals: .exit)
+                }
+                .padding(.top, 8)
+            }
+        }
+        .padding(32)
+        .frame(maxWidth: 520)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityIdentifier("gameplay-pause-overlay")
+    }
+
+    @ViewBuilder private var resumeChoicePrompt: some View {
+        VStack(spacing: 20) {
+            Text("Resume Game?")
+                .font(.title2.bold())
+            Text(pendingStateResumeSource == .local ? "You have a save point on this Apple TV" : "You have a save state from another device")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                Button("Resume") { applyPendingStateResume() }
+                    .focused($resumeChoiceFocus, equals: .resume)
+                Button("Start Fresh") { skipPendingStateResume() }
+                    .focused($resumeChoiceFocus, equals: .fresh)
+            }
+            .padding(.top, 12)
+        }
+        .padding(32)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: 500)
+    }
+}
+
+/// The ten-foot ROM detail screen: what the game is, which core will run it,
+/// which file will boot, and Play.
+///
+/// Play is the default-focused control so the common case is still one press
+/// from the card. Everything else on the screen exists because the previous
+/// straight-to-gameplay path had nowhere to put it: the file choice was silent,
+/// the download was a bare spinner, and the summary RomM already sends was
+/// decoded and dropped.
+struct ROMDetailView: View {
+    let game: RomMGame
+    let support: PlatformSupport
+    let onReady: (BundledLibretroCore, URL) -> Void
+
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @StateObject private var acquisition = ROMAcquisition()
+    @State private var selectedFile: RomMGameFile?
+    @Namespace private var detailScope
+
+    /// Files worth offering, best guess first. Falls back to the raw list when
+    /// no core is resolved, so an unplayable platform still shows what is there.
+    private var candidates: [RomMGameFile] {
+        guard let core = support.core else { return game.files }
+        return rankedLaunchFiles(game.files, core: core)
+    }
+
+    private var launchFile: RomMGameFile? { selectedFile ?? candidates.first }
+
+    var body: some View {
+        ScrollView {
+            HStack(alignment: .top, spacing: 48) {
+                RomMArtwork(path: game.coverPath, cornerRadius: 24)
+                    .frame(width: 360, height: 480)
+                    .unplayableShading(support.isPlayable)
+
+                VStack(alignment: .leading, spacing: 26) {
+                    header
+                    playArea
+                    filePicker
+                    summary
+                    actions
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 58)
+            .padding(.vertical, 50)
+        }
+        .focusScope(detailScope)
+        .task {
+            // Recorded once per detail view rather than once per card render:
+            // a shaded card in a grid is not an attempt to play, but opening
+            // the detail screen for it is a real encounter with a gap.
+            switch support {
+            case .supported:
+                break
+            case let .coreNotBundled(core):
+                Analytics.shared.trackCoreError(
+                    .coreNotBundled,
+                    core: core,
+                    platformSlug: game.platformSlug
+                )
+            case let .requiresBIOS(core):
+                Analytics.shared.trackCoreError(
+                    .requiresBIOS,
+                    core: core,
+                    platformSlug: game.platformSlug
+                )
+            case .unmappedPlatform:
+                Analytics.shared.trackCoreError(
+                    .unsupportedPlatform,
+                    platformSlug: game.platformSlug
+                )
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(game.displayName)
+                .font(.system(size: 46, weight: .bold, design: .rounded))
+                .lineLimit(3)
+
+            HStack(spacing: 10) {
+                Text(game.platformName)
+                if case let .supported(core) = support {
+                    Text("·")
+                    Text("Plays with \(core.displayName)")
+                }
+            }
+            .font(.title3)
+            .foregroundStyle(.secondary)
+
+            if let lastPlayed = Self.lastPlayedDescription(game.lastPlayed) {
+                Label(lastPlayed, systemImage: "clock")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var playArea: some View {
+        if case let .supported(core) = support {
+            switch acquisition.phase {
+            case .idle:
+                Button {
+                    guard let launchFile else { return }
+                    acquisition.start(
+                        game: game,
+                        file: launchFile,
+                        core: core,
+                        connection: connection
+                    ) { romURL in
+                        onReady(core, romURL)
+                    }
+                } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .font(.title3.bold())
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 8)
+                }
+                .disabled(launchFile == nil)
+                .prefersDefaultFocus(in: detailScope)
+                .accessibilityIdentifier("rom-detail-play")
+
+            case let .downloading(fraction):
+                VStack(alignment: .leading, spacing: 14) {
+                    ProgressView(value: fraction) {
+                        Text("Downloading")
+                    } currentValueLabel: {
+                        Text(fraction, format: .percent.precision(.fractionLength(0)))
+                    }
+                    .frame(maxWidth: 520)
+                    .accessibilityIdentifier("rom-detail-progress")
+
+                    Button("Cancel") { acquisition.cancel() }
+                }
+
+            case .preparing:
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text("Preparing…").font(.title3)
+                }
+                .accessibilityIdentifier("rom-detail-preparing")
+
+            case let .failed(message):
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(message)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 620, alignment: .leading)
+                    Button {
+                        guard let launchFile else { return }
+                        acquisition.start(
+                            game: game,
+                            file: launchFile,
+                            core: core,
+                            connection: connection
+                        ) { romURL in
+                            onReady(core, romURL)
+                        }
+                    } label: {
+                        Label("Try Again", systemImage: "arrow.clockwise")
+                    }
+                    .prefersDefaultFocus(in: detailScope)
+                }
+            }
+        } else {
+            unsupportedNotice
+        }
+    }
+
+    private var unsupportedNotice: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: "slash.circle")
+                .font(.title2)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Not playable on this Apple TV")
+                    .font(.headline)
+                Text(support.explanation(platformName: game.platformName) ?? "")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 660, alignment: .leading)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("rom-detail-unsupported")
+    }
+
+    @ViewBuilder private var filePicker: some View {
+        if candidates.count > 1 {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("File").font(.headline)
+                Text("RomM has \(candidates.count) files for this game. Choose which one to boot.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        ForEach(candidates) { candidate in
+                            let isSelected = candidate.id == launchFile?.id
+                            Button { selectedFile = candidate } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    Text(candidate.fileName).lineLimit(1)
+                                }
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 13)
+                                .background(
+                                    .white.opacity(isSelected ? 0.20 : 0.06),
+                                    in: Capsule()
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollIndicators(.hidden)
+            }
+            // Changing the file mid-transfer would leave the download running
+            // against the file the user just moved away from.
+            .disabled(acquisition.phase.isBusy)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        let text = (game.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("About").font(.headline)
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 820, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if support.isPlayable {
+            HStack(spacing: 18) {
+                Button {
+                    connection.toggleFavorite(game)
+                } label: {
+                    Label(
+                        connection.isFavorite(game) ? "Remove Favorite" : "Add Favorite",
+                        systemImage: connection.isFavorite(game) ? "heart.slash" : "heart"
+                    )
+                }
+                Menu {
+                    GameActionMenu(game: game)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+    }
+
+    /// RomM sends an ISO-8601 timestamp; the shelf only needs how long ago.
+    static func lastPlayedDescription(
+        _ raw: String?,
+        now: Date = Date()
+    ) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = parser.date(from: raw) ?? {
+            let fallback = ISO8601DateFormatter()
+            fallback.formatOptions = [.withInternetDateTime]
+            return fallback.date(from: raw)
+        }()
+        guard let date else { return nil }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return "Last played \(formatter.localizedString(for: date, relativeTo: now))"
+    }
+}
+
+/// Shading applied to a card whose platform this build cannot play. Desaturating
+/// as well as dimming matters on a ten-foot display: cover art is colourful
+/// enough that opacity alone still reads as "available, just further away".
+private struct UnplayableShading: ViewModifier {
+    let isPlayable: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .saturation(isPlayable ? 1 : 0)
+            .opacity(isPlayable ? 1 : 0.32)
+    }
+}
+
+private extension View {
+    func unplayableShading(_ isPlayable: Bool) -> some View {
+        modifier(UnplayableShading(isPlayable: isPlayable))
+    }
+}
+
+private struct GameCard: View {
+    let game: RomMGame
+    let support: PlatformSupport
+    let action: () -> Void
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 11) {
+                RomMArtwork(
+                    path: game.coverPath,
+                    cornerRadius: 18,
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                )
+                    .aspectRatio(3 / 4, contentMode: .fit)
+                    .overlay(alignment: .topTrailing) {
+                        if connection.isFavorite(game), support.isPlayable {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(.white)
+                                .padding(10)
+                                .background(.pink, in: Circle())
+                                .padding(10)
+                        }
+                    }
+                    .unplayableShading(support.isPlayable)
+                    .overlay {
+                        if !support.isPlayable {
+                            Image(systemName: "slash.circle")
+                                .font(.system(size: 44))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+
+                Text(game.displayName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(support.isPlayable ? 1 : 0.55)
+
+                // The reason replaces the platform name rather than joining it:
+                // a shaded card has one thing worth saying, and it stays at full
+                // contrast so it is legible across the room.
+                Text(support.shortReason ?? game.platformName)
+                    .font(.subheadline)
+                    .foregroundStyle(support.isPlayable ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!support.isPlayable)
+        .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
+        .accessibilityLabel(
+            support.isPlayable
+                ? Text(game.displayName)
+                : Text("\(game.displayName), unavailable. \(support.shortReason ?? "")")
+        )
+    }
+}
+
+private struct PlatformCard: View {
+    let platform: RomMPlatform
+    let support: PlatformSupport
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 14) {
+                PlatformArtwork(platform: platform)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 118)
+                    .unplayableShading(support.isPlayable)
+                    .overlay {
+                        if !support.isPlayable {
+                            Image(systemName: "slash.circle")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+
+                Text(platform.displayName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.30)
+                    .allowsTightening(true)
+                    .frame(maxWidth: .infinity)
+                    .opacity(support.isPlayable ? 1 : 0.55)
+
+                if let reason = support.shortReason {
+                    Text(reason)
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    Text("\(platform.romCount) games")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 224)
+            .background(
+                .white.opacity(support.isPlayable ? 0.075 : 0.03),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!support.isPlayable)
+        .accessibilityLabel(
+            support.isPlayable
+                ? Text("\(platform.displayName), \(platform.romCount) games")
+                : Text("\(platform.displayName), unavailable. \(support.shortReason ?? "")")
+        )
+    }
+}
+
+private struct PlatformArtwork: View {
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    let platform: RomMPlatform
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+            } else {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 58))
+                    .foregroundStyle(.white.opacity(0.28))
+            }
+        }
+        .task(id: "\(platform.fsSlug ?? "")|\(platform.slug)|\(platform.logoPath ?? "")") {
+            image = await connection.platformArtwork(for: platform)
+        }
+    }
+}
+
+private struct GameActionMenu: View {
+    let game: RomMGame
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+
+    var body: some View {
+        Button {
+            connection.toggleFavorite(game)
+        } label: {
+            Label(connection.isFavorite(game) ? "Remove Favorite" : "Add Favorite", systemImage: connection.isFavorite(game) ? "heart.slash" : "heart")
+        }
+        Button {
+            connection.setNowPlaying(!(game.userProperties.nowPlaying ?? false), for: game)
+        } label: {
+            Label((game.userProperties.nowPlaying ?? false) ? "Remove from Now Playing" : "Add to Now Playing", systemImage: "play.rectangle")
+        }
+        Button {
+            connection.setBacklogged(!(game.userProperties.backlogged ?? false), for: game)
+        } label: {
+            Label((game.userProperties.backlogged ?? false) ? "Remove from Backlog" : "Add to Backlog", systemImage: "text.badge.plus")
+        }
+        Menu("Set Game Status") {
+            ForEach(RomMGameStatus.allCases, id: \.rawValue) { status in
+                Button(status.displayName) { connection.updateStatus(status, for: game) }
+            }
+        }
+        if game.lastPlayed != nil {
+            Button(role: .destructive) {
+                connection.removeFromContinuePlaying(game)
+            } label: {
+                Label("Remove from Continue Playing", systemImage: "clock.badge.xmark")
+            }
+        }
+    }
+}
+
+private struct CollectionCard: View {
+    let collection: RomMCollection
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                RomMArtwork(
+                    path: collection.coverPath ?? collection.coverPaths.first,
+                    cornerRadius: 24,
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                )
+                    .frame(height: 190)
+                    .overlay {
+                        LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(collection.name).font(.title3.bold()).lineLimit(1)
+                    Text("\(collection.romCount) games").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(20)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SettingsRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let subtitle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                Image(systemName: icon)
+                    .font(.system(size: 38))
+                    .frame(width: 72, height: 72)
+                    .background(color.opacity(0.25), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(color)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.title3.bold())
+                    Text(subtitle).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(22)
+            .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct RomMArtwork: View {
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    let path: String?
+    let cornerRadius: CGFloat
+    /// The resolution this instance is actually drawn at. Grid and shelf cards
+    /// pass the card size so a page of them decodes and caches at a fraction of
+    /// what the full-screen detail art needs.
+    var maxPixelSize = ServerConnectionCoordinator.detailArtworkPixelSize
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.purple.opacity(0.32), .blue.opacity(0.12)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+        }
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .task(id: path) { image = await connection.artwork(path: path, maxPixelSize: maxPixelSize) }
+    }
+}

@@ -1,23 +1,23 @@
-# Privacy policy — romm5
+# Privacy policy — Bezel
 
 > Historical counsel draft. Build 35 changes the behavior to explicit opt-in and
 > supplies an offline disclosure in [`../../PRIVACY.md`](../../PRIVACY.md).
 > The default-on, missing-screen, fixed-vocabulary, and app-deletion assertions
 > below must not be used as current product claims, including the older claims
-> about network identifiers and deletion. Contact is support@romm.games; retention
+> about network identifiers and deletion. Contact is support@bezel.tv; retention
 > verification and publication remain open in
 > [`../distribution-readiness.md`](../distribution-readiness.md).
 
 **Status:** draft for counsel review. **Not yet published.**<br>
-**Intended location:** `https://romm.games/privacy` (the App Store Connect Privacy
+**Intended location:** `https://bezel.tv/privacy` (the App Store Connect Privacy
 Policy URL, which is required for App Store *and* external TestFlight distribution)<br>
 **Also required:** reachable from inside the app — Guideline 5.1.1(i) requires the
 policy be linked "within the app in an easily accessible manner," and no such surface
 exists today.
 
 Everything below is derived from [`../analytics.md`](../analytics.md),
-`Romm5TV/App/Analytics.swift`, and `Romm5TV/App/PrivacyInfo.xcprivacy`, and is enforced
-by `Romm5TVTests/AnalyticsPrivacyTests.swift`. If the app's behavior changes, this
+`Bezel/App/Analytics.swift`, and `Bezel/App/PrivacyInfo.xcprivacy`, and is enforced
+by `BezelTests/AnalyticsPrivacyTests.swift`. If the app's behavior changes, this
 document, the privacy manifest, and the App Store privacy labels must all change
 together.
 
@@ -30,16 +30,16 @@ together.
 
 ### Summary
 
-romm5 is a client for a game library server that **you** run. Your games, your save
+Bezel is a client for a game library server that **you** run. Your games, your save
 data, and your library never pass through us — they move between your Apple device and
-your own server. The only information romm5 sends to us is a small set of anonymous
+your own server. The only information Bezel sends to us is a small set of anonymous
 usage events, and you can turn those off.
 
 ### Who we are
 
-romm5 is developed and published by Brandon Price ("we", "us").
+Bezel is developed and published by Brandon Price ("we", "us").
 
-Contact: **support@romm.games**<br>
+Contact: **support@bezel.tv**<br>
 Postal address: **[REQUIRED — Apple's Minimum Terms require a developer name and
 address; a business address is acceptable]**
 
@@ -62,7 +62,7 @@ it.
 
 ### What we do collect
 
-If anonymous usage sharing is enabled, romm5 sends a small set of predefined events so
+If anonymous usage sharing is enabled, Bezel sends a small set of predefined events so
 we can see which emulated systems people actually use and which tvOS versions to
 support. The complete list — there are no others:
 
@@ -93,13 +93,13 @@ IP addresses are used only transiently to derive a coarse country and are not st
 against individual events.
 
 We require Aptabase to provide protection for this data equivalent to what this policy
-states. Aptabase is the only third party that receives anything from romm5.
+states. Aptabase is the only third party that receives anything from bezel.
 
 ### What we do not do with it
 
 We do not sell it, use it for advertising or marketing, share it with data brokers,
 combine it with data from other companies, or attempt to identify you or reconstruct a
-profile from it. romm5 does not track you across apps or websites and does not use
+profile from it. Bezel does not track you across apps or websites and does not use
 Apple's App Tracking Transparency permission, because it does no tracking.
 
 ### Your choice
@@ -116,7 +116,7 @@ whatever consent model ships.]**
 
 ### Data stored on your device
 
-romm5 stores on your Apple device: your server address, your pairing credentials (in the
+Bezel stores on your Apple device: your server address, your pairing credentials (in the
 system Keychain), your app preferences, and — while you are playing — temporary game and
 save files. Temporary play files are session-scoped and cleaned up automatically;
 unsynchronized battery saves are never treated as disposable. Deleting the app removes
@@ -137,11 +137,11 @@ nothing to look them up by. If you want no further data collected, turn sharing 
 Settings; collection stops immediately.
 
 To ask a question about this policy, or to request information about our processing,
-contact **support@romm.games**.
+contact **support@bezel.tv**.
 
 ### Children
 
-romm5 is not directed at children, is not in the Kids Category, and does not knowingly
+Bezel is not directed at children, is not in the Kids Category, and does not knowingly
 collect any personal information from anyone, including children. The app displays and
 plays content supplied by the server operator, who controls what is in their library.
 
@@ -165,7 +165,7 @@ the change materially affects what we collect, we will say so in the app.
 1. **Publication is a blocker**, not a nicety: App Store Connect requires the URL for
    the App Store and for external TestFlight, and builds 27–33 already went to external
    testers.
-2. **The in-app link does not exist.** No Swift source in `Romm5TV/` presents a privacy
+2. **The in-app link does not exist.** No Swift source in `Bezel/` presents a privacy
    policy or license surface. That is a Guideline 5.1.1(i) defect and it is also where
    the open-source notices need to live — see
    [`compliance-gap-register.md`](compliance-gap-register.md) G3.

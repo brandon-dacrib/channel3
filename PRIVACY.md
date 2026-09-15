@@ -1,12 +1,12 @@
-# romm5 privacy information
+# Bezel privacy information
 
 Updated September 13, 2026. Applies to the tvOS app starting with build 35.
 Developed by Brandon Price. For privacy, support, source requests, or security
-reports, contact support@romm.games.
+reports, contact support@bezel.tv.
 
 ## Your library and server
 
-romm5 connects to the RomM server you configure. Library metadata, game files,
+Bezel connects to the RomM server you configure. Library metadata, game files,
 artwork, battery saves, save states, gameplay screenshots, and play history move
 between your device and that server. The server operator controls its storage,
 logs, backups, and deletion. Artwork URLs supplied by your server may contact
@@ -45,7 +45,7 @@ https://aptabase.com/legal/privacy (checked September 13, 2026).
 
 Turning sharing off stops new event submissions. Events already queued in the SDK
 may finish sending; previously received events are not deleted by this toggle.
-Questions about retention or processing can be sent to support@romm.games.
+Questions about retention or processing can be sent to support@bezel.tv.
 
 ## Apple services and changes
 

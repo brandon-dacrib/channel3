@@ -1,18 +1,19 @@
-# romm5 tvOS prototype
+# Bezel tvOS prototype
 
 An independent community client for a RomM 5 server you operate. This is not an
-official or endorsed RomM application. The tvOS app is a prototype; the iOS/iPadOS
-target is currently a shell.
+official or endorsed RomM application. The tvOS app is a prototype. Apple TV is
+the only supported platform; the former iOS/iPadOS shell target was removed when
+the project was renamed to Bezel.
 
 Distribution and public-repository preparation are tracked in
 [`docs/distribution-readiness.md`](docs/distribution-readiness.md). App Store and
 external TestFlight remain gated. See [Contributing](CONTRIBUTING.md),
 [Security](SECURITY.md), and [Privacy information](PRIVACY.md).
 
-This repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets backed by a
-shared RomM library client and libretro frontend. ROM content is requested from the
-paired RomM server; the apps do not bundle ROM images or download executable cores at
-runtime.
+This repository contains a runnable Apple TV SwiftUI target backed by a shared
+RomM library client and libretro frontend. ROM content is requested from the
+paired RomM server; the app does not bundle ROM images or download executable
+cores at runtime.
 
 For the implemented prototype, verified behavior, open hardware findings, and prioritized
 next steps, see [`docs/current-status.md`](docs/current-status.md).
@@ -21,7 +22,7 @@ The server connection discovery design and verified DHCP/TLS behavior are docume
 
 ## License and attribution
 
-romm5 is licensed under `AGPL-3.0-only`; see [`LICENSE`](LICENSE). The app
+Bezel is licensed under `AGPL-3.0-only`; see [`LICENSE`](LICENSE). The app
 uses the RomM isotipo from RomM's tagged `5.0.0` source with attribution and
 provenance recorded in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 That notice also records the separate terms for every bundled emulator core.
@@ -34,8 +35,7 @@ Apple-terms analysis, release checklist, and conditional App Store description i
 ## Build locally
 
 Use Xcode 16.4 or newer with a tvOS SDK and Apple TV Simulator runtime installed;
-the deployment target is tvOS 18. Install XcodeGen to regenerate the iOS project.
-Local release verification uses Xcode 26.6. Build scripts also require Python 3
+the deployment target is tvOS 18. Local release verification uses Xcode 26.6. Build scripts also require Python 3
 and ripgrep (`brew install ripgrep`). Every emulator core is a
 pinned Git submodule under `Vendor/`, so initialize submodules after cloning:
 
@@ -44,12 +44,12 @@ git submodule update --init --recursive
 bash Scripts/ci-build.sh
 ```
 
-`ci-build.sh` builds the bundled cores, an unsigned arm64 tvOS device app, the iOS
-targets, and unit tests. For the fastest inner loop, run the shared-package tests
+`ci-build.sh` builds the bundled cores, an unsigned arm64 tvOS device app, and
+the unit tests. For the fastest inner loop, run the shared-package tests
 directly:
 
 ```bash
-swift test --package-path Packages/Romm5Shared
+swift test --package-path Packages/BezelShared
 ```
 
 A real Apple TV is still required to validate controller behavior, audio/video
@@ -63,14 +63,10 @@ hardware-only faults:
     TVOS_DEVICE_ID='<Apple TV identifier from xcrun devicectl list devices>' \
       bash Scripts/test-tvos-device-cores.sh
 
-The script uses the separate games.romm.romm5.coretest bundle identifier by
+The script uses the separate tv.bezel.atv.coretest bundle identifier by
 default. Schedule it on a dedicated Mac + Apple TV runner for continuous
 hardware qualification; GitHub-hosted macOS runners cannot reach local tvOS
 hardware.
-
-`Romm5iOS.xcodeproj` is generated from the XcodeGen spec `project-ios.yml`; edit the
-spec and regenerate with `xcodegen generate --spec project-ios.yml` rather than
-hand-editing the project.
 
 ## Reproducible CI
 

@@ -1,6 +1,6 @@
-# romm5 documentation and workstreams
+# Bezel documentation and workstreams
 
-This directory turns the product plan into bounded workstreams that separate agents can own. [`../romm5-Plan.md`](../romm5-Plan.md) remains the baseline for product scope, architecture, milestones, and release gates.
+This directory turns the product plan into bounded workstreams that separate agents can own. [`../bezel-Plan.md`](../bezel-Plan.md) remains the baseline for product scope, architecture, milestones, and release gates.
 
 [`current-status.md`](current-status.md) records the current prototype implementation,
 verification, open hardware findings, and immediate next steps.

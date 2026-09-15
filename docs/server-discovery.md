@@ -99,7 +99,7 @@ Automatic discovery answers "where is RomM?". This section is the other half:
 what to do with an address someone entered by hand, which is usually a host and
 port copied from a Docker Compose file rather than a URL.
 
-`ServerOrigin.candidates(for:)` (in `Romm5Domain`) expands one typed value into
+`ServerOrigin.candidates(for:)` (in `BezelDomain`) expands one typed value into
 an ordered candidate list, and `RomMServerValidating.validate(candidates:)`
 probes them concurrently, keeping the earliest candidate that returns a valid
 RomM 5 heartbeat:
@@ -147,7 +147,7 @@ most informative one: a candidate that answered and was judged (not RomM, or
 RomM 4) outranks one whose connection never opened, and ties go to the earlier
 candidate.
 
-`NSAllowsLocalNetworking` in `Romm5TV/Info.plist` is what permits the plaintext
+`NSAllowsLocalNetworking` in `Bezel/Info.plist` is what permits the plaintext
 attempts to private addresses and `.local` names. App Transport Security still
 blocks plaintext to a public host, which is the one case that reports
 "Apple TV blocked a plain HTTP connection".
@@ -170,10 +170,10 @@ This approach keeps DNS policy with the operating system:
 
 Relevant implementation:
 
-- `Packages/Romm5Shared/Sources/DNSResolverC/DNSResolverC.c`
-- `Packages/Romm5Shared/Sources/Romm5API/RomMServerClient.swift`
-- `Romm5TV/App/ServerConnectionCoordinator.swift`
-- `Romm5TV/App/ServerConnectionView.swift`
+- `Packages/BezelShared/Sources/DNSResolverC/DNSResolverC.c`
+- `Packages/BezelShared/Sources/BezelAPI/RomMServerClient.swift`
+- `Bezel/App/ServerConnectionCoordinator.swift`
+- `Bezel/App/ServerConnectionView.swift`
 
 Apple describes search domains as the list used to fully qualify single-label host
 names in [`NEDNSSettings.searchDomains`](https://developer.apple.com/documentation/networkextension/nednssettings/searchdomains).

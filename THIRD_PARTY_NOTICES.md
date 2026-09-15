@@ -25,9 +25,12 @@ individual third-party components.
 ## Channel 3 brand art
 
 Channel 3's app icon, top shelf images, and in-app mark are original work by the
-Channel 3 project, generated from primitives by `Scripts/make-brand-art.swift`. They
-are covered by this project's `AGPL-3.0-only` license and incorporate no
-third-party material.
+Channel 3 project, generated from primitives by `Scripts/make-brand-art.swift`,
+with a vector master at `Design/channel3-mark.svg`. They are covered by this
+project's `AGPL-3.0-only` license and incorporate no third-party material —
+nothing is traced, sampled, or derived from third-party artwork. The top shelf
+wordmark is set in Avenir Next Demi Bold, a system font that is rendered rather
+than redistributed.
 
 Earlier builds (through build 38) instead used the RomM isotipo, copied from the
 RomM Project's tagged `5.0.0` source at `.github/resources/isotipo.png`

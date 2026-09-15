@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" width="920" height="400" role="img" aria-label="Channel 3">
+  <title>Channel 3</title>
+  <defs>
+<linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#4C8BF5"/><stop offset="1" stop-color="#1E4FB8"/>
+</linearGradient>
+<linearGradient id="dpad" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F2F7FF"/>
+</linearGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+  <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+</linearGradient>
+<filter id="grain" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/>
+  <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+  <feComponentTransfer in="g" result="gt">
+    <feFuncA type="table" tableValues="0 0.06"/>
+  </feComponentTransfer>
+  <feComposite in="gt" in2="SourceGraphic" operator="in"/>
+</filter>
+<clipPath id="shellClip">
+  <rect x="0" y="0" width="920.00" height="400.00" rx="120.00" ry="120.00"/>
+</clipPath>
+  </defs>
+
+  <rect x="0" y="0" width="920.00" height="400.00" rx="120.00" ry="120.00" fill="url(#shell)"/>
+  <rect x="0" y="0" width="920.00" height="400.00" rx="120.00" ry="120.00" fill="#8CA9D2" filter="url(#grain)" clip-path="url(#shellClip)"/>
+  <rect x="0" y="0" width="920.00" height="400.00" rx="120.00" ry="120.00" fill="url(#gloss)"/>
+  <rect x="4.80" y="4.80" width="910.40" height="390.40" rx="120.00" ry="120.00" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="6.40"/>
+
+  <path d="M 133.20 112.28 A 16.28 16.28 0 0 1 149.48 96.00 L 190.92 96.00 A 16.28 16.28 0 0 1 207.20 112.28 L 207.20 146.72 A 16.28 16.28 0 0 0 223.48 163.00 L 257.92 163.00 A 16.28 16.28 0 0 1 274.20 179.28 L 274.20 220.72 A 16.28 16.28 0 0 1 257.92 237.00 L 223.48 237.00 A 16.28 16.28 0 0 0 207.20 253.28 L 207.20 287.72 A 16.28 16.28 0 0 1 190.92 304.00 L 149.48 304.00 A 16.28 16.28 0 0 1 133.20 287.72 L 133.20 253.28 A 16.28 16.28 0 0 0 116.92 237.00 L 82.48 237.00 A 16.28 16.28 0 0 1 66.20 220.72 L 66.20 179.28 A 16.28 16.28 0 0 1 82.48 163.00 L 116.92 163.00 A 16.28 16.28 0 0 0 133.20 146.72 L 133.20 112.28 Z" fill="url(#dpad)"/>
+
+  <rect x="377.68" y="179.00" width="80.00" height="42.00" rx="21.00" fill="#123A86"/>
+  <rect x="480.72" y="179.00" width="80.00" height="42.00" rx="21.00" fill="#123A86"/>
+
+  <circle cx="694.60" cy="200.00" r="50.00" fill="#BFE4FF"/>
+  <circle cx="828.00" cy="200.00" r="50.00" fill="#8FD8FF"/>
+</svg>

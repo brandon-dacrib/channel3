@@ -63,19 +63,41 @@ original Channel 3 art. `Channel3/Assets.xcassets/RommIsotipo.imageset` is delet
 app-icon and top-shelf images were regenerated at their exact existing
 dimensions.
 
-**The mark** answers the brief "an icon a four-year-old would remember", which
-rules out most of what normally makes an icon look considered — gradients on the
-subject, fine detail, texture, subtle palettes. What a small child remembers is a
-bold silhouette, flat saturated colour, and a number they can name. So the mark is
-a toy television with rabbit-ear antennae and a big **3** filling the screen: the
-product name, literally, in the one glyph a four-year-old can already read. Flat
-primaries, no gradient on the set itself, and a silhouette that survives at the
-400×240 small-icon size.
+**The mark** is a game controller — a d-pad, Select and Start, and two face
+buttons. That layout is unmistakably 8/16-bit, so the retro reference lives in
+the *form*, while the rendering follows Apple's current icon language: one simple
+subject, soft dimensional lighting, a rich gradient ground, no outline strokes,
+and real negative space so the parallax layers have room to move.
 
-The palette is deliberately not RomM's purple, and not the graphite-and-amber of
-the short-lived Bezel mark either: a blue ground (`#12306E` → `#0A1A3C`), a red
-set (`#FF4B3E`), a yellow screen (`#FFD34E`), and navy ink for the numeral and
-feet (`#12224C`).
+Two earlier attempts were rejected and are worth recording, because each failed
+for a reason that constrains the next one:
+
+- A **toy television with a big numeral 3**, answering a brief of "an icon a
+  four-year-old would remember". Legible, but it read as a children's app rather
+  than a $14.99 enthusiast tool.
+- **Literal pixel art** — a 54×26 sprite with 1px black outlines, nearest-neighbour
+  upscaled. It was genuinely retro, but at the 400×240 small-icon size blocky
+  edges read as damage rather than as style, and heavy outlines are the opposite
+  of Apple's current icon language. The only pixel reference that survived is the
+  graph-paper grid on the ground.
+
+Palette is blue, and deliberately neither RomM's purple nor the graphite-and-amber
+of the short-lived Bezel mark: ground `#121A2B` → `#04060B` with a `#2B7CF0` lift,
+shell `#4C8BF5` → `#1E4FB8`, d-pad `#FFFFFF` → `#F2F7FF`, Select/Start `#123A86`,
+face buttons `#BFE4FF` and `#8FD8FF`.
+
+**The in-app mark is a rounded tile**, not a bare controller. At 2.30:1 the
+controller on a square canvas would render as a thin strip; the tile keeps it
+legible at the 58pt and 86pt sizes `LibraryView` and `ServerConnectionView`
+actually use.
+
+**A vector master lives at [`../Design/channel3-mark.svg`](../Design/channel3-mark.svg).**
+tvOS layered app icons and the tvOS App Store icon are **PNG-only** — Apple accepts
+no SVG or PDF for either, and every layer must be supplied at its exact pixel size —
+so the shipped icon cannot be vector. The SVG is the scalable master for the website,
+store marketing, and press, and it is emitted from the same geometry constants the
+rasters use, so the two cannot drift. Its grain is an `feTurbulence` filter rather
+than baked specks, keeping it resolution-independent.
 
 **Provenance.** Every pixel is emitted from primitives by
 [`Scripts/make-brand-art.swift`](../Scripts/make-brand-art.swift), which is

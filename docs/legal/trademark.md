@@ -168,14 +168,49 @@ descriptive of a screen-first living-room product. It satisfies the principles a
 contains no "romm" string or near-miss, no manufacturer's mark, and implies no official
 relationship.
 
-**[ACTION — STILL OPEN, now higher priority]** The clearance search was written as a
-precondition for adopting a name, and the name has been adopted without it. Before the
-App Store record is created: search USPTO TESS and the App Store for **Bezel**, check for
-a confusingly similar app in the same category, and have counsel run the clearance.
-"Bezel" is a common English word and a common term of art in consumer electronics and
-watchmaking, which cuts both ways — it is weakly distinctive as a mark of the developer's
-own, and it may already be in use by others. The bundle identifier and the store record
-both freeze around this name, so a collision found later is expensive.
+**[ACTION — PRELIMINARY SEARCH RUN September 14, 2026. Result: "Bezel" is contested.]**
+This is a developer's own search, not counsel's clearance, and it is not exhaustive. It
+was enough to find two independent problems.
+
+**1. A directly competing product already uses the name.**
+[retrobezel.com](https://retrobezel.com) ships **Bezel** — a retro game launcher and
+organizer for 25+ classic systems, free/beta, Windows/Mac/Linux/Steam Deck, distributed
+through GitHub releases. Its
+[terms](https://retrobezel.com/terms/) assert that *"'Bezel', 'Bezelie', associated
+logos, and related names and marks are trademarks of the Owner"*, and describe software
+that "does NOT include, contain, distribute, or provide any video games, game ROMs, disc
+images, BIOS files, firmware" — the same you-supply-your-own-content positioning this
+product takes.
+
+That is the worst shape a conflict can take: **identical mark, identical goods.** No US
+registration was found and the terms name no legal entity (contact is a Gmail address,
+"© 2026 Bezel"), so the rights are likely common-law only — but common-law rights do
+attach to use in commerce, and Guideline 5.2.1 bars "misleading, false, or copycat
+representations, names, or metadata" regardless of who holds a registration. They have no
+App Store presence, which narrows the immediate overlap but does not remove it, and their
+Mac build already overlaps Apple's platforms.
+
+**2. "Bezel" is close to generic in this exact field.**
+In retro emulation, a *bezel* already means the decorative overlay framing the game
+image — see [The Bezel Project](https://github.com/thebezelproject/BezelProject),
+RetroArch bezel packs, and [EmuMovies' bezel category](https://emumovies.com/files/category/2033-bezels/).
+Naming an emulation frontend "Bezel" is close to naming a photo app "Thumbnail": weakly
+distinctive as a mark, and actively confusing for the audience most likely to search for
+it. The irony is that the name was chosen *because* it describes a screen frame, which is
+precisely why the field already uses the word.
+
+**3. The App Store name is crowded.** Existing apps: **Bezel - Authenticated Watches**
+(Bezel Inc., Shopping — a funded Santa Monica watch marketplace), **Bezel • Phone
+Mirror** and **Bezel: Spatial Phone Mirroring** (Nonstrict B.V., Utilities). None holds
+the bare string "Bezel", so it may still be registrable, but discoverability for a
+fourth "Bezel" is poor and 5.2.1 scrutiny is more likely. Other BEZEL registrations
+exist in unrelated classes (Bezel LLC, electronic smoking devices; Cakebread Cellars,
+wine), and Nintendo uses "Bezel Engine" for internal middleware.
+
+**Conclusion for counsel:** the name has not been cleared and the preliminary evidence is
+adverse on the axis that matters most — a same-name, same-category competitor. The
+decision point is *before* the App Store Connect record is created, because the record
+freezes the name and the bundle identifier together.
 
 ### 3.2 Execution checklist
 

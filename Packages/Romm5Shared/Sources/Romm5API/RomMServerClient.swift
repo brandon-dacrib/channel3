@@ -991,7 +991,7 @@ public struct RomMServerClient: RomMServerValidating, Sendable {
         } catch let error as RomMServerError {
             throw error
         } catch {
-            throw RomMServerError.network(error.localizedDescription)
+            throw RomMServerError.connection(ServerConnectionFailure(origin: origin, error: error))
         }
 
         guard response.statusCode == 200 else {
@@ -1105,7 +1105,7 @@ private struct CandidateResult: Sendable {
 
 public enum RomMServerError: Error, Equatable, LocalizedError {
     case invalidResponse
-    case network(String)
+    case connection(ServerConnectionFailure)
     case httpStatus(Int)
     case notRomM
     case invalidVersion(String)
@@ -1114,11 +1114,186 @@ public enum RomMServerError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidResponse: "The server returned an invalid response."
-        case let .network(message): "Could not reach the server: \(message)"
+        case let .connection(failure): failure.message
         case let .httpStatus(code): "The server returned HTTP \(code) for /api/heartbeat."
         case .notRomM: "The response did not look like a RomM server."
         case let .invalidVersion(version): "RomM returned an invalid version: \(version)."
         case let .unsupportedVersion(version): "RomM \(version) is not supported. This app requires RomM 5.x."
+        }
+    }
+}
+
+/// Why one address could not be reached, in terms the person who typed it can
+/// act on.
+///
+/// `URLError`'s own text does not survive contact with a home network: a RomM
+/// server entered as `192.168.7.243:8090` and tried over HTTPS reports "A TLS
+/// error caused the secure connection to fail", which says nothing about the
+/// one thing that would fix it. Every message here names the address back and
+/// says what to change.
+public struct ServerConnectionFailure: Error, Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        case tls
+        case insecureBlocked
+        case hostNotFound
+        case refused
+        case timedOut
+        case offline
+        case other(String)
+    }
+
+    /// The address as typed, without a scheme: "192.168.7.243:8090".
+    public let address: String
+    /// The scheme of the attempt this failure came from.
+    public let isSecure: Bool
+    public let reason: Reason
+    /// Set when the app probed both schemes for the address, so advice to
+    /// "enter it as http://" is not offered for a scheme already tried.
+    public var triedBothSchemes: Bool
+
+    public init(address: String, isSecure: Bool, reason: Reason, triedBothSchemes: Bool = false) {
+        self.address = address
+        self.isSecure = isSecure
+        self.reason = reason
+        self.triedBothSchemes = triedBothSchemes
+    }
+
+    public init(origin: ServerOrigin, error: Error) {
+        self.init(
+            address: origin.displayAddress,
+            isSecure: origin.isSecure,
+            reason: Self.reason(for: error)
+        )
+    }
+
+    public static func reason(for error: Error) -> Reason {
+        guard let urlError = error as? URLError else {
+            return .other((error as NSError).localizedDescription)
+        }
+        switch urlError.code {
+        case .secureConnectionFailed,
+             .serverCertificateUntrusted,
+             .serverCertificateHasBadDate,
+             .serverCertificateHasUnknownRoot,
+             .serverCertificateNotYetValid,
+             .clientCertificateRequired,
+             .clientCertificateRejected:
+            return .tls
+        case .appTransportSecurityRequiresSecureConnection:
+            return .insecureBlocked
+        case .cannotFindHost, .dnsLookupFailed:
+            return .hostNotFound
+        case .cannotConnectToHost:
+            return .refused
+        case .timedOut:
+            return .timedOut
+        case .notConnectedToInternet:
+            return .offline
+        default:
+            return .other(urlError.localizedDescription)
+        }
+    }
+
+    public var message: String {
+        switch reason {
+        case .tls where triedBothSchemes:
+            return "\(address) refused a secure connection, and plain HTTP did not answer either. Check the port, and whether RomM is behind a reverse proxy."
+        case .tls where isSecure:
+            return "\(address) refused a secure connection. If RomM there is not set up for HTTPS, enter the address as http://\(address)."
+        case .tls:
+            return "The secure connection to \(address) failed. Check the server's certificate."
+        case .insecureBlocked:
+            return "Apple TV blocked a plain HTTP connection to \(address). Use https://\(address), or reach the server by its local network address."
+        case .hostNotFound:
+            return "Could not find \(address) on this network. Check the spelling, or enter the server's IP address."
+        case .refused:
+            return "Nothing answered at \(address). Check that RomM is running and that the port is right."
+        case .timedOut:
+            return "\(address) did not respond. Check that this Apple TV is on the same network as RomM."
+        case .offline:
+            return "This Apple TV is not connected to a network."
+        case let .other(detail):
+            return "Could not reach \(address): \(detail)"
+        }
+    }
+}
+
+public extension RomMServerValidating {
+    /// Validates ordered candidates for one typed address and returns the
+    /// heartbeat of the highest-priority candidate that answers.
+    ///
+    /// Candidates are probed concurrently: a household where nothing is
+    /// listening on the first-choice scheme should wait one timeout, not one
+    /// per candidate. When every candidate fails, the most informative failure
+    /// is thrown — a server that answered but is not RomM says more than a
+    /// connection that never opened.
+    func validate(candidates: [ServerOrigin]) async throws -> RomMHeartbeat {
+        guard candidates.count > 1 else {
+            guard let only = candidates.first else { throw ServerOriginError.empty }
+            return try await validate(origin: only)
+        }
+
+        let outcomes = await withTaskGroup(of: (priority: Int, result: Result<RomMHeartbeat, Error>).self) { group in
+            for (priority, origin) in candidates.enumerated() {
+                group.addTask {
+                    do {
+                        return (priority, .success(try await validate(origin: origin)))
+                    } catch {
+                        return (priority, .failure(error))
+                    }
+                }
+            }
+            var collected: [(priority: Int, result: Result<RomMHeartbeat, Error>)] = []
+            for await outcome in group { collected.append(outcome) }
+            return collected.sorted { $0.priority < $1.priority }
+        }
+
+        for outcome in outcomes {
+            if case let .success(heartbeat) = outcome.result { return heartbeat }
+        }
+        let failures = outcomes.compactMap { outcome -> Error? in
+            guard case let .failure(error) = outcome.result else { return nil }
+            return error
+        }
+        throw RomMServerProbe.representativeError(
+            from: failures,
+            triedBothSchemes: Set(candidates.map(\.isSecure)).count > 1
+        )
+    }
+}
+
+public enum RomMServerProbe {
+    /// Picks the failure worth showing from a set of candidate attempts.
+    ///
+    /// `errors` is in candidate priority order. A candidate that got far enough
+    /// to be judged — a response that was not RomM, or a RomM too old — outranks
+    /// one whose connection never opened, because it tells the user something
+    /// true about the address they typed. Ties go to the earlier candidate.
+    public static func representativeError(from errors: [Error], triedBothSchemes: Bool) -> Error {
+        let ranked = errors.enumerated().max { left, right in
+            let leftRank = rank(left.element)
+            let rightRank = rank(right.element)
+            if leftRank != rightRank { return leftRank < rightRank }
+            return left.offset > right.offset
+        }
+        guard let best = ranked?.element else {
+            return RomMServerError.invalidResponse
+        }
+        guard triedBothSchemes, case let .connection(failure)? = best as? RomMServerError else {
+            return best
+        }
+        var combined = failure
+        combined.triedBothSchemes = true
+        return RomMServerError.connection(combined)
+    }
+
+    private static func rank(_ error: Error) -> Int {
+        switch error as? RomMServerError {
+        case .invalidVersion, .unsupportedVersion: 4
+        case .notRomM: 3
+        case .httpStatus: 2
+        case .connection, .invalidResponse: 1
+        case .none: 0
         }
     }
 }

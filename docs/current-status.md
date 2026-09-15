@@ -126,14 +126,61 @@ never asked for one.
 than exercised. What is verified is the gate: on 5.1 the app sends exactly the
 requests it sent before, and shows no Surprise Me row.
 
+### Server addresses typed without a scheme (September 14, 2026)
+
+A server entered as `192.168.7.243:8090` used to be assumed to be HTTPS and
+failed with "Could not reach the server: A TLS error caused the secure
+connection to fail" — a message that named neither the address nor the one
+change that would fix it. Plain HTTP was always supported; it just had to be
+typed.
+
+`ServerOrigin.candidates(for:)` now turns a typed address into an ordered list
+of origins, and **Test Connection** probes them concurrently, keeping the
+highest-priority one that answers:
+
+- An explicit `http://` or `https://` is honoured exactly. The app never
+  silently upgrades or downgrades a scheme the user chose.
+- Without a scheme, both are tried. Plain HTTP comes first for an address that
+  looks like it is on the local network — an IP literal, `localhost`, a
+  single-label host, or a `.local`/`.lan`/`.home`/`.internal`/`.home.arpa`
+  name — and HTTPS first for anything that looks like a public name, which
+  keeps a bearer token off plaintext for a server that has real TLS.
+- A bare local host with no port also probes `:8080`, the port RomM's own
+  container publishes.
+- The scheme that answered is what gets persisted and shown in the field, so
+  the resolution happens once rather than on every launch.
+
+Connection failures are now classified rather than passed through from
+`URLError`. Each message names the address back and says what to change: a TLS
+failure on an HTTPS attempt suggests entering the address as `http://…`, a
+refused connection points at the port, an unresolved name points at the
+spelling, and an ATS-blocked plaintext attempt says so instead of reporting a
+generic network error. When both schemes were probed, the TLS message drops the
+"enter it as http://" advice, because http was already tried. Among failed
+candidates the app reports the most informative one: a host that answered but
+is not RomM, or is RomM 4, outranks a connection that never opened.
+
+**Verified:** 83 shared package tests (11 `ServerOriginTests`, 43
+`RomMServerClientTests`) including candidate ordering for local, public, and
+explicitly-schemed addresses and the exact text of each connection-failure
+message; a tvOS simulator UI test that seeds `192.168.7.243:8090` against a
+plaintext-only stub server, presses Test Connection, and asserts the screen
+reaches "Connected to RomM 5.0.0" with the field rewritten to
+`http://192.168.7.243:8090`; the existing empty-address and automatic-discovery
+UI tests still pass, confirming the new hint line under the address field did
+not disturb focus order. Not exercised against a real HTTP-only RomM install on
+hardware.
+
 ### Implemented
 
 - Focusable tvOS library prototype that launches RomM library content through bundled
   libretro cores.
 - Layered tvOS app icon using the established RomM mark, with small and large Apple TV
   icon stacks verified on the simulator Home screen and under focus.
-- RomM server setup screen with persistent normalized origins, HTTPS-by-default URL
-  handling, local-network permission text, and connection/error states.
+- RomM server setup screen with persistent normalized origins, scheme-probing URL
+  handling (an address typed without `http://` or `https://` tries both, local-looking
+  addresses plaintext-first), local-network permission text, and connection errors that
+  name the address and the fix.
 - Automatic local discovery when no server is saved. The app probes `romm.local` and
   the local-DNS hostname `romm` over HTTPS, HTTP, and port 8080 with short bounded
   requests, then retains manual entry and a Find Automatically retry action.

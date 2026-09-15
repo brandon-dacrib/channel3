@@ -12,6 +12,12 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
     private let serverConnection: ServerConnectionCoordinator = {
         let environment = ProcessInfo.processInfo.environment
         #if DEBUG
+        if environment["ROMM5_UI_TEST_PLAINTEXT_SERVER"] == "1" {
+            return ServerConnectionCoordinator(
+                validator: UITestPlaintextOnlyValidator(),
+                automaticDiscoveryEnabled: false
+            )
+        }
         if environment["ROMM5_UI_TEST_DISCOVERY_SUCCESS"] == "1" {
             return ServerConnectionCoordinator(
                 discoverer: UITestRomMDiscovery(),
@@ -33,6 +39,9 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
         #if DEBUG
         if ProcessInfo.processInfo.environment["ROMM5_UI_TEST_RESET_SERVER"] == "1" {
             serverConnection.resetForUITesting()
+        }
+        if let address = ProcessInfo.processInfo.environment["ROMM5_UI_TEST_SERVER_ADDRESS"] {
+            serverConnection.prefillAddressForUITesting(address)
         }
         #endif
         Analytics.shared.start()
@@ -62,6 +71,25 @@ final class Romm5TVApp: UIResponder, UIApplicationDelegate {
 private struct UITestRomMDiscovery: RomMServerDiscovering {
     func discover() async -> RomMHeartbeat? {
         guard let origin = try? ServerOrigin("http://romm.local:8080") else { return nil }
+        return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
+    }
+}
+
+/// Stands in for a RomM install that serves plain HTTP on a container port and
+/// has no TLS at all — the case that used to fail with "A TLS error caused the
+/// secure connection to fail" when the address was typed without a scheme.
+private struct UITestPlaintextOnlyValidator: RomMServerValidating {
+    func validate(origin: ServerOrigin) async throws -> RomMHeartbeat {
+        guard !origin.isSecure else {
+            throw RomMServerError.connection(
+                ServerConnectionFailure(origin: origin, error: URLError(.secureConnectionFailed))
+            )
+        }
+        guard origin.description == "http://192.168.7.243:8090" else {
+            throw RomMServerError.connection(
+                ServerConnectionFailure(origin: origin, error: URLError(.cannotConnectToHost))
+            )
+        }
         return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
     }
 }

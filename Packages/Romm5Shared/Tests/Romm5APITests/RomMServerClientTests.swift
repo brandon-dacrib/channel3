@@ -441,6 +441,95 @@ final class RomMServerClientTests: XCTestCase {
         }
     }
 
+    func testTypedAddressWithoutASchemeConnectsOverPlainHTTP() async throws {
+        let expected = try ServerOrigin("http://192.168.7.243:8090")
+        let validator = StubValidator(validOrigin: expected)
+
+        let heartbeat = try await validator.validate(
+            candidates: ServerOrigin.candidates(for: "192.168.7.243:8090")
+        )
+
+        XCTAssertEqual(heartbeat.origin, expected)
+    }
+
+    func testTypedAddressPrefersHTTPSWhenBothSchemesAnswer() async throws {
+        let validator = StubValidator(validOrigin: nil, acceptsEverything: true)
+
+        let heartbeat = try await validator.validate(
+            candidates: ServerOrigin.candidates(for: "romm.example.com")
+        )
+
+        XCTAssertEqual(heartbeat.origin, try ServerOrigin("https://romm.example.com"))
+    }
+
+    func testTLSFailureExplainsHowToEnterAPlainHTTPServer() async {
+        let transport = FailingTransport(error: URLError(.secureConnectionFailed))
+        let client = RomMServerClient(transport: transport)
+
+        do {
+            _ = try await client.validate(origin: ServerOrigin("https://192.168.7.243:8090"))
+            XCTFail("Expected a connection failure")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "192.168.7.243:8090 refused a secure connection. If RomM there is not set up for HTTPS, enter the address as http://192.168.7.243:8090."
+            )
+        }
+    }
+
+    func testProbingBothSchemesReportsOneFailureInsteadOfSuggestingATriedScheme() async {
+        let transport = FailingTransport(error: URLError(.secureConnectionFailed))
+        let client = RomMServerClient(transport: transport)
+
+        do {
+            _ = try await client.validate(candidates: ServerOrigin.candidates(for: "192.168.7.243:8090"))
+            XCTFail("Expected a connection failure")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "192.168.7.243:8090 refused a secure connection, and plain HTTP did not answer either. Check the port, and whether RomM is behind a reverse proxy."
+            )
+        }
+    }
+
+    func testUnreachableAddressesSayWhatToCheck() {
+        func message(_ code: URLError.Code, secure: Bool = false) throws -> String {
+            let origin = try ServerOrigin("\(secure ? "https" : "http")://romm.lan:8090")
+            return ServerConnectionFailure(origin: origin, error: URLError(code)).message
+        }
+
+        XCTAssertEqual(
+            try message(.cannotFindHost),
+            "Could not find romm.lan:8090 on this network. Check the spelling, or enter the server's IP address."
+        )
+        XCTAssertEqual(
+            try message(.cannotConnectToHost),
+            "Nothing answered at romm.lan:8090. Check that RomM is running and that the port is right."
+        )
+        XCTAssertEqual(
+            try message(.timedOut),
+            "romm.lan:8090 did not respond. Check that this Apple TV is on the same network as RomM."
+        )
+        XCTAssertEqual(
+            try message(.appTransportSecurityRequiresSecureConnection),
+            "Apple TV blocked a plain HTTP connection to romm.lan:8090. Use https://romm.lan:8090, or reach the server by its local network address."
+        )
+    }
+
+    func testAServerThatAnsweredOutranksAConnectionThatNeverOpened() {
+        let refused = RomMServerError.connection(
+            .init(address: "romm.example.com", isSecure: false, reason: .refused)
+        )
+        let judged = RomMServerError.unsupportedVersion("4.9.0")
+
+        let representative = RomMServerProbe.representativeError(
+            from: [refused, judged],
+            triedBothSchemes: true
+        )
+
+        XCTAssertEqual(representative as? RomMServerError, judged)
+    }
+
     func testDiscoveryFindsRommLocalOnTheDocumentedContainerPort() async throws {
         let expected = try ServerOrigin("http://romm.local:8080")
         let validator = StubValidator(validOrigin: expected)
@@ -791,16 +880,28 @@ final class RomMServerClientTests: XCTestCase {
 
 private actor StubValidator: RomMServerValidating {
     private let validOrigin: ServerOrigin?
+    private let acceptsEverything: Bool
     private(set) var attemptedOrigins: [ServerOrigin] = []
 
-    init(validOrigin: ServerOrigin?) {
+    init(validOrigin: ServerOrigin?, acceptsEverything: Bool = false) {
         self.validOrigin = validOrigin
+        self.acceptsEverything = acceptsEverything
     }
 
     func validate(origin: ServerOrigin) async throws -> RomMHeartbeat {
         attemptedOrigins.append(origin)
-        guard origin == validOrigin else { throw RomMServerError.notRomM }
+        guard acceptsEverything || origin == validOrigin else { throw RomMServerError.notRomM }
         return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
+    }
+}
+
+/// Fails every request the way a network does, so the failure the user is
+/// shown can be asserted end to end.
+private struct FailingTransport: HTTPTransport {
+    let error: Error
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        throw error
     }
 }
 

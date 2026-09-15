@@ -81,6 +81,80 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
 
     public var isSecure: Bool { url.scheme == "https" }
     public var description: String { url.absoluteString }
+
+    /// The address without its scheme — what the user typed, and what error
+    /// messages should name back to them ("192.168.7.243:8090").
+    public var displayAddress: String {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.scheme = nil
+        let value = components?.string ?? url.absoluteString
+        // Dropping the scheme leaves the authority prefix behind.
+        return value.hasPrefix("//") ? String(value.dropFirst(2)) : value
+    }
+
+    /// Whether this address looks like a host on the user's own network: an IP
+    /// literal, `localhost`, a single-label name, or one of the suffixes
+    /// routers hand out. Such a host almost never has a publicly trusted
+    /// certificate, so plain HTTP is the likelier of the two schemes.
+    public var isLocalNetworkHost: Bool {
+        guard let host = url.host()?.lowercased() else { return false }
+        if host == "localhost" || host.hasSuffix(".localhost") { return true }
+        // IPv6 literals arrive bracketed or with embedded colons; IPv4 literals
+        // are all digits and dots.
+        if host.contains(":") || host.hasPrefix("[") { return true }
+        if !host.isEmpty, host.allSatisfy({ $0.isNumber || $0 == "." }) { return true }
+        if !host.contains(".") { return true }
+        return Self.localSuffixes.contains { host.hasSuffix($0) }
+    }
+
+    private static let localSuffixes = [".local", ".lan", ".home", ".internal", ".home.arpa"]
+
+    /// The port RomM's own container publishes. A bare host with nothing
+    /// listening on the default port is usually this instead.
+    public static let defaultContainerPort = 8080
+
+    /// Ordered origins to try for an address the user typed.
+    ///
+    /// An explicit `http://` or `https://` is always honoured exactly — the app
+    /// never silently upgrades or downgrades a scheme the user chose. Without
+    /// one, both schemes are candidates: plain HTTP first for an address that
+    /// looks like it is on the local network (an IP literal, a `.local` or
+    /// single-label name), HTTPS first for anything that looks like a public
+    /// name. Either way the other scheme is still tried, so entering
+    /// `192.168.7.243:8090` connects instead of failing on TLS.
+    public static func candidates(for value: String) throws -> [ServerOrigin] {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ServerOriginError.empty }
+        if trimmed.contains("://") { return [try ServerOrigin(trimmed)] }
+
+        // Validate once through the normal initializer so a hopeless address
+        // (credentials, a query string) still reports exactly what is wrong
+        // rather than quietly probing nothing.
+        let plaintext = try ServerOrigin("http://\(trimmed)")
+        var ordered = [plaintext]
+        if let secure = plaintext.replacing(scheme: "https") {
+            ordered.insert(secure, at: plaintext.isLocalNetworkHost ? 1 : 0)
+        }
+        // Nothing but a local-looking host was typed: also try the port RomM
+        // publishes by default, which is where a stock install answers.
+        if plaintext.url.port == nil, plaintext.isLocalNetworkHost,
+           let container = plaintext.replacing(scheme: "http", port: defaultContainerPort) {
+            ordered.append(container)
+        }
+
+        var seen = Set<ServerOrigin>()
+        return ordered.filter { seen.insert($0).inserted }
+    }
+
+    private func replacing(scheme: String, port: Int? = nil) -> ServerOrigin? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        components.scheme = scheme
+        if let port { components.port = port }
+        guard let string = components.url?.absoluteString else { return nil }
+        return try? ServerOrigin(string)
+    }
 }
 
 public enum ServerOriginError: Error, Equatable, LocalizedError {

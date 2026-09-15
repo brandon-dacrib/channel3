@@ -268,9 +268,12 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     func connect() async {
-        let origin: ServerOrigin
+        // An address typed without a scheme is probed over both HTTP and
+        // HTTPS rather than assumed to be TLS. `save` writes back the scheme
+        // that actually answered, so this resolution happens once.
+        let candidates: [ServerOrigin]
         do {
-            origin = try ServerOrigin(serverAddress)
+            candidates = try ServerOrigin.candidates(for: serverAddress)
         } catch {
             state = .failed(error.localizedDescription)
             pairingState = .unavailable
@@ -279,7 +282,7 @@ final class ServerConnectionCoordinator: ObservableObject {
 
         state = .checking
         do {
-            let heartbeat = try await validator.validate(origin: origin)
+            let heartbeat = try await validator.validate(candidates: candidates)
             save(heartbeat)
         } catch {
             state = .failed(error.localizedDescription)
@@ -1490,6 +1493,13 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     #if DEBUG
+    /// Seeds the address field as though the user had typed it, so a UI test
+    /// can exercise the typed-address path without driving the tvOS keyboard.
+    func prefillAddressForUITesting(_ address: String) {
+        serverAddress = address
+        hasAttemptedDiscovery = true
+    }
+
     func resetForUITesting() {
         defaults.removeObject(forKey: addressKey)
         credentialStore.delete(account: credentialsKey)

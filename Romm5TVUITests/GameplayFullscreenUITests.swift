@@ -64,6 +64,35 @@ final class GameplayFullscreenUITests: XCTestCase {
         add(attachment)
     }
 
+    /// A server entered the way people actually write it — no scheme, a
+    /// container port — must connect over plain HTTP instead of failing with a
+    /// TLS error, and the resolved scheme must be written back to the field.
+    func testAddressTypedWithoutASchemeConnectsOverPlainHTTP() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["ROMM5_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_PLAINTEXT_SERVER"] = "1"
+        app.launchEnvironment["ROMM5_UI_TEST_SERVER_ADDRESS"] = "192.168.7.243:8090"
+        app.launchEnvironment["ROMM5_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        let testButton = app.buttons["test-romm-connection"]
+        XCTAssertTrue(testButton.waitForExistence(timeout: 10))
+        focus(testButton, moving: .down, limit: 12)
+        XCUIRemote.shared.press(.select)
+
+        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            app.textFields["romm-server-address"].value as? String,
+            "http://192.168.7.243:8090"
+        )
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-plaintext-address-connected"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testServerConnectionScreenValidatesAnEmptyAddress() {
         continueAfterFailure = false
         let app = makeApp()

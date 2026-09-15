@@ -79,13 +79,18 @@ struct ServerConnectionView: View {
             Label("Server", systemImage: "server.rack")
                 .font(.title2.bold())
 
-            TextField("https://romm.example.com", text: $connection.serverAddress)
+            TextField("192.168.1.10:8080", text: $connection.serverAddress)
                 .textContentType(.URL)
                 .keyboardType(.URL)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .focused($focusedField, equals: .address)
                 .accessibilityIdentifier("romm-server-address")
+
+            Text("An address or IP alone is enough — this app tries plain HTTP and HTTPS, and the RomM container's default port 8080. Type http:// or https:// to use exactly one.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("romm-server-address-hint")
 
             HStack(spacing: 20) {
                 Button {

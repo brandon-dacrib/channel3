@@ -1,0 +1,64 @@
+import Darwin
+@testable import EmulatorKit
+import Foundation
+import TestLibretroCore
+import Testing
+
+/// Proves the host answers core options, using the fixture core (see
+/// `TestLibretroCore.c`) as the counterparty.
+///
+/// The host previously declined `RETRO_ENVIRONMENT_GET_VARIABLE` outright and
+/// never implemented `SET_VARIABLES`, so **no bundled core ever received a core
+/// option or even its own declared default**. That is not a cosmetic gap: a
+/// core's option struct is typically zero-initialised, and cores push those
+/// zeroes into their emulator state on startup. For VICE it zeroed the VIC-II
+/// brightness/contrast/saturation resources (factory default 1000), collapsing
+/// the palette and rendering every Commodore 64 frame pure black.
+///
+/// The fixture declares two options in `retro_set_environment`, reads them back
+/// during `retro_init`, and records the answers in battery SRAM so this test can
+/// assert on what the core actually saw.
+@MainActor
+struct CoreOptionTests {
+    /// Where the fixture writes its probe results, matching
+    /// `TEST_CORE_OPTION_RESULT_BASE` in the core.
+    private static let resultBase = 16
+
+    private static func fixtureCoreURL() throws -> URL {
+        let marker = unsafeBitCast(
+            channel3_test_core_marker as (@convention(c) () -> Void),
+            to: UnsafeRawPointer.self
+        )
+        var info = Dl_info()
+        try #require(dladdr(marker, &info) != 0)
+        return URL(filePath: String(cString: info.dli_fname))
+    }
+
+    private static func makeROM() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "channel3-options-\(UUID().uuidString).bin")
+        try Data([0x01, 0x02, 0x03, 0x04]).write(to: url)
+        return url
+    }
+
+    @Test func coresReceiveTheDeclaredDefaultForEachOption() throws {
+        let session = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: Self.makeROM(),
+            systemDirectoryURL: FileManager.default.temporaryDirectory
+        )
+        let sram = try #require(session.batterySave())
+        try #require(sram.count > Self.resultBase + 2)
+
+        // "Colour; bright|dark" — the first choice after the semicolon is the
+        // default, and it is what the core must be handed.
+        #expect(sram[Self.resultBase] == 1, "core did not receive the declared default 'bright'")
+
+        // Some cores declare a bare value with no "Description; " prefix.
+        #expect(sram[Self.resultBase + 1] == 1, "core did not receive the bare-form default 'plain'")
+
+        // An undeclared key must be declined rather than answered with an empty
+        // string: a successful call reads to a core as "the user chose this".
+        #expect(sram[Self.resultBase + 2] == 1, "host answered an option it was never given")
+    }
+}

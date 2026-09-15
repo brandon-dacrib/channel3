@@ -30,7 +30,7 @@ of a release for a particular change; otherwise use this checklist.
    `Scripts/bump-build-number.sh --check` first, so the tvOS project and the
    iOS spec cannot drift apart unnoticed.
 6. Before export, run
-   `Scripts/verify-core-dsyms.sh --archive <path-to-Bezel.xcarchive>`. The
+   `Scripts/verify-core-dsyms.sh --archive <path-to-Channel3.xcarchive>`. The
    archive must contain 25 matching, valid dSYM bundles: the app plus all 24
    bundled core frameworks. Do not upload if this gate fails.
    Preserve a signed-bundle inventory with
@@ -90,7 +90,7 @@ file contents out of `~/Documents` in this state is extremely slow, and
 `Vendor/` alone is 660 MB. The worktree costs nothing because git reads
 packfiles:
 
-1. `git worktree add --detach /tmp/bezel-wt <sha>`.
+1. `git worktree add --detach /tmp/channel3-wt <sha>`.
 2. For every `submodule.<n>.path` in `.gitmodules`, set
    `git config submodule.<n>.url <repo>/<path>`. Without this the worktree
    fetches from the remotes and fails on pinned SHAs that were never pushed

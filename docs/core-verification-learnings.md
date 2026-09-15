@@ -137,7 +137,7 @@ led to PS1 being wrongly classified as BIOS-blocked.
 
 ## 8. Distinguish "needs firmware" from "broken"
 
-Three bundled cores cannot boot without files Bezel does not distribute:
+Three bundled cores cannot boot without files Channel 3 does not distribute:
 Gearcoleco (`colecovision.rom`), Beetle Saturn (`sega_101.bin`/`mpr-17933.bin`),
 Beetle PC-FX (`pcfx.rom`). Gearcoleco is the dangerous one: it logs "BIOS not
 found" and **keeps running**, so it reaches the user as a black screen rather

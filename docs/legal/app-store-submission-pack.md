@@ -1,4 +1,4 @@
-# App Store submission pack — Bezel
+# App Store submission pack — Channel 3
 
 **Prepared:** July 31, 2026<br>
 **Target:** tvOS 18+ Apple TV app, with an iOS/iPadOS shell target not yet
@@ -19,10 +19,10 @@ retrieved **July 31, 2026** and must be re-verified on submission day.
 
 | Field | Value | Notes |
 | --- | --- | --- |
-| App Name (30 char max) | `Bezel` | 5 characters. Depends on trademark permission — see [`trademark.md`](trademark.md) |
+| App Name (30 char max) | `Channel 3` | 5 characters. Depends on trademark permission — see [`trademark.md`](trademark.md) |
 | Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters. Also brand-dependent |
-| Bundle ID | `tv.bezel.atv` | **Immutable once the record ships.** Reverse-DNS of `bezel.tv`. Decide the brand question first |
-| SKU | `BEZEL-TVOS-001` | Internal only, never shown |
+| Bundle ID | `games.channel3.atv` | **Immutable once the record ships.** Reverse-DNS of `channel3.games`. Decide the brand question first |
+| SKU | `CHANNEL3-TVOS-001` | Internal only, never shown |
 | Primary language | English (U.S.) | |
 | Primary category | Entertainment | See §1.1 |
 | Secondary category | Utilities | |
@@ -49,9 +49,9 @@ Plain text only. Apple does not render markup. Do not paste dependency URLs; lin
 consolidated notices page.
 
 ```text
-Bezel is an independent native client for a RomM 5 server that you operate.
+Channel 3 is an independent native client for a RomM 5 server that you operate.
 
-Browse your personal game library on Apple TV, pair your device with a short code or QR scan, and play supported titles with a compatible controller. Everything comes from your own server: Bezel includes no games and provides no game catalog.
+Browse your personal game library on Apple TV, pair your device with a short code or QR scan, and play supported titles with a compatible controller. Everything comes from your own server: Channel 3 includes no games and provides no game catalog.
 
 YOUR LIBRARY, ON THE TELEVISION
 • A ten-foot interface built for Apple TV: Home, Platforms, Collections, and Search
@@ -68,9 +68,9 @@ WHAT YOU NEED
 • Your own reachable RomM 5 server
 • Game files that you are legally entitled to use, in your RomM library
 • A compatible controller for gameplay
-• Any firmware a given system requires, supplied by you — Bezel includes none
+• Any firmware a given system requires, supplied by you — Channel 3 includes none
 
-Bezel does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell, host, or provide game content, and it cannot browse anyone else's library. Compatibility varies by system, title, controller, device, and server configuration.
+Channel 3 does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell, host, or provide game content, and it cannot browse anyone else's library. Compatibility varies by system, title, controller, device, and server configuration.
 
 This is an independent third-party client. It is not an official RomM application, and it is not sponsored or endorsed by the RomM project. RomM and the names of emulated systems belong to their respective owners.
 
@@ -103,9 +103,9 @@ and offer little search value here.
 
 | Field | Value | Status |
 | --- | --- | --- |
-| Support URL | `https://bezel.tv/support` | **Required.** Must resolve before submission (Guideline 2.1: no placeholder or empty websites) |
-| Marketing URL | `https://bezel.tv` | Optional |
-| Privacy Policy URL | `https://bezel.tv/privacy` | **Required.** Draft content: [`privacy-policy.md`](privacy-policy.md). Does not currently exist |
+| Support URL | `https://channel3.games/support` | **Required.** Must resolve before submission (Guideline 2.1: no placeholder or empty websites) |
+| Marketing URL | `https://channel3.games` | Optional |
+| Privacy Policy URL | `https://channel3.games/privacy` | **Required.** Draft content: [`privacy-policy.md`](privacy-policy.md). Does not currently exist |
 | EULA | See §7 | |
 
 ### 2.5 Screenshots and app previews — a Guideline 5.2.1 exposure
@@ -132,8 +132,8 @@ evidence alongside the submission record.
 ## 3. App Privacy — nutrition labels
 
 Derived from [`../analytics.md`](../analytics.md) and
-`Bezel/App/PrivacyInfo.xcprivacy`, and enforced by
-`BezelTests/AnalyticsPrivacyTests.swift`. The three must always agree; changing one
+`Channel3/App/PrivacyInfo.xcprivacy`, and enforced by
+`Channel3Tests/AnalyticsPrivacyTests.swift`. The three must always agree; changing one
 without the others is a compliance defect.
 
 ### 3.1 Answers to give
@@ -171,7 +171,7 @@ persistent device identifier, or any free-form text.
 
 Apple's optional-disclosure exemption requires *all four* of: no tracking use; no
 advertising or marketing use; infrequent collection that is not part of core
-functionality; and affirmative per-instance user choice. Bezel's analytics are ongoing
+functionality; and affirmative per-instance user choice. Channel 3's analytics are ongoing
 and automatic, so the exemption does not apply and the data **must** be disclosed. It is.
 
 ### 3.4 Open consent problem — resolve before submission
@@ -180,7 +180,7 @@ Guideline 5.1.1(ii): "Apps that collect user or usage data must secure user cons
 the collection, **even if such data is considered to be anonymous** at the time of or
 immediately following collection."
 
-Bezel currently **defaults sharing ON** and offers opt-out at Settings → Privacy →
+Channel 3 currently **defaults sharing ON** and offers opt-out at Settings → Privacy →
 "Share anonymous usage". There is no consent prompt. That is arguably collection
 without consent, and GDPR applies to EU testers already receiving these builds.
 
@@ -191,7 +191,7 @@ counsel.]** See [`counsel-brief.md`](counsel-brief.md) §5.8.
 ### 3.5 Account deletion
 
 Guideline 5.1.1(v) requires in-app account deletion for apps that support account
-creation. Bezel creates **no developer-side account**; pairing authenticates to the
+creation. Channel 3 creates **no developer-side account**; pairing authenticates to the
 user's own RomM server, and credentials live only in the device Keychain. The app should
 still offer an in-app "Unpair this device" action that clears the Keychain entry.
 Confirm one exists before submission and state this in the review notes.
@@ -208,7 +208,7 @@ Confirm one exists before submission and state this in the review notes.
 Draft answer for the free-text field:
 
 ```text
-Bezel ships no third-party media. It displays and plays files that the user has stored on a RomM server they operate and authenticate to; the developer has no access to any user's server or library. The app includes emulator cores built from open-source projects, each used under its own license, with notices and exact source provenance published at [RELEASE URL]. The app includes no games, ROMs, BIOS or firmware images, decryption keys, or catalog of where to obtain them.
+Channel 3 ships no third-party media. It displays and plays files that the user has stored on a RomM server they operate and authenticate to; the developer has no access to any user's server or library. The app includes emulator cores built from open-source projects, each used under its own license, with notices and exact source provenance published at [RELEASE URL]. The app includes no games, ROMs, BIOS or firmware images, decryption keys, or catalog of where to obtain them.
 ```
 
 ---
@@ -217,7 +217,7 @@ Bezel ships no third-party media. It displays and plays files that the user has 
 
 | Field | Value |
 | --- | --- |
-| `Bezel/Info.plist` | `ITSAppUsesNonExemptEncryption = false` (line 13) |
+| `Channel3/Info.plist` | `ITSAppUsesNonExemptEncryption = false` (line 13) |
 | ASC question | "Does your app use encryption?" → **No** (exempt) |
 
 **Rationale to retain with the submission record:** the app's only cryptography is
@@ -235,7 +235,7 @@ integrity and save-sync comparison are **not** encryption. Re-check whenever a c
 added or updated.
 
 **France:** the ASC flow asks separately about French availability. French controls
-target secure storage, secure communications, and anti-virus applications. Bezel is
+target secure storage, secure communications, and anti-virus applications. Channel 3 is
 none of these and uses only OS-provided TLS. **[VERIFY]** the current ASC prompt at
 submission; the developer remains liable for an inaccurate exemption claim.
 
@@ -243,7 +243,7 @@ submission; the developer remains liable for an inaccurate exemption claim.
 
 ## 6. Age rating
 
-Apple's questionnaire asks about the app's *own* content. Bezel contains no game content
+Apple's questionnaire asks about the app's *own* content. Channel 3 contains no game content
 whatsoever, which makes most questions answerable as "None."
 
 | Question area | Answer | Rationale |
@@ -259,7 +259,7 @@ whatsoever, which makes most questions answerable as "None."
 | User-generated content / user-created media | **[DECISION NEEDED]** | See below |
 | In-app controls / parental controls | Disclose the age-restriction mechanism required by 4.7.5 once built |
 
-**The honest difficulty.** Bezel displays and plays files a user placed on their own
+**The honest difficulty.** Channel 3 displays and plays files a user placed on their own
 server. Those files can be anything, including games rated far above the app's rating.
 Answering "None" everywhere describes the shipped binary truthfully but understates what
 a user can do with it. Two defensible readings:
@@ -297,11 +297,11 @@ mitigation, not a cure. See [`counsel-brief.md`](counsel-brief.md) §4.
 
 ## 8. Guideline-by-guideline mapping
 
-| Guideline | Requirement | Bezel's position | Residual risk |
+| Guideline | Requirement | Channel 3's position | Residual risk |
 | --- | --- | --- | --- |
 | **2.1** App Completeness | Final metadata, working URLs, demo account or Apple-approved demo mode | See §9 — the reviewer cannot test without a RomM server | **High** until the review server exists |
 | **2.5.2** Executable code | No downloading, installing, or executing code that changes app functionality | All 24 cores are embedded in the signed binary. No downloader, no updater, no JIT, no writable executable path. `dlopen` is confined to a compile-time allowlist of bundled frameworks | Low, but expect the question — answer it pre-emptively |
-| **4.7** Emulators | Retro console and PC emulator apps may offer to download games; the developer is responsible for that software | Bezel downloads only from the user's own authenticated server | **Highest structural risk** — see §8.1 |
+| **4.7** Emulators | Retro console and PC emulator apps may offer to download games; the developer is responsible for that software | Channel 3 downloads only from the user's own authenticated server | **Highest structural risk** — see §8.1 |
 | **4.7.1** | Privacy compliance; filtering objectionable material; content reporting with timely response; blocking abusive users | No user-to-user surface exists at all — no sharing, no community, no other user's content is reachable. Reporting process: [`rights-holder-contact.md`](rights-holder-contact.md) | Medium — argue inapplicability of the blocking/filtering limbs |
 | **4.7.2** | No exposing native platform APIs to the software without permission | Cores receive the libretro ABI only — video, audio, input, paths, serialization. No platform API is exposed | Low |
 | **4.7.3** | No sharing data or privacy permissions with individual software without per-instance consent | Cores receive only the ROM the user selected and their own save data. No device permission is passed through | Low |
@@ -310,7 +310,7 @@ mitigation, not a cure. See [`counsel-brief.md`](counsel-brief.md) §4.
 | **5.1.1(i)** Privacy policy | In ASC metadata **and** accessible within the app | Draft exists; not published; **no in-app surface exists** | **Blocking** |
 | **5.1.1(ii)** Consent | Consent required even for anonymous usage data | Currently defaults on, opt-out only | **Blocking** — §3.4 |
 | **5.1.2(i)** Sharing | Disclose third-party sharing | Aptabase disclosed in labels, policy, and notices | Low once the policy is published |
-| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM exposure closed by the September 14, 2026 rebrand to Bezel and the logo replacement: name, bundle ID, domain, and all brand art are original, and no RomM-derived material ships. Remaining 5.2.1 work is unrelated to RomM — clear the name `Bezel` itself (G20), and keep commercial game content out of screenshots | Art provenance: `Scripts/make-brand-art.swift`; see [`trademark.md`](trademark.md) |
+| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM exposure closed by the September 14, 2026 rebrand to Channel 3 and the logo replacement: name, bundle ID, domain, and all brand art are original, and no RomM-derived material ships. Remaining 5.2.1 work is unrelated to RomM — clear the name `Channel 3` itself (G20), and keep commercial game content out of screenshots | Art provenance: `Scripts/make-brand-art.swift`; see [`trademark.md`](trademark.md) |
 | **5.2.3** Downloading | No facilitating illegal file sharing or downloading media from third-party sources without authorization | The app downloads only from the user's own server; it links to no ROM source, indexes nothing, and has no discovery or sharing feature | Medium — perception risk; address directly in review notes |
 | **3.1.1** IAP | Digital goods must use IAP | Not applicable: paid up front, no IAP, no external purchase link | None |
 
@@ -321,10 +321,10 @@ Additionally, retro game console and PC emulator apps can offer to download game
 are responsible for all such software offered in your app, including ensuring that such
 software complies with these Guidelines and all applicable laws."
 
-Whether 4.7 attaches to Bezel turns on whether a ROM downloaded from the *user's own
+Whether 4.7 attaches to Channel 3 turns on whether a ROM downloaded from the *user's own
 private server* is "software offered in your app."
 
-**Argument that it does not attach:** Bezel offers nothing. It has no catalog, no store,
+**Argument that it does not attach:** Channel 3 offers nothing. It has no catalog, no store,
 no discovery, no recommendations, no publisher relationships, and no ability to reach
 any library but the authenticated user's own. It is architecturally closer to a media
 player pointed at a personal NAS. Under this reading 4.7.4's index-and-universal-links
@@ -355,7 +355,7 @@ authentication. That is a structural rejection, not a fixable defect.
 
 ## 9. The reviewer-access problem
 
-App Review cannot evaluate Bezel without a RomM 5 server. There is no demo account to
+App Review cannot evaluate Channel 3 without a RomM 5 server. There is no demo account to
 hand over, because the entire product is "connect to your own server." Guideline 2.1(a)
 allows a built-in demo mode "with prior approval by Apple" — which must be requested in
 advance, not assumed.
@@ -384,7 +384,7 @@ the single largest unbuilt submission dependency after the legal gates.
 
 ```text
 WHAT THIS APP IS
-Bezel is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Bezel pairs with it and plays supported titles on Apple TV with a controller.
+Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles on Apple TV with a controller.
 
 WHAT IT DOES NOT CONTAIN
 No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot access any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.
@@ -408,7 +408,7 @@ BUSINESS MODEL
 Paid up front, US $14.99. No in-app purchases or subscriptions. The purchase is for client software only; it does not sell games, content, or third-party emulator cores.
 
 OPEN SOURCE
-Bezel is AGPL-3.0-only and bundles emulator cores under GPL, MPL, and permissive licenses. Exact source, build instructions, core list, and complete notices for build [NUMBER]: [IMMUTABLE PUBLIC RELEASE URL]
+Channel 3 is AGPL-3.0-only and bundles emulator cores under GPL, MPL, and permissive licenses. Exact source, build instructions, core list, and complete notices for build [NUMBER]: [IMMUTABLE PUBLIC RELEASE URL]
 
 A controller is required for gameplay. Please contact us if any part of the review setup is unavailable.
 ```
@@ -445,8 +445,8 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 - [ ] Notice closure complete, including source-header-only notices
 - [ ] In-app legal surface exists (licenses **and** privacy policy)
 - [x] Original logo shipped — RomM isotipo removed September 14, 2026; name/bundle ID/domain rebrand complete
-- [ ] "Bezel" trademark clearance search completed before the App Store Connect record is created
-- [ ] `bezel.tv` registered, with the committed support address and published URLs actually resolving
+- [ ] "Channel 3" trademark clearance search completed before the App Store Connect record is created
+- [ ] `channel3.games` registered, with the committed support address and published URLs actually resolving
 - [ ] Privacy policy published at a live URL
 - [ ] Analytics consent model resolved
 - [ ] EULA decision made

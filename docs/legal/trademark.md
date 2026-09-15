@@ -9,10 +9,11 @@ message has not yet been supplied in this preparation session.
 
 > ## Status: Branch B (rebrand) was executed on September 14, 2026
 >
-> The product was renamed from **romm5** to **Bezel**. The name, domain, bundle
-> identifier, repository, module names, and documentation no longer derive from
-> RomM's mark, and the iOS/iPadOS target was dropped at the same time. See §3.2
-> for what that closed and what it did not.
+> The product was renamed from **romm5** to **Bezel**, and then — the same day,
+> after a clearance search came back adverse — from Bezel to **Channel 3**. The
+> name, domain, bundle identifier, repository, module names, and documentation no
+> longer derive from RomM's mark, and the iOS/iPadOS target was dropped at the
+> same time. §3.1 records both searches; §3.2 is the execution checklist.
 >
 > **Update, later the same day: the icon was replaced too.** RomM's isotipo, its
 > imageset, and every app-icon and top-shelf image derived from it were deleted
@@ -25,9 +26,9 @@ message has not yet been supplied in this preparation session.
 > request is **moot — do not send it**; nothing in the product depends on a grant
 > any more. Guideline 5.2.1 is satisfied on this axis.
 >
-> What remains is not about RomM at all: **"Bezel" itself has never been
-> trademark-cleared** (§3.1), and the App Store Connect record that will freeze
-> the name does not exist yet.
+> What remains is not about RomM at all: **"Channel 3" has had only a preliminary
+> developer search, not counsel's clearance** (§3.1), and the App Store Connect
+> record that will freeze the name does not exist yet.
 
 Copyright permission and trademark permission are different things. RomM's AGPL-3.0
 license on its source and assets grants the right to copy and modify the *code and
@@ -43,19 +44,19 @@ effect of the September 14, 2026 rebrand recorded against each row.
 
 | Use | Where | Status after the rebrand |
 | --- | --- | --- |
-| Product name | Was `romm5`; now **Bezel** in the app name, display name (`Bezel/Info.plist`), store metadata, and all documentation | **Resolved** — the name no longer contains or evokes "RomM" |
-| **RomM 5.0.0 isotipo** as the app logo | Was `RommIsotipo.imageset/romm-isotipo.png`, SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`, copied from the AGPL repo at tag `5.0.0` | **Resolved** — deleted and replaced by `BezelMark.imageset`, generated with the rest of the brand art by `Scripts/make-brand-art.swift` |
-| Bundle identifier | Was `games.romm.romm5`; now **`tv.bezel.atv`** in `Bezel.xcodeproj` and the test/coretest bundle IDs, plus controller preference keys (`tv.bezel.atv.controller.*`) | **Resolved** — no third-party mark. Still permanently fixed once the App Store record ships |
-| Domain | Was `romm.games` (mark + TLD); now **bezel.tv** | **Resolved**, subject to the registration completing |
-| Class names, module names, repository name | `Bezel`, `BezelShared`, `BezelDomain`, `BezelAPI`, `github.com/brandon-dacrib/bezel-tv` | **Resolved** |
+| Product name | Was `romm5`; now **Channel 3** in the app name, display name (`Channel3/Info.plist`), store metadata, and all documentation | **Resolved** — the name no longer contains or evokes "RomM" |
+| **RomM 5.0.0 isotipo** as the app logo | Was `RommIsotipo.imageset/romm-isotipo.png`, SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`, copied from the AGPL repo at tag `5.0.0` | **Resolved** — deleted and replaced by `Channel3Mark.imageset`, generated with the rest of the brand art by `Scripts/make-brand-art.swift` |
+| Bundle identifier | Was `games.romm.romm5`; now **`games.channel3.atv`** in `Channel3.xcodeproj` and the test/coretest bundle IDs, plus controller preference keys (`games.channel3.atv.controller.*`) | **Resolved** — no third-party mark. Still permanently fixed once the App Store record ships |
+| Domain | Was `romm.games` (mark + TLD); now **channel3.games** | **Resolved**, subject to the registration completing |
+| Class names, module names, repository name | `Channel 3`, `Channel3Shared`, `Channel3Domain`, `Channel3API`, `github.com/brandon-dacrib/channel3` | **Resolved** |
 
 **The bundle identifier is still a forcing function, for a different reason.** Apple does
-not allow it to change after a record is created. `tv.bezel.atv` is now safe from the
-trademark angle, but it is also final: the name **Bezel** itself must clear a trademark
+not allow it to change after a record is created. `games.channel3.atv` is now safe from the
+trademark angle, but it is also final: the name **Channel 3** itself must clear a trademark
 search *before* the App Store record is created, because a second rename after that point
 means a new record, a new product page, and no upgrade path for purchasers.
 
-**`Bezel` has not been cleared.** It is a common English word and a common product/brand
+**`Channel 3` has not been cleared.** It is a common English word and a common product/brand
 term in consumer electronics and watchmaking, so a USPTO TESS and App Store search is
 required before the record is created — see the §3.1 clearance action, which is still
 open and now applies to the adopted name rather than to candidates.
@@ -90,11 +91,11 @@ a refusal for planning purposes. Unlike the pre-rebrand position, a refusal here
 
 ### 2.2 Request (ready to send once the blanks are filled)
 
-> **Subject:** Permission request — RomM isotipo in an independent Apple TV client (Bezel)
+> **Subject:** Permission request — RomM isotipo in an independent Apple TV client (Channel 3)
 >
 > Hello RomM maintainers,
 >
-> I am developing an independent native Apple TV client called **Bezel** for people
+> I am developing an independent native Apple TV client called **Channel 3** for people
 > who run their own RomM server. It is not an official RomM application. I plan to
 > publish it on Apple's App Store as a **paid app at US $14.99** with no subscription,
 > no advertising, and no in-app purchases. It includes no games, ROMs, BIOS files, keys,
@@ -113,7 +114,7 @@ a refusal for planning purposes. Unlike the pre-rebrand position, a refusal here
 >
 > Proposed attribution, shown in the app and on the store listing:
 >
-> > RomM and the RomM isotipo are used with permission from the RomM project. Bezel is
+> > RomM and the RomM isotipo are used with permission from the RomM project. Channel 3 is
 > > an independent third-party client and is not an official RomM application.
 >
 > Source and asset provenance are recorded exactly, including the RomM tag and the
@@ -148,12 +149,12 @@ a refusal for planning purposes. Unlike the pre-rebrand position, a refusal here
 
 ## 3. Branch B — rebrand (executed September 14, 2026)
 
-This branch is no longer a contingency. It was executed: the product is **Bezel**, the
-repository is `bezel-tv`, the bundle identifier is `tv.bezel.atv`, and the domain is
-`bezel.tv`. What follows records the naming rationale, then the checklist with each item's
+This branch is no longer a contingency. It was executed: the product is **Channel 3**, the
+repository is `channel3-tv`, the bundle identifier is `games.channel3.atv`, and the domain is
+`channel3.games`. What follows records the naming rationale, then the checklist with each item's
 actual state.
 
-### 3.1 Naming principles
+### 3.1 Naming principles and the two clearance searches
 
 A replacement name should describe what the app does without deriving from RomM's mark.
 Compatibility can still be stated in the description as nominative fair use — "works
@@ -163,74 +164,83 @@ categorically different from naming the product after the mark.
 Avoid: anything containing "romm" or a near-miss ("Romme", "RommTV", "R0mm"); anything
 containing a console manufacturer's mark; anything implying an official relationship.
 
-**The adopted name is Bezel** — a hardware/display term, unrelated to RomM's mark, and
-descriptive of a screen-first living-room product. It satisfies the principles above: it
-contains no "romm" string or near-miss, no manufacturer's mark, and implies no official
-relationship.
+**Naming history — there were two renames on September 14, 2026:**
 
-**[ACTION — PRELIMINARY SEARCH RUN September 14, 2026. Result: "Bezel" is contested.]**
-This is a developer's own search, not counsel's clearance, and it is not exhaustive. It
-was enough to find two independent problems.
+| Name | Outcome |
+| --- | --- |
+| `romm5` | Abandoned: derived from RomM's mark (this document's original subject) |
+| **Bezel** | Adopted, then abandoned **the same day** when its clearance search came back adverse — see below |
+| **Channel 3** | Adopted. Its own search is below; it is cleaner than Bezel but not clean |
 
-**1. A directly competing product already uses the name.**
-[retrobezel.com](https://retrobezel.com) ships **Bezel** — a retro game launcher and
-organizer for 25+ classic systems, free/beta, Windows/Mac/Linux/Steam Deck, distributed
-through GitHub releases. Its
-[terms](https://retrobezel.com/terms/) assert that *"'Bezel', 'Bezelie', associated
-logos, and related names and marks are trademarks of the Owner"*, and describe software
-that "does NOT include, contain, distribute, or provide any video games, game ROMs, disc
-images, BIOS files, firmware" — the same you-supply-your-own-content positioning this
-product takes.
+#### Why Bezel was abandoned
 
-That is the worst shape a conflict can take: **identical mark, identical goods.** No US
-registration was found and the terms name no legal entity (contact is a Gmail address,
-"© 2026 Bezel"), so the rights are likely common-law only — but common-law rights do
-attach to use in commerce, and Guideline 5.2.1 bars "misleading, false, or copycat
-representations, names, or metadata" regardless of who holds a registration. They have no
-App Store presence, which narrows the immediate overlap but does not remove it, and their
-Mac build already overlaps Apple's platforms.
+The clearance search that should have preceded adoption was run afterwards, and found two
+independent problems:
 
-**2. "Bezel" is close to generic in this exact field.**
-In retro emulation, a *bezel* already means the decorative overlay framing the game
-image — see [The Bezel Project](https://github.com/thebezelproject/BezelProject),
-RetroArch bezel packs, and [EmuMovies' bezel category](https://emumovies.com/files/category/2033-bezels/).
-Naming an emulation frontend "Bezel" is close to naming a photo app "Thumbnail": weakly
-distinctive as a mark, and actively confusing for the audience most likely to search for
-it. The irony is that the name was chosen *because* it describes a screen frame, which is
-precisely why the field already uses the word.
+1. **A directly competing product already used the name.**
+   [retrobezel.com](https://retrobezel.com) ships **Bezel**, a retro game launcher and
+   organizer for 25+ classic systems (free/beta, Windows/Mac/Linux/Steam Deck, GitHub
+   releases). Its [terms](https://retrobezel.com/terms/) assert that *"'Bezel',
+   'Bezelie', associated logos, and related names and marks are trademarks of the
+   Owner"*, and describe software that "does NOT include, contain, distribute, or provide
+   any video games, game ROMs, disc images, BIOS files, firmware" — the same
+   bring-your-own-content positioning this product takes. Identical mark, identical
+   goods. No US registration was found and the terms name no legal entity, so the rights
+   are likely common-law only; but common-law rights attach to use in commerce, and
+   Guideline 5.2.1 bars copycat names regardless of who holds a registration.
+2. **"Bezel" is near-generic in this exact field.** In retro emulation a *bezel* is the
+   decorative overlay framing the game image — [The Bezel
+   Project](https://github.com/thebezelproject/BezelProject), RetroArch bezel packs,
+   [EmuMovies' bezel category](https://emumovies.com/files/category/2033-bezels/). The
+   name was chosen *because* it describes a screen frame, which is precisely why the
+   field already uses the word. That is a permanent discovery problem independent of any
+   legal risk.
 
-**3. The App Store name is crowded.** Existing apps: **Bezel - Authenticated Watches**
-(Bezel Inc., Shopping — a funded Santa Monica watch marketplace), **Bezel • Phone
-Mirror** and **Bezel: Spatial Phone Mirroring** (Nonstrict B.V., Utilities). None holds
-the bare string "Bezel", so it may still be registrable, but discoverability for a
-fourth "Bezel" is poor and 5.2.1 scrutiny is more likely. Other BEZEL registrations
-exist in unrelated classes (Bezel LLC, electronic smoking devices; Cakebread Cellars,
-wine), and Nintendo uses "Bezel Engine" for internal middleware.
+Three unrelated "Bezel" apps also occupy the App Store (Bezel Inc.'s watch marketplace;
+Nonstrict B.V.'s two phone-mirroring apps).
 
-**Conclusion for counsel:** the name has not been cleared and the preliminary evidence is
-adverse on the axis that matters most — a same-name, same-category competitor. The
-decision point is *before* the App Store Connect record is created, because the record
-freezes the name and the bundle identifier together.
+#### Channel 3 — preliminary search, September 14, 2026
+
+**This is a developer's own search, not counsel's clearance, and it is not exhaustive.**
+
+| Finding | Detail | Weight |
+| --- | --- | --- |
+| **`CHANNEL 3` filed at USPTO for computer game software** | Channel 3 Entertainment Inc. — a `CHANNEL 3` mark for *design and development of computer game software*, filed March 12, 2025. A second filing by Channel 3 Entertainment Ltd. dates to November 16, 2022 | **The main adverse finding.** A filing in the games-software class is a stronger signal than Bezel's common-law claim |
+| **Channel 3 Gaming** on the App Store | [id6468328141](https://apps.apple.com/us/app/channel-3-gaming/id6468328141) | Same platform, gaming-adjacent name |
+| **Channel3** on the App Store | [id1243369670](https://apps.apple.com/us/app/channel3/id1243369670), Grand Channel Entertainment Ltd. — a music-video community app | Different goods |
+| Broadcast stations | Countless local TV stations are "Channel 3" | Different class (broadcasting), but it makes the term crowded and hard to own |
+| **Not generic in emulation** | Unlike "bezel", "channel 3" is not a term of art in retro gaming. It is *evocative* of it — channel 3 is where a console's RF switch put the picture — without being the field's existing word for a component | **The advantage over Bezel** |
+
+**Verification limit:** the trademark filings above come from search-result summaries of
+Justia's records. Direct retrieval was blocked (HTTP 403), so the **status of each filing
+— live, pending, registered, or abandoned — is unverified.** That status is the first
+thing counsel should check: a dead or abandoned application is a very different matter
+from a live registration in the games class.
+
+**Conclusion for counsel:** Channel 3 avoids Bezel's fatal problem (it is not the field's
+generic word) but carries a different one (an apparent filing in the games-software
+class). The decision point is *before* the App Store Connect record is created, because
+the record freezes the name and the bundle identifier together.
 
 ### 3.2 Execution checklist
 
 | Item | Change | State |
 | --- | --- | --- |
-| **App logo/icon** | Replace the RomM isotipo with an original mark | **Done.** `BezelMark.imageset` plus regenerated layered app-icon and top-shelf images. The mark is a CRT bezel — the product name made literal — around a glowing screen with a pixel play glyph, in graphite and amber rather than RomM's purple. All of it is emitted from primitives by `Scripts/make-brand-art.swift`, which is in the repository so the art is reproducible and its originality is demonstrable |
-| Bundle identifier | `games.romm.romm5` → `tv.bezel.atv`, plus `.tests`, `.uitests`, and `.coretest` | **Done.** Still must precede the App Store record, which has not been created for this identifier |
-| Display name | `Bezel/Info.plist` `CFBundleDisplayName` = `Bezel` | **Done** |
-| Controller preference keys | `games.romm.romm5.controller.*` → `tv.bezel.atv.controller.*` | **Done.** No migration is possible: the new bundle identifier gets its own container, so current testers' saved mappings, shortcuts, and bindings are not reachable from a Bezel build and fall back to defaults |
-| Keychain service | `net.dacrib.romm5` → `tv.bezel.atv` | **Done.** Paired testers must re-pair. As above, this follows from the new bundle identifier rather than from the key rename — the old container's device token cannot be read by the new app at all |
-| Domain | `romm.games` → `bezel.tv` across support, privacy, and source URLs | **Done in docs; registration pending** (maintainer reports purchase due September 15, 2026). Every `support@bezel.tv` and `https://bezel.tv/...` URL in the legal package is a dead reference until it completes |
-| Repository | `brandon-dacrib/romm5` → `brandon-dacrib/bezel-tv`; documentation links updated | **Done** |
-| Xcode targets, schemes, module names | `Bezel`, `BezelShared`, `BezelDomain`, `BezelAPI`; the iOS target was removed rather than renamed | **Done** |
-| Documentation and marketing copy | All of `docs/`, `README.md`, `bezel-Plan.md` | **Done** |
+| **App logo/icon** | Replace the RomM isotipo with an original mark | **Done.** `Channel3Mark.imageset` plus regenerated layered app-icon and top-shelf images. The mark is a CRT Channel 3 — the product name made literal — around a glowing screen with a pixel play glyph, in graphite and amber rather than RomM's purple. All of it is emitted from primitives by `Scripts/make-brand-art.swift`, which is in the repository so the art is reproducible and its originality is demonstrable |
+| Bundle identifier | `games.romm.romm5` → `games.channel3.atv`, plus `.tests`, `.uitests`, and `.coretest` | **Done.** Still must precede the App Store record, which has not been created for this identifier |
+| Display name | `Channel3/Info.plist` `CFBundleDisplayName` = `Channel 3` | **Done** |
+| Controller preference keys | `games.romm.romm5.controller.*` → `games.channel3.atv.controller.*` | **Done.** No migration is possible: the new bundle identifier gets its own container, so current testers' saved mappings, shortcuts, and bindings are not reachable from a Channel 3 build and fall back to defaults |
+| Keychain service | `net.dacrib.romm5` → `games.channel3.atv` | **Done.** Paired testers must re-pair. As above, this follows from the new bundle identifier rather than from the key rename — the old container's device token cannot be read by the new app at all |
+| Domain | `romm.games` → `channel3.games` across support, privacy, and source URLs | **Done in docs; registration pending** (maintainer reports purchase due September 15, 2026). Every `support@channel3.games` and `https://channel3.games/...` URL in the legal package is a dead reference until it completes |
+| Repository | `brandon-dacrib/romm5` → `brandon-dacrib/channel3`; documentation links updated | **Done** |
+| Xcode targets, schemes, module names | `Channel 3`, `Channel3Shared`, `Channel3Domain`, `Channel3API`; the iOS target was removed rather than renamed | **Done** |
+| Documentation and marketing copy | All of `docs/`, `README.md`, `channel3-Plan.md` | **Done** |
 | Store metadata | Name, subtitle, keywords, description in [`app-store-submission-pack.md`](app-store-submission-pack.md) | **Done in the pack; not yet entered in App Store Connect** |
-| App Store Connect record | A new app record is required — `tv.bezel.atv` cannot be applied to the existing `games.romm.romm5` record | **OPEN.** Build 37 and its internal/external TestFlight history stay with the old record and do not carry over |
+| App Store Connect record | A new app record is required — `games.channel3.atv` cannot be applied to the existing `games.romm.romm5` record | **OPEN.** Build 37 and its internal/external TestFlight history stay with the old record and do not carry over |
 
 **Actual cost:** the rename and the icon replacement together came in well under the
 estimated day plus design time, and the exposure they closed was the expensive-to-reverse
-kind. What remains is not RomM-related: the `Bezel` clearance search (§3.1) and a new App
+kind. What remains is not RomM-related: the `Channel 3` clearance search (§3.1) and a new App
 Store Connect record. Current testers re-pairing once is unavoidable, not a gap to be
 closed: the new bundle identifier means a new app, and the old container is unreadable
 from it.
@@ -254,10 +264,10 @@ need invites conditions it would then have to honour.
 
 Two items remain, neither of them about RomM:
 
-1. **Run the `Bezel` trademark clearance search (§3.1) before creating the App Store
+1. **Run the `Channel 3` trademark clearance search (§3.1) before creating the App Store
    Connect record.** This is now the only brand risk with a deadline attached, because the
    record freezes both the name and the identifier.
-2. **Register `bezel.tv`**, so the support and policy URLs already committed to in the
+2. **Register `channel3.games`**, so the support and policy URLs already committed to in the
    legal package actually resolve.
 
 Keep the factual compatibility statement and the independence disclaimer either way: the

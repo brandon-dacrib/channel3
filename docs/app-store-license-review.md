@@ -26,7 +26,7 @@ EULA, and Apple agreements before release.
 Charging for open-source software is not itself the problem. The GNU licenses
 expressly permit charging for copies, while MPL 2.0 and zlib-style terms permit
 commercial distribution. Publishing source and build instructions is necessary for
-several Bezel components, but it does not resolve every restriction.
+several Channel 3 components, but it does not resolve every restriction.
 
 The replacement work resolves the express commercial-use prohibition, but three
 independent stop-ship problems remain:
@@ -42,14 +42,14 @@ independent stop-ship problems remain:
    App Store issue. Do not treat a custom EULA as a cure without written advice or an
    App Store distribution exception from every relevant rightsholder.
 2. **The bundle mixes incompatible copyleft generations without a documented
-   exception or separateness conclusion.** Bezel is `AGPL-3.0-only`; several cores
+   exception or separateness conclusion.** Channel 3 is `AGPL-3.0-only`; several cores
    are `GPL-2.0-only`; other cores are GPLv3. GPLv2-only is not compatible with GPLv3
    or AGPLv3 if the components form one combined work. Dynamic framework loading is
    not automatically "mere aggregation." The app bundles the cores, selects them
    through a purpose-built libretro host, and exchanges more than command-line data.
    A qualified reviewer must conclude that every core is independent in an aggregate,
    or compatible permissions/licenses must cover each combination. Git history shows
-   one apparent Bezel author, so the maintainer may be able to dual-license their
+   one apparent Channel 3 author, so the maintainer may be able to dual-license their
    original code; that does not relicense third-party code or prove every file's
    provenance.
 3. **Public exact-source delivery and final notice closure remain incomplete.** Build
@@ -90,7 +90,7 @@ mandatory downstream restrictions identified below.
 
 ## Evidence from the current release target
 
-- `Bezel.xcodeproj/project.pbxproj` lists 24 replacement-era core frameworks as
+- `Channel3.xcodeproj/project.pbxproj` lists 24 replacement-era core frameworks as
   Release outputs; neither Snes9x nor Genesis Plus GX is in the embed allowlist.
 - `docs/current-status.md` says build 10 was uploaded to TestFlight with all 23
   frameworks. Upload/processing is not license clearance. If external testers can
@@ -98,7 +98,7 @@ mandatory downstream restrictions identified below.
   preserve recipient and exact-source records.
 - The build packages discoverable upstream license files and provenance under
   `Legal/`; the summary and automatic discovery still need final file-level audit.
-- `gh repo view` reported `brandon-dacrib/bezel-tv` as `PRIVATE` on the review date.
+- `gh repo view` reported `brandon-dacrib/channel3` as `PRIVATE` on the review date.
 
 ## License-by-license commercial matrix
 
@@ -107,7 +107,7 @@ the current Apple bundle. Links target each exact pinned upstream license.
 
 | Component and pinned license | Commercially allowed? | App Store conclusion and principal obligations |
 | --- | --- | --- |
-| Bezel — [AGPL-3.0-only](../LICENSE), [official text](https://www.gnu.org/licenses/agpl-3.0.html) | Yes | Stop pending Apple-terms and combined-work review. Supply exact Corresponding Source and notices. A separately documented App Store license for wholly maintainer-owned code may be possible after provenance review. |
+| Channel 3 — [AGPL-3.0-only](../LICENSE), [official text](https://www.gnu.org/licenses/agpl-3.0.html) | Yes | Stop pending Apple-terms and combined-work review. Supply exact Corresponding Source and notices. A separately documented App Store license for wholly maintainer-owned code may be possible after provenance review. |
 | RomM 5.0.0 isotipo — [asset source](https://github.com/rommapp/romm/blob/5.0.0/.github/resources/isotipo.png), [project AGPL-3.0-only](https://github.com/rommapp/romm/blob/5.0.0/LICENSE) | Copyright license permits commercial use | Stop pending written trademark/brand permission. The copyright license does not grant rights to present the app name, icon, or metadata as official or endorsed. Bundled asset SHA-256: `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`. |
 | Gambatte `dfc1655` — [GPL-2.0-only](https://github.com/libretro/gambatte-libretro/blob/dfc165599f3f1068c40a0b7ad6fe5f161283d483/COPYING) | Yes | Stop pending GPL/App Store and combination review. Complete source, build scripts, GPL text, copyright, and modification notices are required. |
 | Snes9x `b5cc765` — [custom non-commercial](https://github.com/snes9xgit/snes9x/blob/b5cc7651f9fc02189cb51b5a43848877db5aec42/LICENSE) | **No** | **Removed from build 11.** Historical evaluation retained to prevent reintroduction. |
@@ -209,7 +209,7 @@ references also depend on trademark permission. Apple allows 4,000 plain-text
 characters; use one consolidated notice page rather than pasting every dependency URL.
 
 ```text
-Bezel is an independent native client for a RomM 5 server you operate.
+Channel 3 is an independent native client for a RomM 5 server you operate.
 
 Browse your personal game library from iPhone, iPad, and Apple TV, connect to your server with device pairing, and play supported titles using a compatible controller. Game files come only from the RomM server you configure and are handled locally by the app.
 
@@ -218,15 +218,15 @@ REQUIRES
 • Games and any required firmware that you are legally entitled to use
 • A compatible controller for gameplay on Apple TV
 
-Bezel does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell or provide game content. Compatibility varies by platform, title, controller, device, and server configuration.
+Channel 3 does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell or provide game content. Compatibility varies by platform, title, controller, device, and server configuration.
 
 This is an independent third-party client and is not an official RomM app. RomM and the names of emulated systems belong to their respective owners.
 
 Source code and exact-version build instructions:
-https://github.com/brandon-dacrib/bezel-tv
+https://github.com/brandon-dacrib/channel3
 
 Open-source licenses and third-party notices:
-https://github.com/brandon-dacrib/bezel-tv/blob/main/THIRD_PARTY_NOTICES.md
+https://github.com/brandon-dacrib/channel3/blob/main/THIRD_PARTY_NOTICES.md
 
 Release-specific source and notices:
 [PUBLIC, IMMUTABLE RELEASE URL — REQUIRED BEFORE SUBMISSION]
@@ -240,7 +240,7 @@ while the repo is private. Replace the placeholder with an immutable tag/release
 ## Draft App Review notes
 
 ```text
-Bezel is a client for a private RomM 5 server controlled by the reviewer/user. It contains no games, ROMs, BIOS/firmware, keys, or public content catalog. The app downloads only a game selected from the authenticated user's own server and does not download executable emulator cores; every cleared core is embedded in the submitted binary.
+Channel 3 is a client for a private RomM 5 server controlled by the reviewer/user. It contains no games, ROMs, BIOS/firmware, keys, or public content catalog. The app downloads only a game selected from the authenticated user's own server and does not download executable emulator cores; every cleared core is embedded in the submitted binary.
 
 Review access: [stable review server], [non-expiring account/device-code instructions]. All review-server games and artwork are original, public-domain, or licensed for review; evidence: [URL].
 

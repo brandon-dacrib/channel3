@@ -9,7 +9,7 @@ Safely turn an authorized RomM file into a validated local playable file while h
 - Streaming transfer, progress, cancellation, retry, and resumability where supported.
 - File selection validation, safe naming, hashing, and bundled-libretro-core compatibility checks.
 - Bounded ZIP/7z extraction and archive attack defenses. ZIP is implemented
-  (`BezelDomain.ROMArchive`: streaming stored/DEFLATE expansion, CRC-32
+  (`Channel3Domain.ROMArchive`: streaming stored/DEFLATE expansion, CRC-32
   verification, traversal/symlink/bomb/limit defenses, core-aware entry
   selection, archive pass-through for MAME-family and DOSBox Pure). 7z and RAR
   are refused with an actionable message rather than expanded.

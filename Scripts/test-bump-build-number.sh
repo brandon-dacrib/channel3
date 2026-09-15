@@ -11,12 +11,12 @@ readonly bump="$project_root/Scripts/bump-build-number.sh"
 test_dir="$(mktemp -d)"
 trap 'rm -rf "$test_dir"' EXIT
 
-mkdir -p "$test_dir/Scripts" "$test_dir/Bezel.xcodeproj"
+mkdir -p "$test_dir/Scripts" "$test_dir/Channel3.xcodeproj"
 cp "$bump" "$test_dir/Scripts/bump-build-number.sh"
-cp "$project_root/Bezel.xcodeproj/project.pbxproj" "$test_dir/Bezel.xcodeproj/"
+cp "$project_root/Channel3.xcodeproj/project.pbxproj" "$test_dir/Channel3.xcodeproj/"
 
 readonly sandbox_bump="$test_dir/Scripts/bump-build-number.sh"
-readonly pbxproj="$test_dir/Bezel.xcodeproj/project.pbxproj"
+readonly pbxproj="$test_dir/Channel3.xcodeproj/project.pbxproj"
 
 setting_values() {
   sed -nE "s/^[[:space:]]*$1 = ([^;]+);.*/\1/p" "$pbxproj" | sort -u | tr '\n' ' '

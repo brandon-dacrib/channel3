@@ -28,7 +28,7 @@ specifier` even while the Apple TV is awake and connected. List the identifiers
 `xcodebuild` will actually accept with:
 
 ```bash
-xcodebuild -project Bezel.xcodeproj -scheme Bezel -showdestinations
+xcodebuild -project Channel3.xcodeproj -scheme Channel 3 -showdestinations
 ```
 
 If a run reports the destination as `unavailable`, the Apple TV has slept — wake
@@ -40,8 +40,8 @@ Environment knobs (all optional except `TVOS_DEVICE_ID`):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `TVOS_DEVICE_ID` | — (required) | CoreDevice identifier of the paired Apple TV. |
-| `TVOS_CORE_TEST_BUNDLE_IDENTIFIER` | `tv.bezel.atv.coretest` | Installs the test host **alongside** the TestFlight app rather than over it. |
-| `TVOS_CORE_TEST_DERIVED_DATA` | `$TMPDIR/bezel-tvos-core-tests` | Build products location (keep outside synced folders). |
+| `TVOS_CORE_TEST_BUNDLE_IDENTIFIER` | `games.channel3.atv.coretest` | Installs the test host **alongside** the TestFlight app rather than over it. |
+| `TVOS_CORE_TEST_DERIVED_DATA` | `$TMPDIR/channel3-tvos-core-tests` | Build products location (keep outside synced folders). |
 | `TVOS_DEVELOPMENT_TEAM` | `CSDN779BKK` | Signing team (the test targets carry none of their own). |
 | `TVOS_CORE_TEST_SELECTION` | both smoke + server-ROM classes | `-only-testing:` selection to narrow/widen the run. |
 | `ROMM_ORIGIN` | unset | RomM server URL for `ServerRomGameplayTests`; unset ⇒ that test skips itself. |
@@ -49,7 +49,7 @@ Environment knobs (all optional except `TVOS_DEVICE_ID`):
 | `ROMM_USERNAME` / `ROMM_PASSWORD` | unset | Fallback auth: password grant against `/api/token`, used only when `ROMM_TOKEN` is absent. |
 
 > **An Apple TV already signed in to RomM does not authenticate this test.** The
-> test host installs under its own bundle identifier (`tv.bezel.atv.coretest`)
+> test host installs under its own bundle identifier (`games.channel3.atv.coretest`)
 > so it sits *alongside* the real app instead of replacing it, and that separation
 > also puts the paired app's Keychain out of reach. The suite authenticates on its
 > own, which is why it needs a token or credentials regardless of how the device is
@@ -89,7 +89,7 @@ These are different discovery mechanisms and they disagree regularly. This is
 the check that matters, because the script uses `xcodebuild`:
 
 ```bash
-xcodebuild -project Bezel.xcodeproj -scheme Bezel -showdestinations \
+xcodebuild -project Channel3.xcodeproj -scheme Channel 3 -showdestinations \
   | grep "$TVOS_DEVICE_ID"
 ```
 
@@ -177,7 +177,7 @@ used by both the app target and the test bundle — as a **dynamic framework**,
 Neither has a build-setting toggle. The script works around both:
 
 1. `xcodebuild build-for-testing` (Release, `ENABLE_TESTABILITY=YES`, so
-   `@testable import Bezel` still works while matching the shipping archive's
+   `@testable import Channel 3` still works while matching the shipping archive's
    static core linkage).
 2. For each embedded `*PackageProduct.framework` whose id collides with the app,
    rewrite the id (append `.emulatorkit`) and `codesign --force` it; then
@@ -198,7 +198,7 @@ arguments** from an app it launches, so values injected into the xctestrun
 simulator** — on device the test sees nothing and skips. The mechanism that
 survives is the **test bundle's Info.plist**: the script writes
 `ROMM_ORIGIN`/`ROMM_USERNAME`/`ROMM_PASSWORD` into
-`BezelTests.xctest/Info.plist`, re-signs the xctest, and re-seals the app.
+`Channel3Tests.xctest/Info.plist`, re-signs the xctest, and re-seals the app.
 `ServerRomGameplayTests` reads them via a fallback chain — process environment,
 then `UserDefaults`, then `Bundle.object(forInfoDictionaryKey:)`.
 
@@ -233,13 +233,13 @@ stack overflow, the reported GB/GBA launch crash) are device-only by nature.
 
 ## The test suites
 
-- **`BezelTests/BundledCoreSmokeTests`** — content-free per-core qualification.
+- **`Channel3Tests/BundledCoreSmokeTests`** — content-free per-core qualification.
   `testEveryBundledCoreLoadsAndInitializes` loads and initializes all 24 bundled
   cores; `testGameBoyFamilyCoresEnterLoadRoutineWithoutCrashing` and
   `testTurboGrafxCoreEntersLoadRoutineWithoutStackOverflow` enter `retro_load_game`
   with disposable ROM-shaped fixtures. These catch packaging, linkage, ABI, and
   stack faults without any ROM content.
-- **`BezelTests/ServerRomGameplayTests`** — real-content integration. It
+- **`Channel3Tests/ServerRomGameplayTests`** — real-content integration. It
   authenticates to RomM (OAuth2 password grant, `POST /api/token`), lists ROMs
   (`GET /api/roms?with_files=true`), downloads one ROM per bundled core
   (`GET /api/roms/{fileID}/files/content/{name}`), and steps 180 frames per game

@@ -11,7 +11,7 @@
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly tv_project="$project_root/Bezel.xcodeproj/project.pbxproj"
+readonly tv_project="$project_root/Channel3.xcodeproj/project.pbxproj"
 
 usage() {
   cat >&2 <<'EOF'

@@ -1,4 +1,4 @@
-# Bezel legal package
+# Channel 3 legal package
 
 **Assembled:** July 31, 2026, at tvOS build 33<br>
 **Audience:** the maintainer's attorney, and the maintainer when preparing a submission<br>
@@ -19,7 +19,7 @@ external testers** while the source repository is still private.
 | 1st | [`counsel-brief.md`](counsel-brief.md) | The master memo: product facts, live exposure, priority-ordered issues, and the 13 questions that need answers |
 | 2nd | [`compliance-gap-register.md`](compliance-gap-register.md) | Every open gap at build 33, with severity, required evidence, and a remediation sequence |
 | 3rd | [`app-store-submission-pack.md`](app-store-submission-pack.md) | Every App Store Connect field with draft-final text, privacy labels, export compliance, age rating, review notes, and a guideline-by-guideline mapping |
-| 4th | [`trademark.md`](trademark.md) | The **executed** rebrand to Bezel and logo replacement — the RomM permission request is moot; the open item is clearing the name `Bezel` itself |
+| 4th | [`trademark.md`](trademark.md) | The **executed** rebrand to Channel 3 and logo replacement — the RomM permission request is moot; the open item is clearing the name `Channel 3` itself |
 
 Draft user-facing documents, all unpublished:
 
@@ -46,12 +46,12 @@ Draft user-facing documents, all unpublished:
 4. **Brand exposure included the bundle identifier**, which is permanently fixed once
    the App Store record ships — which made the RomM question time-critical rather than
    deferrable. **Largely resolved on September 14, 2026** by the rename from romm5 to
-   **Bezel**: the name, bundle identifier (`tv.bezel.atv`), domain (`bezel.tv`),
+   **Channel 3**: the name, bundle identifier (`games.channel3.atv`), domain (`channel3.games`),
    repository, and module names no longer use RomM's mark. Three brand items remain —
    G19 (the app displaying RomM's isotipo as its logo) was closed the same day by
    replacing it with original generated art, so **no RomM-derived visual material
-   remains**. Still open: "Bezel" itself was never trademark-cleared (G20), and
-   `bezel.tv` is not yet registered (G21). See [`trademark.md`](trademark.md).
+   remains**. Still open: "Channel 3" itself was never trademark-cleared (G20), and
+   `channel3.games` is not yet registered (G21). See [`trademark.md`](trademark.md).
 
 ## Historical record — preserved, not current
 
@@ -74,7 +74,7 @@ this package builds on. They are not maintained against the current build.
   that opens or closes a gap.
 - [`privacy-policy.md`](privacy-policy.md), the nutrition labels in
   [`app-store-submission-pack.md`](app-store-submission-pack.md) §3,
-  `Bezel/App/PrivacyInfo.xcprivacy`, and [`../analytics.md`](../analytics.md) must
-  always agree. `BezelTests/AnalyticsPrivacyTests.swift` enforces the code side.
+  `Channel3/App/PrivacyInfo.xcprivacy`, and [`../analytics.md`](../analytics.md) must
+  always agree. `Channel3Tests/AnalyticsPrivacyTests.swift` enforces the code side.
 - Apple sources cited throughout were retrieved **July 31, 2026**. Apple changes its
   terms without notice — re-verify on submission day and retain a dated copy.

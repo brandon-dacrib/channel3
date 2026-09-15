@@ -19,7 +19,7 @@ test -n "$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 rm -rf "$legal_path"
 mkdir -p "$licenses_path" "$manifests_path"
 
-cp -X "$PROJECT_DIR/LICENSE" "$legal_path/bezel-AGPL-3.0.txt"
+cp -X "$PROJECT_DIR/LICENSE" "$legal_path/channel3-AGPL-3.0.txt"
 cp -X "$PROJECT_DIR/THIRD_PARTY_NOTICES.md" "$legal_path/THIRD_PARTY_NOTICES.md"
 cp -X "$PROJECT_DIR/PRIVACY.md" "$legal_path/PRIVACY.md"
 cp -X "$PROJECT_DIR"/LibretroCores/*-core.json "$manifests_path/"
@@ -48,7 +48,7 @@ for vendor_name in "${bundled_vendors[@]}"; do
 done
 
 {
-  echo "Bezel commit: $(git -C "$PROJECT_DIR" rev-parse HEAD)"
+  echo "Channel 3 commit: $(git -C "$PROJECT_DIR" rev-parse HEAD)"
   echo "build number: ${CURRENT_PROJECT_VERSION:-unknown}"
   echo
   git -C "$PROJECT_DIR" submodule status --recursive

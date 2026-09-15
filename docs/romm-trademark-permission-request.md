@@ -1,7 +1,7 @@
 # Draft RomM trademark and brand permission request
 
 > **Superseded in part, September 14, 2026.** The product was renamed from romm5 to
-> **Bezel**, so the name, bundle identifier, and domain no longer use RomM's mark and
+> **Channel 3**, so the name, bundle identifier, and domain no longer use RomM's mark and
 > are out of this request. The maintained version of this letter, narrowed to the
 > isotipo, is [`legal/trademark.md`](legal/trademark.md) §2.2. Prefer that one; this
 > copy is kept as the earlier draft. Note also that
@@ -17,7 +17,7 @@ Subject: Permission request for independent Apple-platform RomM client
 
 Hello RomM maintainers,
 
-I am developing an independent native client currently called **Bezel** for users who
+I am developing an independent native client currently called **Channel 3** for users who
 operate their own RomM server. It is not an official RomM application. The client is
 planned for Apple's tvOS App Store as **[paid up front / free with a named paid
 feature]**. It includes no games, ROMs, BIOS files, keys, or public content
@@ -34,7 +34,7 @@ I request written permission from the appropriate rights holder to:
 
 Proposed attribution:
 
-> RomM and the RomM isotipo are used with permission from the RomM project. Bezel is
+> RomM and the RomM isotipo are used with permission from the RomM project. Channel 3 is
 > an independent third-party client and is not an official RomM application.
 
 Source and asset provenance are recorded publicly, including the exact RomM tag and

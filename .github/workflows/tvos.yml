@@ -3,8 +3,8 @@ name: Apple app build
 on:
   pull_request:
     paths:
-      - 'Bezel/**'
-      - 'Bezel.xcodeproj/**'
+      - 'Channel3/**'
+      - 'Channel3.xcodeproj/**'
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'
@@ -19,8 +19,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Bezel/**'
-      - 'Bezel.xcodeproj/**'
+      - 'Channel3/**'
+      - 'Channel3.xcodeproj/**'
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'

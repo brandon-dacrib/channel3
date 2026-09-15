@@ -8,8 +8,8 @@ instrumented.
 
 ## What is collected
 
-Every value the app can transmit is defined in one place — `Bezel/App/Analytics.swift`
-— and is locked down by `BezelTests/AnalyticsPrivacyTests.swift`. The complete
+Every value the app can transmit is defined in one place — `Channel3/App/Analytics.swift`
+— and is locked down by `Channel3Tests/AnalyticsPrivacyTests.swift`. The complete
 set of events:
 
 | Event | Custom properties | Meaning |
@@ -43,7 +43,7 @@ Aptabase's [policy](https://aptabase.com/legal/privacy), checked September 13,
 and a rotating salt, and retention for up to five years. The SDK's rotating
 session identifier is a separate value. A maintainer-reported six-month account
 setting is not yet verified. The app uses no advertising identifier or cross-app
-tracking. This is reflected in `Bezel/App/PrivacyInfo.xcprivacy`
+tracking. This is reflected in `Channel3/App/PrivacyInfo.xcprivacy`
 (`NSPrivacyTracking = false`, no tracking domains; data types declared as **not
 linked** to identity and **not used for tracking**).
 

@@ -1,7 +1,7 @@
-# Rights-holder contact and reporting process — Bezel
+# Rights-holder contact and reporting process — Channel 3
 
 **Status:** draft for counsel review. **Not yet published.**<br>
-**Intended location:** `https://bezel.tv/legal/report`, linked from the support page,
+**Intended location:** `https://channel3.games/legal/report`, linked from the support page,
 the App Store support URL, and the in-app legal surface.
 
 Two things make this document worth having before submission rather than after a
@@ -16,10 +16,10 @@ faith that costs almost nothing to maintain.
 
 These are true of the shipped product and should anchor any reply:
 
-- Bezel **distributes no game content**. No ROMs, BIOS or firmware images, decryption
+- Channel 3 **distributes no game content**. No ROMs, BIOS or firmware images, decryption
   keys, or game data are in the app bundle, in the repository, or on any server the
   developer operates.
-- Bezel **provides no catalog, index, search, discovery feed, recommendation, or link**
+- Channel 3 **provides no catalog, index, search, discovery feed, recommendation, or link**
   pointing to any source of game content.
 - The app connects **only** to a RomM server that the user operates and authenticates
   to. It cannot browse, search, or reach any other user's library.
@@ -40,11 +40,11 @@ be explained plainly and courteously, not used as a brush-off.
 
 ### Reporting a rights or content concern
 
-We take intellectual property seriously. Bezel is a client for a game library server
+We take intellectual property seriously. Channel 3 is a client for a game library server
 that each user runs themselves; **we do not host, distribute, index, or supply any game
 content**, and we have no access to any user's server or files.
 
-If you believe Bezel itself infringes your rights, or you have a concern about how the
+If you believe Channel 3 itself infringes your rights, or you have a concern about how the
 app presents your work, contact us and we will respond promptly.
 
 **Contact:** **[LEGAL CONTACT EMAIL]**<br>
@@ -54,7 +54,7 @@ Please include:
 
 1. Your name, organization, and contact information.
 2. Identification of the right you hold and the work or mark concerned.
-3. Specifically what in Bezel you believe infringes it — a screen, an asset, a name, a
+3. Specifically what in Channel 3 you believe infringes it — a screen, an asset, a name, a
    piece of source code, or store metadata — with enough detail to locate it.
 4. A statement of your good-faith belief that the use is not authorized by the rights
    holder, its agent, or the law.
@@ -78,7 +78,7 @@ you will need to pursue it with that person or their service provider.
 write to the same address with an explanation and your contact information, and we will
 reconsider.
 
-**Repeat infringement.** Bezel has no user accounts, no hosted content, and no upload or
+**Repeat infringement.** Channel 3 has no user accounts, no hosted content, and no upload or
 sharing feature, so there is no account to terminate. If that ever changes, this policy
 will be updated first.
 
@@ -104,7 +104,7 @@ product and must stay that way.
 ## 4. Open items
 
 - **[DECISION NEEDED]** Whether to designate a DMCA agent with the U.S. Copyright
-  Office. Bezel hosts no user content, so the §512(c) safe harbor is not obviously
+  Office. Channel 3 hosts no user content, so the §512(c) safe harbor is not obviously
   engaged; counsel should confirm before either registering or deciding not to.
 - **[ACTION]** Publish the page and use a dedicated legal address rather than the general
   support inbox.

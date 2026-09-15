@@ -13,7 +13,7 @@ pins = []
 for path in sorted((root / "LibretroCores").glob("*-core.json")):
     manifest = json.loads(path.read_text())
     pins.append((manifest["id"], manifest["upstream"]["repository"], manifest["upstream"]["commit"]))
-resolved = json.loads((root / "Bezel.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
+resolved = json.loads((root / "Channel3.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
 for pin in resolved["pins"]:
     pins.append((pin["identity"], pin["location"], pin["state"]["revision"]))
 nested = root / "Vendor/PCSXReARMed"
@@ -26,7 +26,7 @@ def check(pin):
     slug = repository.removeprefix("https://github.com/").removesuffix(".git")
     url = f"https://api.github.com/repos/{slug}/commits/{revision}"
     try:
-        with urlopen(Request(url, headers={"User-Agent": "bezel-source-audit"}), timeout=30) as response:
+        with urlopen(Request(url, headers={"User-Agent": "channel3-source-audit"}), timeout=30) as response:
             found = json.load(response)["sha"]
         return {"name": name, "repository": repository, "revision": revision, "public": found == revision}
     except (HTTPError, URLError, TimeoutError) as error:

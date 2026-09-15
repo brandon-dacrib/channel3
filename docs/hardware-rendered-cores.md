@@ -7,7 +7,7 @@ framebuffer. It is the reference for the `feat/hardware-rendered-cores` branch.
 ## Why we don't support them today
 
 EmulatorKit's frontend is a **software-only** libretro host. The C shim
-(`Packages/BezelShared/Sources/LibretroHostC/LibretroHost.c`) speaks exactly one
+(`Packages/Channel3Shared/Sources/LibretroHostC/LibretroHost.c`) speaks exactly one
 video dialect:
 
 - The environment callback handles a small whitelist and its `default` case
@@ -107,7 +107,7 @@ GL context on background** — we must catch that, tear down, and re-issue
 `context_reset` on foreground. Prove teardown across repeated launches (the
 existing 20-cycle gate).
 
-**Phase 4 — Input model expansion.** `GameInput` / `BezelLibretroInput`
+**Phase 4 — Input model expansion.** `GameInput` / `Channel3LibretroInput`
 (`LibretroSession.swift:5`, `LibretroHost.c`) is a fixed **12-button digital**
 struct. N64 needs an **analog stick + C-buttons + Z + L/R**; PSP needs an analog
 stick. This is a real API change to the input structs *and* to controller mapping

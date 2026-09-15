@@ -3,7 +3,7 @@
 ## September 12, 2026 engineering update (build 35)
 
 September 13 owner follow-up: repository visibility stays private pending history
-review. Public support/privacy/security contact is support@bezel.tv. G8 now has
+review. Public support/privacy/security contact is support@channel3.games. G8 now has
 maintainer-reported permission on Discord; preserve the actual message and verify
 scope. Six-month Aptabase retention is tentative and conflicts with the provider's
 published up-to-five-year period, so no shorter deletion promise is made.
@@ -11,27 +11,29 @@ published up-to-five-year period, so no shorter deletion promise is made.
 This update takes precedence over the historical findings below. External
 TestFlight and App Store remain blocked under the repository's standing rule.
 
-## September 14, 2026 rebrand update (Bezel)
+## September 14, 2026 rebrand update (Channel 3)
 
-The product was renamed from **romm5** to **Bezel** and the iOS/iPadOS target was
+The product was renamed from **romm5** to **Channel 3** and the iOS/iPadOS target was
 dropped. This changes the brand items below and takes precedence over them:
 
-- **G8 narrows to the isotipo.** The name, bundle identifier (`tv.bezel.atv`), domain
-  (`bezel.tv`), repository (`bezel-tv`), and module names no longer use RomM's mark, so
+- **G8 narrows to the isotipo.** The name, bundle identifier (`games.channel3.atv`), domain
+  (`channel3.games`), repository (`channel3-tv`), and module names no longer use RomM's mark, so
   the reported Discord permission only needs to cover the **logo** and commercial
   distribution carrying it. Preserving the message is still required.
 - **G19 was opened and then closed the same day:** the app had still been shipping
   RomM's 5.0.0 isotipo as its logo under an unrelated product name. The isotipo and
   everything derived from it have now been replaced with original generated art, so
   **no RomM-derived visual material remains**. See [`trademark.md`](trademark.md).
-- **A new gap, G20: "Bezel" has not been trademark-cleared.** The rename adopted the name
-  without the USPTO TESS / App Store search that `trademark.md` §3.1 required as a
-  precondition, and "Bezel" is a common term in consumer electronics.
-- **A new App Store Connect record is required.** `tv.bezel.atv` cannot be applied to the
+- **A new gap, G20: the product name has not been cleared by counsel.** The first rename
+  adopted **Bezel** without the search `trademark.md` §3.1 required; running it afterwards
+  found an identically-named retro game launcher, so the product was renamed again the
+  same day to **Channel 3**. That name is not generic in emulation, but has its own
+  apparent conflict in the games-software class. See `trademark.md` §3.1.
+- **A new App Store Connect record is required.** `games.channel3.atv` cannot be applied to the
   existing `games.romm.romm5` record, so build 37 and its TestFlight history do not carry
   over, and current testers must re-pair.
-- **`bezel.tv` is not registered yet** (purchase expected September 15, 2026). Every
-  `support@bezel.tv` address and `https://bezel.tv/...` URL in this package — including
+- **`channel3.games` is not registered yet** (purchase expected September 15, 2026). Every
+  `support@channel3.games` address and `https://channel3.games/...` URL in this package — including
   the public contact commitment above and the privacy policy's hosting location — is a
   dead reference until it completes. This blocks G2/G3-adjacent publication promises.
 See [`../distribution-readiness.md`](../distribution-readiness.md).
@@ -48,7 +50,7 @@ See [`../distribution-readiness.md`](../distribution-readiness.md).
 - G1/G4: remain open. Source export now includes the SDK and shallow Git metadata;
   a build-35 archive and hash manifest are staged as a private draft release.
   Public archives and a final independent rebuild remain pending. The policy still
-  needs retention verification and publication; contact is support@bezel.tv.
+  needs retention verification and publication; contact is support@channel3.games.
 - G18: build 35's signed archive passed the exact 24-framework allowlist check,
   signature validation, and legal checksum verification. The retained
   `archive-inventory-e99828c.json` lists all 209 app files with hashes, including
@@ -77,7 +79,7 @@ does not block other work.
 
 | ID | Gap | Sev | Evidence needed to close | Owner |
 | --- | --- | --- | --- | --- |
-| **G1** | **Corresponding Source is not available for binaries already distributed.** Builds 27, 28, 29, and 33 went to external TestFlight testers; `github.com/brandon-dacrib/bezel-tv` is private; no source archive, notice set, or written offer accompanied any of them | **S1** | Counsel's cure instruction; a chosen route from [`source-and-licenses.md`](source-and-licenses.md) §2; published archives verified from a logged-out browser; the build→commit map already retained | Counsel, then maintainer |
+| **G1** | **Corresponding Source is not available for binaries already distributed.** Builds 27, 28, 29, and 33 went to external TestFlight testers; `github.com/brandon-dacrib/channel3` is private; no source archive, notice set, or written offer accompanied any of them | **S1** | Counsel's cure instruction; a chosen route from [`source-and-licenses.md`](source-and-licenses.md) §2; published archives verified from a logged-out browser; the build→commit map already retained | Counsel, then maintainer |
 | **G2** | **Apple's mandatory terms vs. GPL/AGPL "further restrictions"** — unresolved, and Apple's Minimum Terms *require* the non-transferable grant, so a custom EULA cannot remove it | **S2** | Written opinion, or App Store distribution exceptions from every affected rightsholder | Counsel |
 | **G3** | **No in-app legal surface.** `Legal/` is embedded in the bundle but nothing displays it; a tvOS user cannot open bundle files. This defeats both the copyleft notice duty and Guideline 5.1.1(i)'s in-app privacy policy requirement | **S1/S2** | A Settings → Legal screen rendering licenses, source URL, and privacy policy. Spec in [`source-and-licenses.md`](source-and-licenses.md) §4 | Maintainer |
 | **G4** | **No privacy policy exists** at any URL, while analytics have shipped since build ~15 including to external testers | **S1/S2** | [`privacy-policy.md`](privacy-policy.md) finalized and published; URL entered in App Store Connect | Maintainer, counsel review |
@@ -96,8 +98,8 @@ does not block other work.
 | **G17** | **External TestFlight record never checked** against Apple's requirements — beta description, feedback email, privacy policy URL, per-build export compliance | **S3** | Verified App Store Connect record | Maintainer |
 | **G18** | **Signed-archive absence proof for removed cores** never captured — no archive-level search confirming Snes9x and Genesis Plus GX are truly gone from a shipped build | **S3** | Archive inventory, framework list, and hashes for the submitted build | Maintainer |
 | ~~**G19**~~ | ~~The app still uses RomM's 5.0.0 isotipo as its own logo~~ — **CLOSED September 14, 2026.** The isotipo, its imageset, and every icon/top-shelf image derived from it were deleted and replaced with original art generated by `Scripts/make-brand-art.swift`. No RomM-derived visual material remains in the repository or a build made from it | — | Closed — evidence is the removal commit plus the regenerable art source | — |
-| **G20** | **"Bezel" is contested and unclear to adopt.** A preliminary search on September 14, 2026 found [retrobezel.com](https://retrobezel.com) already shipping a retro game launcher called **Bezel** that claims the mark — identical name, identical goods — plus the term being near-generic in emulation (The Bezel Project, RetroArch bezel packs) and three existing "Bezel" apps on the App Store. Severity raised from the original "never searched" framing | **S1** | A maintainer decision on whether to keep the name, then counsel's clearance if kept — **before** the App Store Connect record is created, since it freezes name and bundle identifier together. Evidence in [`trademark.md`](trademark.md) §3.1 | Maintainer, then counsel |
-| **G21** | **`bezel.tv` is not registered** (expected September 15, 2026), so every `support@bezel.tv` contact and `https://bezel.tv/...` URL published in this package is currently dead — including the public support/privacy/security contact and the privacy-policy hosting location | **S2** | Domain registered, mailbox live, and the committed URLs actually resolving before any of them is published or submitted | Maintainer |
+| **G20** | **The product name has had only a preliminary developer search, not counsel's clearance.** The name **Bezel** was adopted and then abandoned the same day when its search found [retrobezel.com](https://retrobezel.com) shipping an identically-named retro game launcher, plus "bezel" being near-generic in emulation. The replacement, **Channel 3**, is not generic in this field, but a `CHANNEL 3` mark appears to have been filed for *design and development of computer game software* (Channel 3 Entertainment Inc., March 12, 2025), and an App Store app called **Channel 3 Gaming** exists. **The status of those filings is unverified** — Justia blocked direct retrieval | **S1** | Counsel to check whether the `CHANNEL 3` filings are live, and clear the name — **before** the App Store Connect record is created, since it freezes name and bundle identifier together. Evidence in [`trademark.md`](trademark.md) §3.1 | Counsel, then maintainer |
+| **G21** | **`channel3.games` is not registered** (expected September 15, 2026), so every `support@channel3.games` contact and `https://channel3.games/...` URL published in this package is currently dead — including the public support/privacy/security contact and the privacy-policy hosting location | **S2** | Domain registered, mailbox live, and the committed URLs actually resolving before any of them is published or submitted | Maintainer |
 
 ## Closed since the build-11 register
 
@@ -131,12 +133,12 @@ Ordered by what unblocks the most, not by difficulty.
 
 **In parallel — brand (G8, G19, G20)**
 
-5. The rebrand to Bezel is done and the logo is now original art, which closes G19 and
+5. The rebrand to Channel 3 is done and the logo is now original art, which closes G19 and
    removes the bundle-identifier deadline that made this urgent. **No RomM permission is
    needed for the product any more** — G8 survives only as a record-keeping item, since
-   nothing in the app depends on the grant. What is left: run the `Bezel` clearance
-   search to close G20, register `bezel.tv` to close G21, and create the new App Store
-   Connect record for `tv.bezel.atv`.
+   nothing in the app depends on the grant. What is left: run the `Channel 3` clearance
+   search to close G20, register `channel3.games` to close G21, and create the new App Store
+   Connect record for `games.channel3.atv`.
 
 **Then — engineering cleanup (G3, G9, G10, G11)**
 

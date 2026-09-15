@@ -50,12 +50,12 @@ core is in
 - **`GET_CAN_DUPE` is safe to advertise** — the host's `video_refresh` already
   keeps the previous frame on a NULL dupe submission.
 - **A content-less probe is a cheap, high-value qualification gate.**
-  `bezel_libretro_probe` (dlopen → symbol resolution → callback registration →
+  `channel3_libretro_probe` (dlopen → symbol resolution → callback registration →
   `retro_init` → `retro_deinit`) caught the PUAE crash immediately. The
   app-hosted `BundledCoreSmokeTests` runs it for all 24 bundled cores on the
   Apple TV simulator in under a second. It qualifies startup only: gameplay
   still needs real ROM content, and CD systems additionally need user-supplied
-  BIOS files that Bezel does not distribute.
+  BIOS files that Channel 3 does not distribute.
 - **Probe the load entry point too, on both Simulator and hardware.** Beetle
   PCE Fast declared its 1 MiB M3U playlist buffer on the stack. Clang inlined
   the CD branch into `retro_load_game`, so a normal HuCard launch overflowed
@@ -125,7 +125,7 @@ platform-runtime failures.
    timing, signing, and real-game validation. When a local source fix is needed,
    keep it as a tracked patch, rebuild both device and simulator slices, and
    submit the focused change upstream when the bug is general rather than
-   bezel-specific.
+   channel3-specific.
 
 ## Rendering constraints
 
@@ -140,7 +140,7 @@ platform-runtime failures.
   XRGB8888, so every bsnes (SNES) frame was read as 4-byte pixels and came out
   garbled — a visible regression from the snes9x core it replaced, which had set
   the format explicitly. The conversion now lives in the unit-testable
-  `bezel_libretro_convert_frame`, and `FrameRenderingTests` pins the output of
+  `channel3_libretro_convert_frame`, and `FrameRenderingTests` pins the output of
   all three formats plus an end-to-end CGImage render. Adding a new core: if it
   does not call `SET_PIXEL_FORMAT`, it is 0RGB1555; confirm real frames render
   in color before shipping.
@@ -168,7 +168,7 @@ platform-runtime failures.
   data is safe; a repo-local `.build/DerivedData-*` path is not).
 - **Removing a framework from the embed list leaves a stale, unlaunchable
   wrapper** in existing derived data (a framework directory with no
-  executable fails app install). Delete the built `Bezel.app` from derived
+  executable fails app install). Delete the built `Channel3.app` from derived
   data products after changing the embedded-core set.
 - **Every device core must ship a UUID-matched dSYM.** The core builders now
   preserve DWARF while retaining their upstream release optimization levels,
@@ -195,7 +195,7 @@ The repeatable release path is:
    debug metadata cannot silently change the shipped optimization level.
 4. After archiving, require
    `Scripts/verify-core-dsyms.sh --archive <archive>` to report exactly 25 valid
-   dSYMs: `Bezel` plus 24 core frameworks. Only then export/upload.
+   dSYMs: `Channel 3` plus 24 core frameworks. Only then export/upload.
 
 Several upstream makefiles needed narrowly scoped link changes so debug maps survive:
 PUAE and VICE retain O3 while omitting their destructive `-s`; DOSBox Pure uses its

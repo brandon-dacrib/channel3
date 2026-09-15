@@ -85,7 +85,7 @@ embed_core_framework() {
 
 for entry in "${bundled_core_entries[@]}"; do
   IFS='|' read -r dylib framework suffix <<<"$entry"
-  embed_core_framework "$dylib" "$framework" "tv.bezel.atv.core.$suffix"
+  embed_core_framework "$dylib" "$framework" "games.channel3.atv.core.$suffix"
 done
 
 # Xcode may have already created the app wrapper before this embedding phase.

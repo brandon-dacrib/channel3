@@ -21,25 +21,25 @@
 # There is no build-setting toggle for either, so we build without installing,
 # rewrite the framework's id, add the missing rpath, re-sign, then install and
 # run. Runs in Release to match the shipping archive; ENABLE_TESTABILITY keeps
-# `@testable import Bezel` working.
+# `@testable import Channel3` working.
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly device_id="${TVOS_DEVICE_ID:?Set TVOS_DEVICE_ID to the paired Apple TV identifier.}"
-readonly bundle_identifier="${TVOS_CORE_TEST_BUNDLE_IDENTIFIER:-tv.bezel.atv.coretest}"
-readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/bezel-tvos-core-tests}"
+readonly bundle_identifier="${TVOS_CORE_TEST_BUNDLE_IDENTIFIER:-games.channel3.atv.coretest}"
+readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/channel3-tvos-core-tests}"
 # Automatic signing needs the team; the test targets carry no team of their own.
 readonly development_team="${TVOS_DEVELOPMENT_TEAM:-CSDN779BKK}"
 # Which tests to run; override to widen or narrow the on-device selection.
 # ServerRomGameplayTests skips itself unless ROMM_ORIGIN/ROMM_USERNAME/
 # ROMM_PASSWORD are set, so it is harmless to include by default.
-readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:BezelTests/BundledCoreSmokeTests -only-testing:BezelTests/ServerRomGameplayTests}"
+readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:Channel3Tests/BundledCoreSmokeTests -only-testing:Channel3Tests/ServerRomGameplayTests}"
 
 cd "$project_root"
 
 readonly common_args=(
-  -project Bezel.xcodeproj
-  -scheme Bezel
+  -project Channel3.xcodeproj
+  -scheme Channel3
   -configuration Release
   -destination "id=$device_id"
   -derivedDataPath "$derived_data"
@@ -56,7 +56,7 @@ xcodebuild build-for-testing \
   ENABLE_TESTABILITY=YES \
   $test_selection
 
-readonly app="$derived_data/Build/Products/Release-appletvos/Bezel.app"
+readonly app="$derived_data/Build/Products/Release-appletvos/Channel3.app"
 [ -d "$app" ] || { echo "error: built app not found at $app" >&2; exit 1; }
 
 # Resolve the signing identity codesign already used for the app (written to a
@@ -100,7 +100,7 @@ fi
 # this Info.plist value is what actually reaches ServerRomGameplayTests, which
 # reads it via `Bundle.object(forInfoDictionaryKey:)`. Absent credentials leave
 # the test to skip itself.
-readonly xctest_plist="$app/PlugIns/BezelTests.xctest/Info.plist"
+readonly xctest_plist="$app/PlugIns/Channel3Tests.xctest/Info.plist"
 if [ -f "$xctest_plist" ]; then
   injected_creds=0
   for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
@@ -112,7 +112,7 @@ if [ -f "$xctest_plist" ]; then
     echo "==> baked $var into the test bundle Info.plist"
   done
   if [ "$injected_creds" = 1 ]; then
-    codesign --force --timestamp=none --sign "$identity" "$app/PlugIns/BezelTests.xctest"
+    codesign --force --timestamp=none --sign "$identity" "$app/PlugIns/Channel3Tests.xctest"
     resealed=1
   fi
 fi
@@ -132,14 +132,14 @@ fi
 # UserDefaults.
 readonly xctestrun="$(ls "$derived_data"/Build/Products/*.xctestrun 2>/dev/null | head -1)"
 if [ -n "${xctestrun:-}" ]; then
-  /usr/libexec/PlistBuddy -c "Add :BezelTests:CommandLineArguments array" "$xctestrun" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :Channel3Tests:CommandLineArguments array" "$xctestrun" 2>/dev/null || true
   for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
     value="${!var:-}"
     [ -n "$value" ] || continue
-    /usr/libexec/PlistBuddy -c "Delete :BezelTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
-    /usr/libexec/PlistBuddy -c "Add :BezelTests:EnvironmentVariables:$var string $value" "$xctestrun"
-    /usr/libexec/PlistBuddy -c "Add :BezelTests:CommandLineArguments: string -$var" "$xctestrun"
-    /usr/libexec/PlistBuddy -c "Add :BezelTests:CommandLineArguments: string $value" "$xctestrun"
+    /usr/libexec/PlistBuddy -c "Delete :Channel3Tests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :Channel3Tests:EnvironmentVariables:$var string $value" "$xctestrun"
+    /usr/libexec/PlistBuddy -c "Add :Channel3Tests:CommandLineArguments: string -$var" "$xctestrun"
+    /usr/libexec/PlistBuddy -c "Add :Channel3Tests:CommandLineArguments: string $value" "$xctestrun"
     echo "==> forwarded $var to the test runner"
   done
 fi

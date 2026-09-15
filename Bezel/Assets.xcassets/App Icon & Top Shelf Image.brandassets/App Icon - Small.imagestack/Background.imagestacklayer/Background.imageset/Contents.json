@@ -1,7 +1,0 @@
-{
-  "images" : [
-    { "filename" : "background-small.png", "idiom" : "tv", "scale" : "1x" },
-    { "filename" : "background-small@2x.png", "idiom" : "tv", "scale" : "2x" }
-  ],
-  "info" : { "author" : "tv.bezel.atv", "version" : 1 }
-}

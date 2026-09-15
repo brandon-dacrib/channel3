@@ -15,8 +15,8 @@ bash Scripts/build-gambatte-core.sh
 bash Scripts/build-libretro-cores.sh
 
 xcodebuild \
-  -project Bezel.xcodeproj \
-  -scheme Bezel \
+  -project Channel3.xcodeproj \
+  -scheme Channel3 \
   -configuration Release \
   -destination 'generic/platform=tvOS' \
   -derivedDataPath "$derived_data/device" \
@@ -24,8 +24,8 @@ xcodebuild \
   build
 
 xcodebuild \
-  -project Bezel.xcodeproj \
-  -scheme Bezel \
+  -project Channel3.xcodeproj \
+  -scheme Channel3 \
   -configuration Debug \
   -destination "$simulator_destination" \
   -derivedDataPath "$derived_data/simulator" \

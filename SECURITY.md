@@ -1,7 +1,7 @@
 # Security reporting
 
 Do not put credentials, private server URLs, ROMs, or exploit details in public
-issues. Send private vulnerability reports to **support@bezel.tv**. Once this
+issues. Send private vulnerability reports to **support@channel3.games**. Once this
 repository is public, GitHub's **Security → Report a vulnerability** may also be
 used if enabled. The repository remains private pending the owner's history review.
 

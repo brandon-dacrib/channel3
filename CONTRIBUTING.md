@@ -1,6 +1,6 @@
-# Contributing to Bezel
+# Contributing to Channel 3
 
-Bezel is an independent RomM client and an experimental tvOS emulator frontend.
+Channel 3 is an independent RomM client and an experimental tvOS emulator frontend.
 The iOS/iPadOS target is currently a shell. Start with README.md and
 docs/current-status.md for supported behavior and qualification limits.
 
@@ -8,7 +8,7 @@ docs/current-status.md for supported behavior and qualification limits.
 
 Clone with `git clone --recurse-submodules`. Install Xcode and its tvOS SDK,
 and the Apple TV Simulator runtime.
-Run `swift test --package-path Packages/BezelShared` for shared logic and
+Run `swift test --package-path Packages/Channel3Shared` for shared logic and
 `bash Scripts/ci-build.sh` for the full Apple build/test workflow.
 Core builds clean their vendor source trees: use a disposable checkout and
 preserve any local core work in a patch before invoking them.

@@ -20,7 +20,7 @@ nested compiler inputs, file-level terms, and confirmed exclusions are recorded 
 [`compiled-license-closure.md`](compiled-license-closure.md); that evidence is not a
 substitute for the final signed-archive SBOM.
 
-This ledger tracks third-party code, build tooling, binary artifacts, generated assets, firmware, and reference projects considered by bezel. It is an engineering compliance checklist, not legal advice. A repository label or successful App Store appearance is not a license review.
+This ledger tracks third-party code, build tooling, binary artifacts, generated assets, firmware, and reference projects considered by channel3. It is an engineering compliance checklist, not legal advice. A repository label or successful App Store appearance is not a license review.
 
 ## Release rule
 
@@ -51,14 +51,14 @@ The official libretro buildbot is a binary distribution service, not a license g
 
 | Project / artifact | Planned use | Candidate revision | License finding | Status | Required action before release |
 | --- | --- | --- | --- | --- | --- |
-| Bezel | Application and shared packages | This repository | AGPL-3.0-only; full text in root `LICENSE` | Shipping candidate | Project license selected by maintainer. This does not supersede each third-party core's separate terms; retain the source-offer and release-review gates below. |
+| Channel 3 | Application and shared packages | This repository | AGPL-3.0-only; full text in root `LICENSE` | Shipping candidate | Project license selected by maintainer. This does not supersede each third-party core's separate terms; retain the source-offer and release-review gates below. |
 | [RetroArch](https://github.com/libretro/RetroArch) | Apple/libretro implementation reference only | No code pin; documentation/repository references only | GPL-3.0 according to upstream `COPYING` and repository metadata | Reference only | Do not copy or link the frontend. Any proposed source reuse requires a new GPL compatibility and App Store distribution review first. Keep RetroArch out of the binary/SBOM unless this decision changes. |
 | [`libretro-super`](https://github.com/libretro/libretro-super) | Reuse the official iOS/tvOS core fetch/build recipes | Full commit TBD | MIT; upstream `COPYING` is copyright 2020 The RetroArch team | Build-only candidate | Pin a full commit and the exact recipe files, record their hashes and local diff, preserve the MIT copyright/permission notice in the source/tooling distribution and third-party inventory, and enumerate every fetched core separately. The MIT license on the scripts does not license their build outputs. |
 | [`libretro.h`](https://github.com/libretro/libretro-common/blob/7b65980289817843ec406bbab37ce2dc01864d7f/include/libretro.h) | Canonical C ABI shared by EmulatorKit and cores | `libretro-common` commit `7b65980289817843ec406bbab37ce2dc01864d7f` is the current candidate; not yet vendored (planned local path: `LibretroCores/API/libretro.h`) | **Permissively licensed**, using upstream's own license description | Shipping candidate | Capture and hash the complete pinned header, retain any file-level copyright/license notice it contains, and include that notice in the final attribution inventory. Do not narrow the classification to a specific SPDX license unless upstream identifies one. |
 | [Gambatte](https://github.com/libretro/gambatte-libretro) libretro source closure | First GB/GBC shipping core | commit `dfc165599f3f1068c40a0b7ad6fe5f161283d483` | GPL-2.0-only according to the pinned `COPYING` file | Shipping candidate | Complete the source-closure inventory, record the `COPYING` hash and source-offer URL, and obtain a written review of GPL aggregation/linking obligations before release. |
-| [`romm-ios-app`](https://github.com/ilyas-hallak/romm-ios-app) | Selective architecture/code donor | Exact copied-file commits TBD | MIT according to upstream `LICENSE`/repository metadata | Shipping candidate | Approve only individually logged files: record every copied file and originating commit, retain its copyright/MIT notice, mark Bezel modifications, and revalidate API/platform behavior. Its emulator submodules are separate dependencies and are not licensed by the parent MIT license. |
+| [`romm-ios-app`](https://github.com/ilyas-hallak/romm-ios-app) | Selective architecture/code donor | Exact copied-file commits TBD | MIT according to upstream `LICENSE`/repository metadata | Shipping candidate | Approve only individually logged files: record every copied file and originating commit, retain its copyright/MIT notice, mark Channel 3 modifications, and revalidate API/platform behavior. Its emulator submodules are separate dependencies and are not licensed by the parent MIT license. |
 | [Provenance](https://github.com/Provenance-Emu/Provenance) | iOS/tvOS implementation reference | No code pin | Repository license is complex/not identified as one SPDX license by upstream metadata; dependency/core graph is mixed | Reference only | Do not copy code, resources, cores, branding, or project files without a separate file-level review and ledger rows for the complete dependency graph. |
-| [RomM](https://github.com/rommapp/romm) isotipo | ~~App-library header asset~~ | Tag `5.0.0`, `.github/resources/isotipo.png`; SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f` | AGPL-3.0-only assumption directed by the project maintainer | **Removed September 14, 2026** | **No longer present in the product.** Replaced by original Bezel brand art generated by [`../Scripts/make-brand-art.swift`](../Scripts/make-brand-art.swift). The asset, its imageset, and the layered app-icon and top-shelf images derived from it were all deleted; nothing in the repository or the built app carries RomM's mark. Retained here as the historical evaluation record. |
+| [RomM](https://github.com/rommapp/romm) isotipo | ~~App-library header asset~~ | Tag `5.0.0`, `.github/resources/isotipo.png`; SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f` | AGPL-3.0-only assumption directed by the project maintainer | **Removed September 14, 2026** | **No longer present in the product.** Replaced by original Channel 3 brand art generated by [`../Scripts/make-brand-art.swift`](../Scripts/make-brand-art.swift). The asset, its imageset, and the layered app-icon and top-shelf images derived from it were all deleted; nothing in the repository or the built app carries RomM's mark. Retained here as the historical evaluation record. |
 | [Libretro documentation and core list](https://docs.libretro.com/guides/core-list/) | Research links and compatibility discovery | Web references only | Documentation license not yet recorded | Reference only | Link and paraphrase only. If documentation text, tables, images, or data are copied into the app/repository beyond a citation, identify the docs source revision/license and add a shipping row first. |
 | [Aptabase Swift SDK](https://github.com/aptabase/aptabase-swift) | Anonymous usage analytics in the tvOS app (application layer only) | Tag `0.3.11`, commit `cfd67fac2a228d448d9d2ac92ffc71589cc3ef00`, pinned in `Package.resolved` | MIT according to upstream `LICENSE` | Shipping candidate | Retain the MIT copyright/permission notice in `THIRD_PARTY_NOTICES.md` (done) and the in-app/SBOM attribution set. Not linked into EmulatorKit or any core. Confirm the pinned notice hash in the release attribution inventory before an external/App Store release. |
 
@@ -98,12 +98,12 @@ the separate App Store distribution conflict.
 The tvOS app gained anonymous, privacy-first usage analytics via the Aptabase
 Swift SDK, added as a Swift Package pinned to tag `0.3.11`
 (commit `cfd67fac2a228d448d9d2ac92ffc71589cc3ef00`, recorded in
-`Bezel.xcodeproj/.../swiftpm/Package.resolved`). Upstream license is MIT; the
+`Channel3.xcodeproj/.../swiftpm/Package.resolved`). Upstream license is MIT; the
 notice is retained in `THIRD_PARTY_NOTICES.md`. The SDK is linked only into the
-`Bezel` application target — never EmulatorKit or a bundled core — so it does
+`Channel 3` application target — never EmulatorKit or a bundled core — so it does
 not enter the GPL/AGPL core closure. What the app sends and never sends is
 documented in [`analytics.md`](analytics.md) and enforced by
-`BezelTests/AnalyticsPrivacyTests.swift`. Before any external/App Store
+`Channel3Tests/AnalyticsPrivacyTests.swift`. Before any external/App Store
 release, capture the pinned `LICENSE` hash in the final attribution inventory.
 
 ## Gambatte closure decision
@@ -112,7 +112,7 @@ The present plan uses Gambatte's libretro source directly from its pinned
 repository revision. The GPL-2.0-only source and module remain a shipping
 candidate—not release-approved—until the source closure, linkage/aggregation
 conclusion, source-offer, notice hash, and Apple-device qualification are
-reviewed. Optional external BIOS files remain excluded from Bezel distribution.
+reviewed. Optional external BIOS files remain excluded from Channel 3 distribution.
 
 ## New-core admission record
 

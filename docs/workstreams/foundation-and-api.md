@@ -10,7 +10,7 @@ Create the two-target Swift foundation and the stable contracts every other work
 ## Owns
 
 - Xcode workspace/project structure and iOS/tvOS targets.
-- `BezelDomain` entities, repository protocols, common errors, and capability types.
+- `Channel3Domain` entities, repository protocols, common errors, and capability types.
 - The pinned RomM 5 OpenAPI fixture, generated client, transport, and DTO mapping boundary.
 - Shared dependency injection, logging, clocks, identifiers, and file-system abstractions.
 - Package-level build and contract-test infrastructure.

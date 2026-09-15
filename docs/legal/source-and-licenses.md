@@ -1,4 +1,4 @@
-# Source code and open-source notices — Bezel
+# Source code and open-source notices — Channel 3
 
 > September 12 update: build 35 adds an offline legal viewer, the FCEUmm manifest,
 > Aptabase/miniz notices, and relative checksums. Publication remains open. The
@@ -7,7 +7,7 @@
 > claims of a missing viewer and FCEUmm manifest below are superseded.
 
 **Status:** draft page text plus the unresolved delivery decision.<br>
-**Intended location:** `https://bezel.tv/source` (or the repository's release pages,
+**Intended location:** `https://channel3.games/source` (or the repository's release pages,
 depending on the route chosen in §2)<br>
 **Current state: no public Corresponding Source exists for any shipped build.** The
 repository is private and builds 27, 28, 29, and 33 have already been distributed to
@@ -40,7 +40,7 @@ satisfies the obligation.
 
 | Route | How it works | Trade-off |
 | --- | --- | --- |
-| **A. Public repository + immutable per-build tags** | Make `github.com/brandon-dacrib/bezel-tv` public; tag each shipped build (`tvos-1.0-build.NN`); attach the generated archive to a GitHub Release | Easiest to verify and to link from app metadata; exposes full development history; submodules must be initialized recursively by the recipient, so the archive matters more than the repo |
+| **A. Public repository + immutable per-build tags** | Make `github.com/brandon-dacrib/channel3` public; tag each shipped build (`tvos-1.0-build.NN`); attach the generated archive to a GitHub Release | Easiest to verify and to link from app metadata; exposes full development history; submodules must be initialized recursively by the recipient, so the archive matters more than the repo |
 | **B. Per-build archives only** | Repository stays private; publish only the generated source archive per build at a stable no-login URL | Keeps history private; each release is a manual publication step; the URL must outlive the build |
 | **C. Written offer** | Ship a written offer, valid three years, to supply the Corresponding Source on request | Least publication effort, heaviest recordkeeping; a narrower fit under GPLv3/AGPLv3 than under GPLv2 §3(b), and it must accompany the binary — which today it does not |
 
@@ -56,9 +56,9 @@ Publish once the route is chosen and the URLs exist.
 
 ---
 
-### Bezel — source code and open-source licenses
+### Channel 3 — source code and open-source licenses
 
-Bezel is free software. The application is licensed under the **GNU Affero General
+Channel 3 is free software. The application is licensed under the **GNU Affero General
 Public License, version 3 (AGPL-3.0-only)**. It also includes emulator cores and
 libraries from other open-source projects, each under its own license.
 
@@ -77,7 +77,7 @@ binary, and a hash manifest.
 | 27 | 1.0 (27) | July 2026 | [TAG / ARCHIVE URL] | [HASH MANIFEST URL] |
 
 To rebuild a release: download the archive for that build, install Xcode 16.4 with the
-tvOS 18 SDK, run the core build scripts in `Scripts/`, and build the `Bezel` scheme.
+tvOS 18 SDK, run the core build scripts in `Scripts/`, and build the `Channel 3` scheme.
 Full instructions are in the archive's `README.md`.
 
 #### Written offer
@@ -86,7 +86,7 @@ Full instructions are in the archive's `README.md`.
 received from us, we will provide the complete corresponding machine-readable source
 code on request, for a period of three years from the date we distributed that binary,
 for no more than our cost of physically performing source distribution. Write to
-**support@bezel.tv** with the version and build number shown in the app's
+**support@channel3.games** with the version and build number shown in the app's
 settings.
 
 #### Bundled emulator cores
@@ -149,7 +149,7 @@ console manufacturer.
 
 #### Contact
 
-Source requests and license questions: **support@bezel.tv**
+Source requests and license questions: **support@channel3.games**
 
 ---
 
@@ -159,10 +159,10 @@ There is currently **no** in-app legal surface. `Scripts/embed-license-notices.s
 licenses into `Legal/` inside the app bundle, but nothing displays them and a tvOS user
 cannot open bundle files — so in practice recipients receive no license text at all.
 
-The Settings section in `Bezel/App/LibraryView.swift` already hosts Server and
+The Settings section in `Channel3/App/LibraryView.swift` already hosts Server and
 Controller rows and is where this belongs. Minimum contents:
 
-1. **Licenses / Acknowledgements** — the Bezel license, every core with its license, and
+1. **Licenses / Acknowledgements** — the Channel 3 license, every core with its license, and
    the complete license texts rendered from the bundled `Legal/` tree (including
    source-header-only notices such as Gearsystem's miniz and bsnes's libco).
 2. **Source code** — the immutable URL for *this* build, ideally with the build number

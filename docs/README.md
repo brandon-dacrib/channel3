@@ -1,6 +1,6 @@
-# Bezel documentation and workstreams
+# Channel 3 documentation and workstreams
 
-This directory turns the product plan into bounded workstreams that separate agents can own. [`../bezel-Plan.md`](../bezel-Plan.md) remains the baseline for product scope, architecture, milestones, and release gates.
+This directory turns the product plan into bounded workstreams that separate agents can own. [`../channel3-Plan.md`](../channel3-Plan.md) remains the baseline for product scope, architecture, milestones, and release gates.
 
 [`current-status.md`](current-status.md) records the current prototype implementation,
 verification, open hardware findings, and immediate next steps.

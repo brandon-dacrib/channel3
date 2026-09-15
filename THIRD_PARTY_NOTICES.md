@@ -17,15 +17,15 @@
 
 ## Project license
 
-Bezel is licensed under the GNU Affero General Public License, version 3
+Channel 3 is licensed under the GNU Affero General Public License, version 3
 (`AGPL-3.0-only`). The complete license text is in [`LICENSE`](LICENSE).
 This project-level license does not replace the separate terms that apply to
 individual third-party components.
 
-## Bezel brand art
+## Channel 3 brand art
 
-Bezel's app icon, top shelf images, and in-app mark are original work by the
-Bezel project, generated from primitives by `Scripts/make-brand-art.swift`. They
+Channel 3's app icon, top shelf images, and in-app mark are original work by the
+Channel 3 project, generated from primitives by `Scripts/make-brand-art.swift`. They
 are covered by this project's `AGPL-3.0-only` license and incorporate no
 third-party material.
 
@@ -36,8 +36,8 @@ was removed on September 14, 2026 and no longer appears in the repository or any
 build produced from it.
 
 "RomM" and its visual marks remain attributable to the RomM Project
-(<https://romm.app>). Bezel is an independent client and claims no rights in
-them; the name is used only to state, factually, which server Bezel connects to.
+(<https://romm.app>). Channel 3 is an independent client and claims no rights in
+them; the name is used only to state, factually, which server Channel 3 connects to.
 
 ## Gambatte libretro core
 

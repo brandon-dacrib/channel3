@@ -28,18 +28,18 @@
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/bezel-tvos-sim-core-tests}"
+readonly derived_data="${TVOS_CORE_TEST_DERIVED_DATA:-${TMPDIR:-/tmp}/channel3-tvos-sim-core-tests}"
 readonly simulator_name="${TVOS_SIMULATOR_NAME:-Apple TV 4K (3rd generation)}"
 # Debug by default: the cores are prebuilt dylibs, so the configuration changes
 # only the Swift app code around them, and Debug builds far faster.
 readonly configuration="${TVOS_CORE_TEST_CONFIGURATION:-Debug}"
-readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:BezelTests/BundledCoreSmokeTests -only-testing:BezelTests/ServerRomGameplayTests}"
+readonly test_selection="${TVOS_CORE_TEST_SELECTION:--only-testing:Channel3Tests/BundledCoreSmokeTests -only-testing:Channel3Tests/ServerRomGameplayTests}"
 
 cd "$project_root"
 
 readonly common_args=(
-  -project Bezel.xcodeproj
-  -scheme Bezel
+  -project Channel3.xcodeproj
+  -scheme Channel3
   -configuration "$configuration"
   -destination "platform=tvOS Simulator,name=$simulator_name,OS=latest"
   -derivedDataPath "$derived_data"
@@ -60,8 +60,8 @@ readonly xctestrun="$(find "$derived_data/Build/Products" -maxdepth 1 -name '*.x
 for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
   value="${!var:-}"
   [ -n "$value" ] || continue
-  /usr/libexec/PlistBuddy -c "Delete :BezelTests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
-  /usr/libexec/PlistBuddy -c "Add :BezelTests:EnvironmentVariables:$var string $value" "$xctestrun"
+  /usr/libexec/PlistBuddy -c "Delete :Channel3Tests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :Channel3Tests:EnvironmentVariables:$var string $value" "$xctestrun"
   echo "==> forwarded $var to the test runner"
 done
 

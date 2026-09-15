@@ -1,4 +1,4 @@
-title = "Bezel secret scanning"
+title = "Channel 3 secret scanning"
 
 [extend]
 useDefault = true
@@ -6,6 +6,6 @@ useDefault = true
 [[allowlists]]
 description = "Synthetic libretro option key, not an API credential"
 condition = "AND"
-paths = ['''^Packages/BezelShared/Sources/TestCoreC/TestLibretroCore\.c$''']
+paths = ['''^Packages/Channel3Shared/Sources/TestCoreC/TestLibretroCore\.c$''']
 regexTarget = "secret"
-regexes = ['''^bezel_test_undeclared$''']
+regexes = ['''^channel3_test_undeclared$''']

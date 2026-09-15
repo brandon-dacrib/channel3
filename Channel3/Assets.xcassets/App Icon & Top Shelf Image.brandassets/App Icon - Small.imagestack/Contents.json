@@ -1,0 +1,8 @@
+{
+  "layers" : [
+    { "filename" : "Logo.imagestacklayer" },
+    { "filename" : "Background.imagestacklayer" }
+  ],
+  "info" : { "author" : "games.channel3.atv", "version" : 1 },
+  "properties" : { "canvasSize" : { "height" : 240, "width" : 400 } }
+}

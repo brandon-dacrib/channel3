@@ -19,9 +19,9 @@ retrieved **July 31, 2026** and must be re-verified on submission day.
 
 | Field | Value | Notes |
 | --- | --- | --- |
-| App Name (30 char max) | `Channel 3` | 5 characters. Depends on trademark permission — see [`trademark.md`](trademark.md) |
-| Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters. Also brand-dependent |
-| Bundle ID | `games.channel3.atv` | **Immutable once the record ships.** Reverse-DNS of `channel3.games`. Decide the brand question first |
+| App Name (30 char max) | `Channel 3` | 9 characters (verified). Availability of the bare string in App Store Connect is **untested** — `Channel 3 Gaming` and `Channel3` already exist as app names. Clearance status in [`trademark.md`](trademark.md) §3.1 |
+| Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters (verified, 1 to spare). "RomM" here is nominative fair use — a factual statement of what the app connects to, which is exactly the use the rebrand preserved |
+| Bundle ID | `games.channel3.atv` | **Immutable once the record ships.** Reverse-DNS of `channel3.games`, which is **not registered yet** (G21). Settle the name question (G20) before creating the record — it freezes the name and this identifier together |
 | SKU | `CHANNEL3-TVOS-001` | Internal only, never shown |
 | Primary language | English (U.S.) | |
 | Primary category | Entertainment | See §1.1 |
@@ -82,6 +82,10 @@ Open-source licenses, source code, and third-party notices:
 of supported systems (the number changes with clearance), persistent iOS downloads,
 universal purchase behavior, any performance claim, and any statement that a particular
 game works.
+
+**Character counts verified September 15, 2026** against Apple's limits: App Name 9/30,
+Subtitle 29/30, Promotional text 135/170, Keywords 90/100. The subtitle has one character
+of headroom, so any edit to it needs recounting.
 
 ### 2.2 Promotional text (170 char max, editable without a new build)
 

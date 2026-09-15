@@ -26,9 +26,11 @@ message has not yet been supplied in this preparation session.
 > request is **moot — do not send it**; nothing in the product depends on a grant
 > any more. Guideline 5.2.1 is satisfied on this axis.
 >
-> What remains is not about RomM at all: **"Channel 3" has had only a preliminary
-> developer search, not counsel's clearance** (§3.1), and the App Store Connect
-> record that will freeze the name does not exist yet.
+> What remains is not about RomM at all: **"Channel 3" has had a developer search
+> with USPTO statuses verified, but not counsel's clearance** (§3.1). No live
+> registration covers this product's classes; the residual risk is another game
+> studio's common-law use of the same words. The App Store Connect record that
+> will freeze the name does not exist yet.
 
 Copyright permission and trademark permission are different things. RomM's AGPL-3.0
 license on its source and assets grants the right to copy and modify the *code and
@@ -199,28 +201,52 @@ independent problems:
 Three unrelated "Bezel" apps also occupy the App Store (Bezel Inc.'s watch marketplace;
 Nonstrict B.V.'s two phone-mirroring apps).
 
-#### Channel 3 — preliminary search, September 14, 2026
+#### Channel 3 — search of September 14, 2026, USPTO status verified September 15, 2026
 
-**This is a developer's own search, not counsel's clearance, and it is not exhaustive.**
+**This is a developer's own search, not counsel's clearance.** The initial pass found
+`CHANNEL 3` trademark filings and flagged them as adverse without being able to read
+their status. The statuses were then pulled from USPTO TSDR, and they change the
+picture substantially: **no live registration covers the goods Channel 3 would ship
+in.**
 
-| Finding | Detail | Weight |
-| --- | --- | --- |
-| **`CHANNEL 3` filed at USPTO for computer game software** | Channel 3 Entertainment Inc. — a `CHANNEL 3` mark for *design and development of computer game software*, filed March 12, 2025. A second filing by Channel 3 Entertainment Ltd. dates to November 16, 2022 | **The main adverse finding.** A filing in the games-software class is a stronger signal than Bezel's common-law claim |
-| **Channel 3 Gaming** on the App Store | [id6468328141](https://apps.apple.com/us/app/channel-3-gaming/id6468328141) | Same platform, gaming-adjacent name |
-| **Channel3** on the App Store | [id1243369670](https://apps.apple.com/us/app/channel3/id1243369670), Grand Channel Entertainment Ltd. — a music-video community app | Different goods |
-| Broadcast stations | Countless local TV stations are "Channel 3" | Different class (broadcasting), but it makes the term crowded and hard to own |
-| **Not generic in emulation** | Unlike "bezel", "channel 3" is not a term of art in retro gaming. It is *evocative* of it — channel 3 is where a console's RF switch put the picture — without being the field's existing word for a component | **The advantage over Bezel** |
+| Serial | Mark / owner | Class | Status (TSDR) | Bearing on this product |
+| --- | --- | --- | --- | --- |
+| [97679927](https://tsdr.uspto.gov/statusview/sn97679927) | CHANNEL 3 — Channel 3 Entertainment Ltd., filed 2022-11-16 | 042 | **Abandoned** 2024-07-10, for failure to respond to an Office action | **Dead.** No rights to assert |
+| [99080054](https://tsdr.uspto.gov/statusview/sn99080054) | CHANNEL 3 — Channel 3 Entertainment Inc., filed 2025-03-12 | 042 | **Pending application**; non-final Office action issued, status date 2026-08-04 | An application, not a registration, and currently under objection. Class 042 is *developing game software for others* — a services class, not selling a game app |
+| [99494790](https://tsdr.uspto.gov/statusview/sn99494790) | CHANNEL 3 — Channel 3 Gaming LLC, filed 2025-11-13 | 045 | **Registered** 2026-06-16, reg. no. 8302149 | The only live registration, and it is for *online social networking services*. Different goods |
 
-**Verification limit:** the trademark filings above come from search-result summaries of
-Justia's records. Direct retrieval was blocked (HTTP 403), so the **status of each filing
-— live, pending, registered, or abandoned — is unverified.** That status is the first
-thing counsel should check: a dead or abandoned application is a very different matter
-from a live registration in the games class.
+**The class point is the whole point.** A paid tvOS app that plays a user's own games is
+Class 009 (downloadable software) and arguably Class 041 (entertainment). Nothing above
+is registered in either. The closest filing (99080054) is in Class 042, which covers
+doing development work for clients, and it is an unexamined-to-objected application from
+a family whose earlier attempt at the same mark went abandoned.
 
-**Conclusion for counsel:** Channel 3 avoids Bezel's fatal problem (it is not the field's
-generic word) but carries a different one (an apparent filing in the games-software
-class). The decision point is *before* the App Store Connect record is created, because
-the record freezes the name and the bundle identifier together.
+**What still needs weighing, and is not a registration question:**
+
+- **Channel 3 Entertainment Inc. is a real video game studio** — Vancouver, BC; shipped
+  *FOUNDRY*, a first-person factory builder; operates `channel3.com`. Common-law rights
+  arise from use in commerce regardless of what is registered, and they are unambiguously
+  in games. This is the substantive risk, not the paperwork.
+- **The App Store name is crowded.** [Channel 3
+  Gaming](https://apps.apple.com/us/app/channel-3-gaming/id6468328141) (Channel 3 Gaming
+  LLC, the Class 045 owner) and [Channel3](https://apps.apple.com/us/app/channel3/id1243369670)
+  (Grand Channel Entertainment Ltd., a music-video community app) both exist. Whether the
+  bare string "Channel 3" is still registrable in App Store Connect is untested.
+- **Guideline 5.2.1** does not turn on registrations, so a name that reads as another
+  games company's is a review risk on its own terms.
+
+**Compared with the two names it replaced:** materially better. `romm5` used another
+project's mark outright. `Bezel` had an identically-named competitor in the identical
+product category *and* was the field's generic word for a screen overlay. Channel 3 has
+no same-product competitor using the name, is not generic in emulation, and faces no live
+registration in its own classes.
+
+**Conclusion for counsel:** the question is narrowed to whether Channel 3 Entertainment
+Inc.'s common-law use in video games, plus a pending Class 042 application, is enough to
+make a Class 009 tvOS game-library app under the same words a problem. That is a real
+question, but it is a much smaller one than the record looked before the statuses were
+read. It should still be answered before the App Store Connect record freezes the name
+and the bundle identifier together.
 
 ### 3.2 Execution checklist
 

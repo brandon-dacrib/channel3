@@ -19,7 +19,7 @@ external testers** while the source repository is still private.
 | 1st | [`counsel-brief.md`](counsel-brief.md) | The master memo: product facts, live exposure, priority-ordered issues, and the 13 questions that need answers |
 | 2nd | [`compliance-gap-register.md`](compliance-gap-register.md) | Every open gap at build 33, with severity, required evidence, and a remediation sequence |
 | 3rd | [`app-store-submission-pack.md`](app-store-submission-pack.md) | Every App Store Connect field with draft-final text, privacy labels, export compliance, age rating, review notes, and a guideline-by-guideline mapping |
-| 4th | [`trademark.md`](trademark.md) | The RomM permission request and the **executed** rebrand to Bezel — what the rename closed, and the isotipo/clearance items it did not |
+| 4th | [`trademark.md`](trademark.md) | The **executed** rebrand to Bezel and logo replacement — the RomM permission request is moot; the open item is clearing the name `Bezel` itself |
 
 Draft user-facing documents, all unpublished:
 
@@ -48,9 +48,10 @@ Draft user-facing documents, all unpublished:
    deferrable. **Largely resolved on September 14, 2026** by the rename from romm5 to
    **Bezel**: the name, bundle identifier (`tv.bezel.atv`), domain (`bezel.tv`),
    repository, and module names no longer use RomM's mark. Three brand items remain —
-   the app still displays RomM's isotipo as its logo (G19), "Bezel" itself was never
-   trademark-cleared (G20), and `bezel.tv` is not yet registered (G21). See
-   [`trademark.md`](trademark.md).
+   G19 (the app displaying RomM's isotipo as its logo) was closed the same day by
+   replacing it with original generated art, so **no RomM-derived visual material
+   remains**. Still open: "Bezel" itself was never trademark-cleared (G20), and
+   `bezel.tv` is not yet registered (G21). See [`trademark.md`](trademark.md).
 
 ## Historical record — preserved, not current
 

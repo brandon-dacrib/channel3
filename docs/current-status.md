@@ -42,14 +42,43 @@ iOS spec handling in `Scripts/bump-build-number.sh` (including its now-meaningle
 - tvOS Release generic-device build: `** BUILD SUCCEEDED **`.
 - `Scripts/test-bump-build-number.sh` and `Scripts/test-release-readiness.py` pass.
 
+## Original brand art — September 14, 2026
+
+RomM's isotipo and everything derived from it were removed and replaced with
+original Bezel art. `Bezel/Assets.xcassets/RommIsotipo.imageset` is deleted;
+`BezelMark.imageset` replaces it, and `LibraryView.swift` and
+`ServerConnectionView.swift` now render `Image("BezelMark")`. All ten layered
+app-icon and top-shelf images were regenerated at their exact existing
+dimensions.
+
+**The mark** is the product name made literal: a CRT bezel — a thick rounded
+frame — around a glowing screen, with a play glyph built from chunky square
+pixels. The frame says "Bezel", the scanlines and pixel glyph say "retro games",
+and the screen says "on your television". The palette is deliberately not RomM's
+purple: graphite housing (`#4A5364` → `#222834`) with an amber phosphor glow
+(`#FFB020`, highlight `#FFD37A`) on a near-black screen well (`#090B0E`).
+
+**Provenance.** Every pixel is emitted from primitives by
+[`Scripts/make-brand-art.swift`](../Scripts/make-brand-art.swift), which is
+committed for exactly that reason: the art is regenerable and its originality is
+demonstrable rather than asserted. Re-running the script reproduces the
+installed PNGs byte-for-byte (verified). It takes an output directory and writes
+the asset-catalogue tree:
+
+```bash
+swift Scripts/make-brand-art.swift /tmp/bezel-art
+```
+
+The ledger row in [`license.md`](license.md), the notice in
+`THIRD_PARTY_NOTICES.md`, and gap **G19** were all updated in the same change, as
+the licensing-ledger rule requires. G8 (the reported RomM Discord permission)
+drops to record-keeping: nothing in the product depends on it any more.
+
 **Not done, and deliberately out of this change:**
 
-- **The app still uses RomM's isotipo as its logo.** `Bezel/Assets.xcassets/RommIsotipo.imageset`
-  ships and is displayed by `LibraryView.swift` and `ServerConnectionView.swift`, and the
-  layered tvOS app-icon stack is built on it. The rename closed the name, bundle-ID, and
-  domain brand exposure but not this one — tracked as **G19** in
-  [`legal/compliance-gap-register.md`](legal/compliance-gap-register.md), with the full
-  position in [`legal/trademark.md`](legal/trademark.md).
+- ~~The app still uses RomM's isotipo as its logo.~~ **Done the same day** — see
+  "Original brand art" below. G19 is closed and no RomM-derived visual material
+  remains.
 - **A new App Store Connect record is required.** `tv.bezel.atv` cannot be applied to the
   existing `games.romm.romm5` record, so build 37 and its TestFlight history stay behind
   and current testers must re-pair (the new bundle identifier gets its own container, so

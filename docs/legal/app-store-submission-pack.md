@@ -310,7 +310,7 @@ mitigation, not a cure. See [`counsel-brief.md`](counsel-brief.md) §4.
 | **5.1.1(i)** Privacy policy | In ASC metadata **and** accessible within the app | Draft exists; not published; **no in-app surface exists** | **Blocking** |
 | **5.1.1(ii)** Consent | Consent required even for anonymous usage data | Currently defaults on, opt-out only | **Blocking** — §3.4 |
 | **5.1.2(i)** Sharing | Disclose third-party sharing | Aptabase disclosed in labels, policy, and notices | Low once the policy is published |
-| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | Name/bundle ID/domain exposure closed by the September 14, 2026 rebrand to Bezel. Still open: the app displays RomM's isotipo as its logo (G19); RomM permission reported on Discord needs preserving and scope-checking against that use; screenshots must avoid commercial game content | Evidence pending — [`trademark.md`](trademark.md) |
+| **5.2.1** IP | No protected third-party material without permission; no misleading or copycat names | RomM exposure closed by the September 14, 2026 rebrand to Bezel and the logo replacement: name, bundle ID, domain, and all brand art are original, and no RomM-derived material ships. Remaining 5.2.1 work is unrelated to RomM — clear the name `Bezel` itself (G20), and keep commercial game content out of screenshots | Art provenance: `Scripts/make-brand-art.swift`; see [`trademark.md`](trademark.md) |
 | **5.2.3** Downloading | No facilitating illegal file sharing or downloading media from third-party sources without authorization | The app downloads only from the user's own server; it links to no ROM source, indexes nothing, and has no discovery or sharing feature | Medium — perception risk; address directly in review notes |
 | **3.1.1** IAP | Digital goods must use IAP | Not applicable: paid up front, no IAP, no external purchase link | None |
 
@@ -444,7 +444,7 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 - [ ] Corresponding Source route chosen, published, and verified from a logged-out browser
 - [ ] Notice closure complete, including source-header-only notices
 - [ ] In-app legal surface exists (licenses **and** privacy policy)
-- [ ] Original logo shipped, or RomM isotipo permission obtained in writing (name/bundle ID/domain rebrand already complete)
+- [x] Original logo shipped — RomM isotipo removed September 14, 2026; name/bundle ID/domain rebrand complete
 - [ ] "Bezel" trademark clearance search completed before the App Store Connect record is created
 - [ ] `bezel.tv` registered, with the committed support address and published URLs actually resolving
 - [ ] Privacy policy published at a live URL

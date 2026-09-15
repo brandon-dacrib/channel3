@@ -22,19 +22,22 @@ Bezel is licensed under the GNU Affero General Public License, version 3
 This project-level license does not replace the separate terms that apply to
 individual third-party components.
 
-## RomM isotipo
+## Bezel brand art
 
-This app includes `Bezel/Assets.xcassets/RommIsotipo.imageset/romm-isotipo.png`,
-the RomM isotipo copied from the RomM Project's tagged `5.0.0` source at
-`.github/resources/isotipo.png`.
+Bezel's app icon, top shelf images, and in-app mark are original work by the
+Bezel project, generated from primitives by `Scripts/make-brand-art.swift`. They
+are covered by this project's `AGPL-3.0-only` license and incorporate no
+third-party material.
 
-- Source: <https://github.com/rommapp/romm/tree/5.0.0>
-- Project: <https://romm.app>
-- License assumption directed for this project: `AGPL-3.0-only`
-- SHA-256 of the bundled asset: `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`
+Earlier builds (through build 38) instead used the RomM isotipo, copied from the
+RomM Project's tagged `5.0.0` source at `.github/resources/isotipo.png`
+(SHA-256 `4de10bdfff89ae38fdcc66d984733db2640f76877eb6f17511e8341a5cf2032f`). It
+was removed on September 14, 2026 and no longer appears in the repository or any
+build produced from it.
 
-"RomM" and its visual marks remain attributable to the RomM Project. Their
-inclusion here does not grant independent trademark rights.
+"RomM" and its visual marks remain attributable to the RomM Project
+(<https://romm.app>). Bezel is an independent client and claims no rights in
+them; the name is used only to state, factually, which server Bezel connects to.
 
 ## Gambatte libretro core
 

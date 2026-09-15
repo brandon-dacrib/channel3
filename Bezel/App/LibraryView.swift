@@ -433,11 +433,10 @@ struct LibraryView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
-                Image("RommIsotipo")
+                Image("BezelMark")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 58, height: 58)
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                 Text("Bezel")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
             }

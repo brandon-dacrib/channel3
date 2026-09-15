@@ -59,11 +59,10 @@ struct ServerConnectionView: View {
 
     private var header: some View {
         HStack(spacing: 22) {
-            Image("RommIsotipo")
+            Image("BezelMark")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 86, height: 86)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             VStack(alignment: .leading, spacing: 5) {
                 Text("Connect to your library")
                     .font(.system(size: 46, weight: .bold, design: .rounded))

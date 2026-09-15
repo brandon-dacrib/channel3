@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "romm-isotipo.png",
+      "filename" : "bezel-mark.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "tv.bezel.atv",
     "version" : 1
   }
 }

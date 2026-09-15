@@ -91,15 +91,41 @@ The ledger row in [`license.md`](license.md), the notice in
 the licensing-ledger rule requires. G8 (the reported RomM Discord permission)
 drops to record-keeping: nothing in the product depends on it any more.
 
+## Release path validated for build 38 — September 15, 2026
+
+Everything short of signing and upload is verified against the renamed project:
+
+- **Unsigned Release archive succeeds** and reports `games.channel3.atv`, `1.0 (38)`,
+  with 24 core frameworks embedded, the `Legal/`, `LICENSE`,
+  `THIRD_PARTY_NOTICES.md` and `PrivacyInfo.xcprivacy` payload present, and 25 dSYMs.
+- **Both pre-archive gates pass:** `Scripts/verify-core-dsyms.sh --artifacts .build/cores`
+  reports 24 matching core dSYMs, and `Scripts/test-core-dsym-pipeline.sh` confirms
+  optimized code is unchanged and each dSYM matches its final binary.
+- **Store metadata is drafted with verified character counts** — app name 9/30,
+  subtitle 29/30, promotional text 135/170, keywords 90/100 — in
+  [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §1–2.
+  The subtitle has one character of headroom.
+- **`.build/ExportOptions.plist` needs no change**: it names no bundle identifier and
+  signs automatically against team `CSDN779BKK`.
+
+**The USPTO record for `CHANNEL 3` was verified** the same day and is largely
+favourable — no live registration covers this product's classes. Details and TSDR
+links in [`legal/trademark.md`](legal/trademark.md) §3.1; the open question is
+another game studio's common-law use, tracked as G20 (now S2).
+
 **Not done, and deliberately out of this change:**
 
 - ~~The app still uses RomM's isotipo as its logo.~~ **Done the same day** — see
   "Original brand art" below. G19 is closed and no RomM-derived visual material
   remains.
-- **A new App Store Connect record is required.** `games.channel3.atv` cannot be applied to the
-  existing `games.romm.romm5` record, so build 37 and its TestFlight history stay behind
-  and current testers must re-pair (the new bundle identifier gets its own container, so
-  the old Keychain token and controller settings are unreadable).
+- **A new App Store Connect record is required, and the upload is blocked on
+  credentials.** `games.channel3.atv` cannot be applied to the existing
+  `games.romm.romm5` record, so build 37 and its TestFlight history stay behind and
+  current testers must re-pair. Beyond the record itself, this Mac now has **only an
+  Apple Development identity and no provisioning profiles** (checked September 15,
+  2026), so `-exportArchive` cannot sign for the App Store until the team
+  `CSDN779BKK` Apple ID signs in to Xcode and mints a distribution certificate. The
+  ordered runbook is at the top of [`release-workflow.md`](release-workflow.md).
 - **`channel3.games` is not registered yet** (expected September 15, 2026), so every
   `support@channel3.games` and `https://channel3.games/...` reference in the docs is currently dead —
   tracked as **G21**.

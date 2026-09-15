@@ -1,5 +1,53 @@
 # Fix completion and internal TestFlight workflow
 
+> ## BLOCKED: the checklist below assumes an App Store Connect record that no longer exists
+>
+> The September 14, 2026 renames changed the bundle identifier from
+> `games.romm.romm5` to **`games.channel3.atv`**. Apple never allows a bundle
+> identifier to change on an existing app record, so **builds cannot be uploaded
+> until a new record is created.** Build 37 and the entire internal/external
+> TestFlight history stay with the old record. Local `main` is at build 38, which
+> has never been uploaded, so 38 is still available — do not bump past it.
+>
+> One-time setup, in this order. Every step needs the maintainer's Apple ID; none
+> of it can be automated from a session.
+>
+> 1. **Settle the name (G20).** Creating the record freezes the name *and*
+>    `games.channel3.atv` together, permanently. Two names were already burned by
+>    adopting before searching. See [`legal/trademark.md`](legal/trademark.md) §3.1
+>    — the USPTO record is verified and favourable, but counsel has not signed off
+>    on Channel 3 Entertainment Inc.'s common-law use.
+> 2. **Mint an Apple Distribution certificate.** As of September 15, 2026 this Mac
+>    has only an *Apple Development* identity
+>    (`Apple Development: brandon@dacrib.net (85HP3CQMRW)`) and **zero provisioning
+>    profiles**, so `-exportArchive` cannot sign for the App Store. Sign in to
+>    Xcode → Settings → Accounts with the team `CSDN779BKK` Apple ID and let it
+>    create the distribution certificate; 2FA makes this interactive by definition.
+> 3. **Register the App ID** `games.channel3.atv`. Xcode's automatic signing will
+>    create it on the first signed archive once the account is present, or do it at
+>    developer.apple.com → Identifiers.
+> 4. **Create the App Store Connect record.** Name `Channel 3`, primary language
+>    English (U.S.), SKU `CHANNEL3-TVOS-001`, bundle ID `games.channel3.atv`. All
+>    the field values are drafted in
+>    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §1–2
+>    with character counts already verified. **The bare app name `Channel 3` is
+>    untested for availability** — `Channel 3 Gaming` and `Channel3` already exist
+>    as App Store app names, so have a qualified fallback ready.
+> 5. **Re-pair the test devices.** The new bundle identifier gets its own
+>    container, so the Keychain device token and saved controller mappings from the
+>    old app are unreachable. Every tester starts from pairing again.
+>
+> External TestFlight and App Store additionally need `channel3.games` registered
+> (G21) — the Support URL and Privacy Policy URL are required fields and are
+> currently dead links. Internal TestFlight does not need them.
+>
+> **Already verified on build 38, so steps 2–4 are the only gap to an upload:** the
+> unsigned Release archive succeeds and reports `games.channel3.atv`, `1.0 (38)`,
+> with 24 core frameworks, the `Legal/` payload, and 25 dSYMs; both pre-archive
+> dSYM gates pass; and the full test suite is green. `.build/ExportOptions.plist`
+> needs no change — it signs automatically against team `CSDN779BKK` and names no
+> bundle identifier.
+
 Every fix is complete only after its code, regression coverage, documentation,
 Git history, and internal TestFlight build agree. A user may explicitly opt out
 of a release for a particular change; otherwise use this checklist.

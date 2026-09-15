@@ -1,0 +1,947 @@
+import Foundation
+import BezelAPI
+import BezelDomain
+import XCTest
+
+final class RomMServerClientTests: XCTestCase {
+    func testGameplayPairingRequestsSaveWriteAccess() {
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.read"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("assets.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("roms.user.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("collections.write"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.read"))
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.write"))
+    }
+
+    func testUploadsACompletePlaySessionForThePairedDevice() async throws {
+        let transport = StubTransport(statusCode: 201, body: #"{"results":[],"created_count":1,"skipped_count":0}"#)
+        let client = RomMServerClient(transport: transport)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+
+        try await client.uploadPlaySessions(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            deviceID: "apple-tv",
+            sessions: [.init(romID: 42, startTime: start, endTime: start.addingTimeInterval(90), durationMS: 75_000)]
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/play-sessions")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["device_id"] as? String, "apple-tv")
+        let sessions = try XCTUnwrap(json["sessions"] as? [[String: Any]])
+        XCTAssertEqual(sessions.first?["rom_id"] as? Int, 42)
+        XCTAssertEqual(sessions.first?["save_slot"] as? String, "autosave")
+        XCTAssertEqual(sessions.first?["duration_ms"] as? Int, 75_000)
+    }
+
+    func testNegotiatesAutosaveUsingHashAndDeviceIdentity() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"session_id":9,"operations":[{"action":"download","rom_id":42,"save_id":7,
+        "file_name":"Zelda.srm","slot":"autosave","emulator":"gambatte","reason":"server newer",
+        "server_updated_at":"2026-07-17T20:00:00Z","server_content_hash":"def"}],
+        "total_upload":0,"total_download":1,"total_conflict":0,"total_no_op":0}
+        """)
+        let client = RomMServerClient(transport: transport)
+        let bytes = Data("battery".utf8)
+
+        let result = try await client.negotiate(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            deviceID: "apple-tv",
+            saves: [.init(romID: 42, fileName: "Zelda.srm", slot: "autosave", emulator: "gambatte", data: bytes, updatedAt: Date(timeIntervalSince1970: 1_700_000_000))]
+        )
+
+        XCTAssertEqual(result.sessionID, 9)
+        XCTAssertEqual(result.operations.first?.action, .download)
+        let request = await transport.lastRequest
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["device_id"] as? String, "apple-tv")
+        let save = try XCTUnwrap((json["saves"] as? [[String: Any]])?.first)
+        XCTAssertEqual(save["slot"] as? String, "autosave")
+        XCTAssertEqual(save["file_size_bytes"] as? Int, bytes.count)
+        XCTAssertEqual(save["content_hash"] as? String, "f3d1701e1d575e1294786989517866986bc97343e07af63e201f46ba0be5806a")
+    }
+
+    func testUpdatesUserStatusWithoutSendingUnrelatedFields() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.updateUserProperties(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, properties: .init(status: .completed100)
+        )
+
+        let request = await transport.lastRequest
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["status"] as? String, "completed_100")
+        XCTAssertNil(json["now_playing"])
+        XCTAssertNil(json["completion"])
+    }
+
+    func testFavoriteMutationUsesAtomicCollectionEndpoint() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":3,"name":"Favorites","description":"","rom_count":1,"rom_ids":[42],"is_favorite":true}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let collection = try await client.addROM(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, toCollectionID: 3
+        )
+
+        XCTAssertTrue(collection.isFavorite)
+        XCTAssertEqual(collection.romIDs, [42])
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/collections/3/roms")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Any])
+        XCTAssertEqual(json["rom_ids"] as? [Int], [42])
+    }
+
+    func testCreatesTheCanonicalFavoriteCollection() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":3,"name":"Favorites","description":"","rom_count":0,"rom_ids":[],"is_favorite":true}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let collection = try await client.createFavoritesCollection(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret"
+        )
+
+        XCTAssertTrue(collection.isFavorite)
+        let request = await transport.lastRequest
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/api/collections?is_favorite=true"
+        )
+        XCTAssertEqual(request?.httpMethod, "POST")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
+        XCTAssertEqual(request?.httpBody, Data("name=Favorites".utf8))
+    }
+
+    func testCompletesSyncWithOnlyActionableOperationCounts() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.completeSync(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            sessionID: 9, completed: 2, failed: 1
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/sync/sessions/9/complete")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request?.httpBody)) as? [String: Int])
+        XCTAssertEqual(json["operations_completed"], 2)
+        XCTAssertEqual(json["operations_failed"], 1)
+    }
+
+    func testUpdatesLastPlayedForLaunchedGame() async throws {
+        let transport = StubTransport(statusCode: 200, body: "{}")
+        let client = RomMServerClient(transport: transport)
+
+        try await client.updateLastPlayed(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            romID: 42
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/api/roms/42/props?update_last_played=true"
+        )
+        XCTAssertEqual(request?.httpMethod, "PUT")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer secret")
+        XCTAssertEqual(request?.httpBody, Data("{}".utf8))
+    }
+
+    func testGetsMostRecentlyPlayedGameForOnePlatform() async throws {
+        let transport = StubTransport(
+            statusCode: 200,
+            body: #"{"items":[],"total":0,"limit":1,"offset":0}"#
+        )
+        let client = RomMServerClient(transport: transport)
+
+        _ = try await client.games(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            query: RomMGameQuery(
+                platformIDs: [7],
+                lastPlayed: true,
+                orderBy: "last_played",
+                orderDirection: "desc",
+                limit: 1
+            )
+        )
+
+        let request = await transport.lastRequest
+        let items = URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(items?.first(where: { $0.name == "platform_ids" })?.value, "7")
+        XCTAssertEqual(items?.first(where: { $0.name == "last_played" })?.value, "true")
+        XCTAssertEqual(items?.first(where: { $0.name == "order_by" })?.value, "last_played")
+        XCTAssertEqual(items?.first(where: { $0.name == "order_dir" })?.value, "desc")
+        XCTAssertEqual(items?.first(where: { $0.name == "limit" })?.value, "1")
+    }
+
+    func testStartsRomM5DeviceAuthorization() async throws {
+        let transport = StubTransport(statusCode: 201, body: """
+        {
+          "device_code":"secret-device-code",
+          "user_code":"ABCD1234",
+          "verification_path":"/pair/device",
+          "verification_path_complete":"/pair/device?user_code=ABCD1234",
+          "expires_in":600,
+          "interval":5
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+        let origin = try ServerOrigin("https://example.com/romm")
+
+        let authorization = try await client.beginDeviceAuthorization(
+            origin: origin,
+            clientDeviceIdentifier: "install-id",
+            name: "Bezel on Apple TV",
+            client: "Bezel",
+            platform: "tvOS",
+            clientVersion: "1.0",
+            requestedScopes: ["roms.read", "platforms.read"]
+        )
+
+        XCTAssertEqual(authorization.userCode, "ABCD1234")
+        XCTAssertEqual(authorization.interval, 5)
+        XCTAssertEqual(
+            authorization.verificationURLComplete.absoluteString,
+            "https://example.com/romm/pair/device?user_code=ABCD1234"
+        )
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://example.com/romm/api/auth/device/init")
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let body = try XCTUnwrap(request?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["client_device_identifier"] as? String, "install-id")
+        XCTAssertEqual(json["requested_scopes"] as? [String], ["roms.read", "platforms.read"])
+    }
+
+    func testDecodesApprovedDeviceAuthorizationPoll() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {
+          "access_token":"rmm_secret",
+          "device_id":"device-uuid",
+          "scopes":["roms.read"],
+          "expires_at":null
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let result = try await client.pollDeviceAuthorization(
+            origin: ServerOrigin("https://romm.example.com"),
+            deviceCode: "secret-device-code"
+        )
+
+        XCTAssertEqual(
+            result,
+            .approved(
+                RomMAuthenticatedSession(
+                    accessToken: "rmm_secret",
+                    deviceID: "device-uuid",
+                    scopes: ["roms.read"],
+                    expiresAt: nil
+                )
+            )
+        )
+    }
+
+    func testMapsPendingAndSlowDownPollErrors() async throws {
+        let pending = RomMServerClient(
+            transport: StubTransport(statusCode: 400, body: #"{"detail":"authorization_pending"}"#)
+        )
+        let slowDown = RomMServerClient(
+            transport: StubTransport(statusCode: 400, body: #"{"detail":"slow_down"}"#)
+        )
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let pendingResult = try await pending.pollDeviceAuthorization(origin: origin, deviceCode: "code")
+        let slowDownResult = try await slowDown.pollDeviceAuthorization(origin: origin, deviceCode: "code")
+
+        XCTAssertEqual(pendingResult, .pending)
+        XCTAssertEqual(slowDownResult, .slowDown)
+    }
+
+    func testFetchesAndDecodesLibraryGamesWithBearerToken() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {
+          "items":[{
+            "id":42,
+            "name":"Super Example",
+            "fs_name_no_tags":"Super Example.sfc",
+            "platform_display_name":"Super Nintendo",
+            "platform_slug":"snes",
+            "summary":"A fixture.",
+            "path_cover_large":"/assets/cover.png",
+            "created_at":"2026-07-16T00:00:00Z",
+            "files":[{"id":43,"file_name":"Super Example.sfc","is_top_level":true}],
+            "rom_user":{"favorite":true,"last_played":"2026-07-15T00:00:00Z"}
+          }],
+          "total":1,
+          "limit":40,
+          "offset":0
+        }
+        """)
+        let client = RomMServerClient(transport: transport)
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let page = try await client.games(
+            origin: origin,
+            accessToken: "rmm_token",
+            query: RomMGameQuery(searchTerm: "example")
+        )
+
+        XCTAssertEqual(page.items.first?.displayName, "Super Example")
+        XCTAssertEqual(page.items.first?.favorite, true)
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertTrue(request?.url?.absoluteString.contains("search_term=example") == true)
+        XCTAssertTrue(request?.url?.absoluteString.contains("with_files=true") == true)
+    }
+
+    func testUsesRomMPlatformDisplayNameAndLogo() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [{
+          "id":7,
+          "slug":"snes",
+          "fs_slug":"super-nintendo",
+          "name":"Super Nintendo Entertainment System",
+          "display_name":"Super Nintendo",
+          "custom_name":"SNES",
+          "rom_count":12,
+          "url_logo":"/assets/platforms/snes/logo.png"
+        }]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let platforms = try await client.platforms(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token"
+        )
+
+        XCTAssertEqual(platforms.first?.displayName, "Super Nintendo")
+        XCTAssertEqual(platforms.first?.fsSlug, "super-nintendo")
+        XCTAssertEqual(platforms.first?.logoPath, "/assets/platforms/snes/logo.png")
+    }
+
+    func testDownloadsAnAbsolutePlatformLogoFromTheAPIValue() async throws {
+        let transport = StubTransport(statusCode: 200, body: "icon-data")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.artwork(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            path: "https://cdn.example.com/platforms/genesis.ico"
+        )
+
+        XCTAssertEqual(data, Data("icon-data".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://cdn.example.com/platforms/genesis.ico")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDownloadsRomFileUsingAnEscapedSinglePathComponent() async throws {
+        let transport = StubTransport(statusCode: 200, body: "rom-data")
+        let client = RomMServerClient(transport: transport)
+        let file = try JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":84,"file_name":"Super / Example.sfc","is_top_level":true}
+        """.utf8))
+        let destination = FileManager.default.temporaryDirectory
+            .appending(path: "rom-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        let reported = ProgressRecorder()
+        try await client.downloadROMFile(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            file: file,
+            to: destination,
+            progress: { reported.record($0) }
+        )
+
+        // The ROM lands on disk rather than coming back in memory.
+        XCTAssertEqual(try Data(contentsOf: destination), Data("rom-data".utf8))
+        XCTAssertEqual(reported.values.last, 1)
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/84/files/content/Super%20%2F%20Example.sfc")
+    }
+
+    func testFailedRomDownloadSurfacesTheServerErrorAndWritesNothing() async throws {
+        let transport = StubTransport(statusCode: 404, body: #"{"detail":"ROM not found"}"#)
+        let client = RomMServerClient(transport: transport)
+        let file = try JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":84,"file_name":"Example.sfc","is_top_level":true}
+        """.utf8))
+        let destination = FileManager.default.temporaryDirectory
+            .appending(path: "rom-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        do {
+            try await client.downloadROMFile(
+                origin: ServerOrigin("https://romm.example.com"),
+                accessToken: "rmm_token",
+                file: file,
+                to: destination,
+                progress: { _ in }
+            )
+            XCTFail("Expected the 404 to throw")
+        } catch let error as RomMAPIError {
+            XCTAssertEqual(error, .httpStatus(404, "ROM not found"))
+        }
+
+        // A JSON error body must never be left behind looking like a ROM.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    func testValidatesRomM5Heartbeat() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"SYSTEM":{"VERSION":"5.0.0","SHOW_SETUP_WIZARD":false},"EXTRA":{"future":true}}
+        """)
+        let client = RomMServerClient(transport: transport)
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let heartbeat = try await client.validate(origin: origin)
+
+        XCTAssertEqual(heartbeat.version, "5.0.0")
+        XCTAssertFalse(heartbeat.setupRequired)
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/heartbeat")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), nil)
+    }
+
+    func testRejectsPreFiveServer() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"SYSTEM":{"VERSION":"4.9.0","SHOW_SETUP_WIZARD":false}}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        do {
+            _ = try await client.validate(origin: ServerOrigin("https://romm.example.com"))
+            XCTFail("Expected an unsupported-version error")
+        } catch {
+            XCTAssertEqual(error as? RomMServerError, .unsupportedVersion("4.9.0"))
+        }
+    }
+
+    func testRejectsNonHeartbeatJSON() async throws {
+        let client = RomMServerClient(transport: StubTransport(statusCode: 200, body: "{}"))
+
+        do {
+            _ = try await client.validate(origin: ServerOrigin("https://romm.example.com"))
+            XCTFail("Expected a non-RomM error")
+        } catch {
+            XCTAssertEqual(error as? RomMServerError, .notRomM)
+        }
+    }
+
+    func testTypedAddressWithoutASchemeConnectsOverPlainHTTP() async throws {
+        let expected = try ServerOrigin("http://192.168.7.243:8090")
+        let validator = StubValidator(validOrigin: expected)
+
+        let heartbeat = try await validator.validate(
+            candidates: ServerOrigin.candidates(for: "192.168.7.243:8090")
+        )
+
+        XCTAssertEqual(heartbeat.origin, expected)
+    }
+
+    func testTypedAddressPrefersHTTPSWhenBothSchemesAnswer() async throws {
+        let validator = StubValidator(validOrigin: nil, acceptsEverything: true)
+
+        let heartbeat = try await validator.validate(
+            candidates: ServerOrigin.candidates(for: "romm.example.com")
+        )
+
+        XCTAssertEqual(heartbeat.origin, try ServerOrigin("https://romm.example.com"))
+    }
+
+    func testTLSFailureExplainsHowToEnterAPlainHTTPServer() async {
+        let transport = FailingTransport(error: URLError(.secureConnectionFailed))
+        let client = RomMServerClient(transport: transport)
+
+        do {
+            _ = try await client.validate(origin: ServerOrigin("https://192.168.7.243:8090"))
+            XCTFail("Expected a connection failure")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "192.168.7.243:8090 refused a secure connection. If RomM there is not set up for HTTPS, enter the address as http://192.168.7.243:8090."
+            )
+        }
+    }
+
+    func testProbingBothSchemesReportsOneFailureInsteadOfSuggestingATriedScheme() async {
+        let transport = FailingTransport(error: URLError(.secureConnectionFailed))
+        let client = RomMServerClient(transport: transport)
+
+        do {
+            _ = try await client.validate(candidates: ServerOrigin.candidates(for: "192.168.7.243:8090"))
+            XCTFail("Expected a connection failure")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                "192.168.7.243:8090 refused a secure connection, and plain HTTP did not answer either. Check the port, and whether RomM is behind a reverse proxy."
+            )
+        }
+    }
+
+    func testUnreachableAddressesSayWhatToCheck() {
+        func message(_ code: URLError.Code, secure: Bool = false) throws -> String {
+            let origin = try ServerOrigin("\(secure ? "https" : "http")://romm.lan:8090")
+            return ServerConnectionFailure(origin: origin, error: URLError(code)).message
+        }
+
+        XCTAssertEqual(
+            try message(.cannotFindHost),
+            "Could not find romm.lan:8090 on this network. Check the spelling, or enter the server's IP address."
+        )
+        XCTAssertEqual(
+            try message(.cannotConnectToHost),
+            "Nothing answered at romm.lan:8090. Check that RomM is running and that the port is right."
+        )
+        XCTAssertEqual(
+            try message(.timedOut),
+            "romm.lan:8090 did not respond. Check that this Apple TV is on the same network as RomM."
+        )
+        XCTAssertEqual(
+            try message(.appTransportSecurityRequiresSecureConnection),
+            "Apple TV blocked a plain HTTP connection to romm.lan:8090. Use https://romm.lan:8090, or reach the server by its local network address."
+        )
+    }
+
+    func testAServerThatAnsweredOutranksAConnectionThatNeverOpened() {
+        let refused = RomMServerError.connection(
+            .init(address: "romm.example.com", isSecure: false, reason: .refused)
+        )
+        let judged = RomMServerError.unsupportedVersion("4.9.0")
+
+        let representative = RomMServerProbe.representativeError(
+            from: [refused, judged],
+            triedBothSchemes: true
+        )
+
+        XCTAssertEqual(representative as? RomMServerError, judged)
+    }
+
+    func testDiscoveryFindsRommLocalOnTheDocumentedContainerPort() async throws {
+        let expected = try ServerOrigin("http://romm.local:8080")
+        let validator = StubValidator(validOrigin: expected)
+        let candidates = RomMServerDiscovery.candidates(searchDomains: [])
+        let discovery = RomMServerDiscovery(
+            validator: validator,
+            candidates: candidates
+        )
+
+        let heartbeat = await discovery.discover()
+
+        XCTAssertEqual(heartbeat?.origin, expected)
+        XCTAssertEqual(heartbeat?.version, "5.0.0")
+        let attempted = await validator.attemptedOrigins
+        XCTAssertEqual(Set(attempted), Set(candidates))
+    }
+
+    func testDiscoveryReturnsNilWhenCandidatesAreNotRomM() async {
+        let discovery = RomMServerDiscovery(validator: StubValidator(validOrigin: nil))
+
+        let heartbeat = await discovery.discover()
+
+        XCTAssertNil(heartbeat)
+    }
+
+    func testDiscoveryExpandsRommUsingDHCPSearchDomains() throws {
+        let candidates = RomMServerDiscovery.candidates(
+            searchDomains: ["dacrib.net", "example.internal."]
+        )
+
+        XCTAssertEqual(candidates.first, try ServerOrigin("https://romm.dacrib.net"))
+        XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm.example.internal")))
+        XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm.local")))
+        XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm")))
+    }
+
+    func testListsSavesForARom() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [
+          {
+            "id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+            "download_path":"/api/saves/7/content","emulator":"gambatte",
+            "content_hash":"abc123","created_at":"2026-07-16T00:00:00Z",
+            "updated_at":"2026-07-17T00:00:00Z"
+          }
+        ]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let saves = try await client.listSaves(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 42
+        )
+
+        XCTAssertEqual(saves.count, 1)
+        let save = try XCTUnwrap(saves.first)
+        XCTAssertEqual(save.id, 7)
+        XCTAssertEqual(save.romID, 42)
+        XCTAssertEqual(save.fileName, "Zelda.srm")
+        XCTAssertEqual(save.emulator, "gambatte")
+        XCTAssertEqual(save.contentHash, "abc123")
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves?rom_id=42")
+        XCTAssertEqual(request?.httpMethod, "GET")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDecodesSavesMissingNewerServerFields() async throws {
+        // Older RomM 5.x builds omit content_hash/download_path/emulator; the
+        // save must still decode rather than failing the whole response.
+        let transport = StubTransport(statusCode: 200, body: """
+        [{"id":1,"rom_id":9,"file_name":"Old.sav","file_size_bytes":512,
+          "created_at":"2026-07-16T00:00:00Z","updated_at":"2026-07-16T00:00:00Z"}]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let saves = try await client.listSaves(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 9
+        )
+        let save = try XCTUnwrap(saves.first)
+
+        XCTAssertNil(save.contentHash)
+        XCTAssertNil(save.downloadPath)
+        XCTAssertNil(save.emulator)
+        XCTAssertEqual(save.fileName, "Old.sav")
+    }
+
+    func testDownloadsSaveContentByID() async throws {
+        let transport = StubTransport(statusCode: 200, body: "battery-bytes")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.downloadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            saveID: 7
+        )
+
+        XCTAssertEqual(data, Data("battery-bytes".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/saves/7/content?optimistic=false")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testUploadsSlottedDeviceSaveWithScreenshot() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+         "emulator":"gambatte","slot":"autosave","created_at":"2026-07-17T00:00:00Z",
+         "updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let save = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"), accessToken: "secret",
+            romID: 42, emulator: "gambatte", fileName: "Zelda.srm",
+            data: Data("battery".utf8), overwrite: false, slot: "autosave",
+            deviceID: "apple-tv", sessionID: 9, screenshot: Data("jpeg".utf8)
+        )
+
+        XCTAssertEqual(save.slot, "autosave")
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["slot"], "autosave")
+        XCTAssertEqual(query["device_id"], "apple-tv")
+        XCTAssertEqual(query["session_id"], "9")
+        XCTAssertEqual(query["autocleanup"], "true")
+        let text = String(decoding: try XCTUnwrap(request?.httpBody), as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"screenshotFile\"; filename=\"Zelda.jpg\""))
+        XCTAssertTrue(text.contains("Content-Type: image/jpeg"))
+    }
+
+    func testUploadsSaveAsMultipartWithQueryParams() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":7,"rom_id":42,"file_name":"Zelda.srm","file_size_bytes":8192,
+         "emulator":"gambatte","created_at":"2026-07-17T00:00:00Z",
+         "updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let save = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 42,
+            emulator: "gambatte",
+            fileName: "Zelda.srm",
+            data: Data("battery-bytes".utf8),
+            overwrite: true
+        )
+
+        XCTAssertEqual(save.id, 7)
+        let request = await transport.lastRequest
+        // rom_id / emulator / overwrite ride as query params, not form fields.
+        let url = try XCTUnwrap(request?.url)
+        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(components.path, "/api/saves")
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["rom_id"], "42")
+        XCTAssertEqual(query["emulator"], "gambatte")
+        XCTAssertEqual(query["overwrite"], "true")
+        XCTAssertEqual(request?.httpMethod, "POST")
+
+        // The body is multipart/form-data carrying the file under `saveFile`.
+        let contentType = try XCTUnwrap(request?.value(forHTTPHeaderField: "Content-Type"))
+        XCTAssertTrue(contentType.hasPrefix("multipart/form-data; boundary="))
+        let body = try XCTUnwrap(request?.httpBody)
+        let text = String(decoding: body, as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"saveFile\"; filename=\"Zelda.srm\""))
+        XCTAssertTrue(text.contains("battery-bytes"))
+    }
+
+    func testUploadOmitsEmulatorQueryWhenBlank() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":1,"rom_id":5,"file_name":"a.sav","file_size_bytes":1,
+         "created_at":"2026-07-17T00:00:00Z","updated_at":"2026-07-17T00:00:00Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        _ = try await client.uploadSave(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 5,
+            emulator: "  ",
+            fileName: "a.sav",
+            data: Data([0x00]),
+            overwrite: false
+        )
+
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        let names = Set((components.queryItems ?? []).map(\.name))
+        XCTAssertFalse(names.contains("emulator"))
+        XCTAssertTrue(names.contains("rom_id"))
+    }
+
+    // MARK: - BatterySaveSync decision rules
+
+    private func makeSave(id: Int, emulator: String?, updatedAt: String) -> RomMSave {
+        RomMSave(
+            id: id, romID: 1, fileName: "g.srm", fileSizeBytes: 1,
+            downloadPath: nil, emulator: emulator, contentHash: nil,
+            createdAt: updatedAt, updatedAt: updatedAt
+        )
+    }
+
+    func testRemoteToPullPrefersMatchingEmulatorThenRecency() {
+        let saves = [
+            makeSave(id: 1, emulator: "mgba", updatedAt: "2026-07-17T05:00:00Z"),
+            makeSave(id: 2, emulator: "gambatte", updatedAt: "2026-07-16T00:00:00Z"),
+            makeSave(id: 3, emulator: "gambatte", updatedAt: "2026-07-17T00:00:00Z"),
+        ]
+        // Matching emulator wins even though a newer save exists for another core.
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "gambatte")?.id, 3)
+        // No tag match falls back to the most recently updated overall.
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: saves, emulatorTag: "bsnes")?.id, 1)
+        XCTAssertNil(BatterySaveSync.remoteToPull(from: [RomMSave](), emulatorTag: "gambatte"))
+    }
+
+    func testBytesToStagePrefersUnsyncedLocalCopy() {
+        let local = Data("local".utf8)
+        let remote = Data("remote".utf8)
+        XCTAssertEqual(BatterySaveSync.bytesToStage(localStaged: local, remote: remote), local)
+        XCTAssertEqual(BatterySaveSync.bytesToStage(localStaged: nil, remote: remote), remote)
+        XCTAssertNil(BatterySaveSync.bytesToStage(localStaged: nil, remote: nil))
+    }
+
+    func testNeedsUploadOnlyWhenChangedAndNonEmpty() {
+        let staged = Data("a".utf8)
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("b".utf8), stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: staged, stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: Data(), stagedAtLaunch: staged))
+        XCTAssertFalse(BatterySaveSync.needsUpload(current: nil, stagedAtLaunch: staged))
+        // A fresh save where nothing was staged at launch must upload.
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: Data("new".utf8), stagedAtLaunch: nil))
+        // A retained local artifact means the previous upload failed. Retry it
+        // even if the game did not change the staged bytes this session.
+        XCTAssertTrue(BatterySaveSync.needsUpload(current: staged, stagedAtLaunch: staged, pendingAtLaunch: true))
+    }
+
+    // MARK: - Save-state (/api/states) sync
+
+    func testListsStatesForARom() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [
+          {"id":9,"rom_id":2,"file_name":"Super Mario Bros. (World) [x].state",
+           "file_size_bytes":13760,"download_path":"/api/states/9/content",
+           "emulator":"fceumm","created_at":"2026-07-18T00:20:08Z",
+           "updated_at":"2026-07-18T00:20:08Z"}
+        ]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let states = try await client.listStates(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 2
+        )
+
+        XCTAssertEqual(states.count, 1)
+        XCTAssertEqual(states.first?.id, 9)
+        XCTAssertEqual(states.first?.emulator, "fceumm")
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/states?rom_id=2")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testDownloadsStateContentByID() async throws {
+        let transport = StubTransport(statusCode: 200, body: "snapshot-bytes")
+        let client = RomMServerClient(transport: transport)
+
+        let data = try await client.downloadState(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            stateID: 9
+        )
+
+        XCTAssertEqual(data, Data("snapshot-bytes".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/states/9/content")
+    }
+
+    func testUploadsStateAsMultipartUnderStateFile() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        {"id":9,"rom_id":2,"file_name":"smb.state","file_size_bytes":13760,
+         "emulator":"fceumm","created_at":"2026-07-18T00:20:08Z",
+         "updated_at":"2026-07-18T00:20:08Z"}
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let state = try await client.uploadState(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            romID: 2,
+            emulator: "fceumm",
+            fileName: "smb.state",
+            data: Data("snapshot-bytes".utf8),
+            screenshot: Data("jpeg".utf8)
+        )
+
+        XCTAssertEqual(state.id, 9)
+        let request = await transport.lastRequest
+        let components = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false))
+        XCTAssertEqual(components.path, "/api/states")
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["rom_id"], "2")
+        XCTAssertEqual(query["emulator"], "fceumm")
+        // States have no overwrite flag — they accumulate server-side.
+        XCTAssertFalse(query.keys.contains("overwrite"))
+        XCTAssertEqual(request?.httpMethod, "POST")
+        let body = try XCTUnwrap(request?.httpBody)
+        let text = String(decoding: body, as: UTF8.self)
+        XCTAssertTrue(text.contains("name=\"stateFile\"; filename=\"smb.state\""))
+        XCTAssertTrue(text.contains("snapshot-bytes"))
+        XCTAssertTrue(text.contains("name=\"screenshotFile\"; filename=\"smb.jpg\""))
+    }
+
+    func testRemoteToPullSelectsLatestStateByTag() {
+        let states = [
+            RomMState(id: 1, romID: 2, fileName: "a", fileSizeBytes: 1, downloadPath: nil, emulator: "fceumm", createdAt: "2026-07-18T00:10:00Z", updatedAt: "2026-07-18T00:10:00Z"),
+            RomMState(id: 2, romID: 2, fileName: "b", fileSizeBytes: 1, downloadPath: nil, emulator: "fceumm", createdAt: "2026-07-18T00:20:00Z", updatedAt: "2026-07-18T00:20:00Z"),
+        ]
+        XCTAssertEqual(BatterySaveSync.remoteToPull(from: states, emulatorTag: "fceumm")?.id, 2)
+    }
+
+    /// Regression for save -> exit -> immediate relaunch: the RomM upload is
+    /// asynchronous, so the server may still report an older snapshot. The
+    /// durable local save point must win until RomM has something newer.
+    func testStateResumePrefersNewerLocalSaveWhileUploadIsPending() {
+        let olderRemote = Date(timeIntervalSince1970: 100)
+        let justSavedLocal = Date(timeIntervalSince1970: 200)
+
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: justSavedLocal, remoteUpdatedAt: olderRemote),
+            .local
+        )
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: olderRemote, remoteUpdatedAt: justSavedLocal),
+            .remote
+        )
+        XCTAssertEqual(
+            SaveStateResumeSync.choice(localModifiedAt: justSavedLocal, remoteUpdatedAt: nil),
+            .local
+        )
+    }
+}
+
+private actor StubValidator: RomMServerValidating {
+    private let validOrigin: ServerOrigin?
+    private let acceptsEverything: Bool
+    private(set) var attemptedOrigins: [ServerOrigin] = []
+
+    init(validOrigin: ServerOrigin?, acceptsEverything: Bool = false) {
+        self.validOrigin = validOrigin
+        self.acceptsEverything = acceptsEverything
+    }
+
+    func validate(origin: ServerOrigin) async throws -> RomMHeartbeat {
+        attemptedOrigins.append(origin)
+        guard acceptsEverything || origin == validOrigin else { throw RomMServerError.notRomM }
+        return RomMHeartbeat(origin: origin, version: "5.0.0", setupRequired: false)
+    }
+}
+
+/// Fails every request the way a network does, so the failure the user is
+/// shown can be asserted end to end.
+private struct FailingTransport: HTTPTransport {
+    let error: Error
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        throw error
+    }
+}
+
+/// Collects progress callbacks, which arrive on whatever queue the transport
+/// reports from.
+private final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Double] = []
+
+    func record(_ fraction: Double) {
+        lock.lock()
+        defer { lock.unlock() }
+        storage.append(fraction)
+    }
+
+    var values: [Double] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+}
+
+private actor StubTransport: HTTPTransport {
+    private let statusCode: Int
+    private let body: Data
+    private(set) var lastRequest: URLRequest?
+
+    init(statusCode: Int, body: String) {
+        self.statusCode = statusCode
+        self.body = Data(body.utf8)
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        lastRequest = request
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: statusCode,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        return (body, response)
+    }
+}

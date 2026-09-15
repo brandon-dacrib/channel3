@@ -1,4 +1,4 @@
-# Counsel brief — romm5
+# Counsel brief — Bezel
 
 **Prepared:** July 31, 2026<br>
 **Product state:** tvOS build 33 (`MARKETING_VERSION` 1.0), iOS/iPadOS shell target<br>
@@ -23,7 +23,7 @@ depend on decisions made in this one.
 | 1 | **This brief** | Facts, exposure, issues, and the questions that need answers |
 | 2 | [`compliance-gap-register.md`](compliance-gap-register.md) | Every open gap at build 33, with the evidence needed to close it |
 | 3 | [`app-store-submission-pack.md`](app-store-submission-pack.md) | Every App Store Connect field and declaration, with draft text |
-| 4 | [`trademark.md`](trademark.md) | RomM name/isotipo permission request and the rebrand contingency |
+| 4 | [`trademark.md`](trademark.md) | RomM isotipo permission request and the executed rebrand to Bezel |
 | 5 | [`eula.md`](eula.md), [`privacy-policy.md`](privacy-policy.md), [`source-and-licenses.md`](source-and-licenses.md), [`rights-holder-contact.md`](rights-holder-contact.md) | Draft user-facing legal documents |
 
 Historical engineering analysis, preserved as evidence at its original build-11
@@ -46,9 +46,9 @@ follows from them.
 
 ## 2. What the product is
 
-romm5 is a native Apple TV (tvOS) client — with a thin, currently minimal iOS/iPadOS
+Bezel is a native Apple TV (tvOS) client — with a thin, currently minimal iOS/iPadOS
 shell — for **RomM 5**, a self-hosted, open-source game-library manager. The user runs
-their own RomM server. romm5 pairs with it, browses the library, and plays supported
+their own RomM server. Bezel pairs with it, browses the library, and plays supported
 titles on Apple TV through emulator cores compiled into the app.
 
 **The developer supplies no game content of any kind.** No ROMs, no BIOS or firmware,
@@ -88,7 +88,7 @@ user configured and authenticated to.
 
 ### 2.3 Licensing posture
 
-- romm5's own code: **AGPL-3.0-only** (root `LICENSE`).
+- Bezel's own code: **AGPL-3.0-only** (root `LICENSE`).
 - Bundled cores, by pinned upstream license: **GPL-2.0-only** (Gambatte, FCEUmm,
   Stella 2014, ProSystem), **GPL-2.0-or-later** (PUAE, Atari800, VICE x64sc, PrBoom,
   DOSBox Pure, PCSX-ReARMed, and the six Beetle/Mednafen cores), **GPL-3.0-only**
@@ -138,7 +138,7 @@ STOP-SHIP. The developer **knowingly overrode** that gate and distributed extern
 | 29 | Internal + external TestFlight — group `external testers`, status "Testing", **7 invites** | `../current-status.md` |
 | 33 | Internal + external TestFlight (current build) | `../current-status.md`, commit `2c2d89c` |
 
-Concurrently, the source repository `github.com/brandon-dacrib/romm5` **is private**
+Concurrently, the source repository `github.com/brandon-dacrib/bezel-tv` **is private**
 (verified July 31, 2026), no public Corresponding Source exists for any of those
 builds, no written source offer accompanied them, and no in-app notice surface exists.
 
@@ -209,7 +209,7 @@ emulator projects with no CLA and, in several cases, no reachable copyright hold
 
 ### 5.2 Combined work or mere aggregation — **blocking**
 
-If each core framework is an independent work merely aggregated with romm5, the
+If each core framework is an independent work merely aggregated with Bezel, the
 GPLv2-only cores need not be compatible with the AGPLv3 app. If the app and cores form
 one combined work, GPL-2.0-only cannot be combined with GPLv3/AGPLv3 material.
 
@@ -247,7 +247,7 @@ Three candidate routes, with the decision left to counsel:
 3. **Written offer valid three years** (GPLv2 §3(b) style). Lowest publication effort,
    heaviest recordkeeping, and a narrower fit for GPLv3/AGPLv3 conveyances.
 
-Note the AGPLv3 wrinkle: romm5 is a client, not a network service, so §13's
+Note the AGPLv3 wrinkle: Bezel is a client, not a network service, so §13's
 network-interaction clause is not obviously triggered — but counsel should confirm,
 since the app talks to a RomM server that is itself AGPL software operated by the user.
 
@@ -261,7 +261,7 @@ Two defects:
   examples: Gearsystem's compiled `miniz.c` carries an MIT notice for RAD Game Tools,
   Valve, Rich Geldreich, and Tenacious Software; bsnes's libco declares ISC terms in a
   source header. Both must be reproduced explicitly.
-- **Nothing in the app displays `Legal/`.** No Swift source in `Romm5TV/` reads it. A
+- **Nothing in the app displays `Legal/`.** No Swift source in `Bezel/` reads it. A
   tvOS user cannot open files inside an app bundle, so in practice recipients receive
   no license text at all — while Apple's Guideline 5.1.1(i) separately requires the
   privacy policy to be accessible *within* the app.
@@ -283,10 +283,10 @@ broader than the icon:
 
 | Use | Status |
 | --- | --- |
-| Product name "romm5" | Permission reported on Discord September 13; exact grant pending preservation |
+| Product name "Bezel" | Permission reported on Discord September 13; exact grant pending preservation |
 | RomM 5.0.0 isotipo as the app icon (SHA-256 `4de10bd…2032f`) | Copied from the AGPL repo; reported Discord permission needs scope verification |
-| Bundle identifier `games.romm.romm5` | Reverse-DNS of `romm.games`; **immutable once the App Store record ships** |
-| Website `romm.games` | Registered by the developer; contains the mark |
+| Bundle identifier `tv.bezel.atv` | Reverse-DNS of `bezel.tv`; **immutable once the App Store record ships** |
+| Website `bezel.tv` | Registered by the developer; contains the mark |
 
 Both branches are drafted in [`trademark.md`](trademark.md). The bundle identifier
 forces the decision **before** the App Store record is finalized.
@@ -295,7 +295,7 @@ forces the decision **before** the App Store record is finalized.
 
 The tvOS app has collected anonymous usage analytics through Aptabase since build ~15,
 including in all four externally distributed builds. The implementation is genuinely
-minimal and is enforced by tests (`Romm5TVTests/AnalyticsPrivacyTests.swift`): five
+minimal and is enforced by tests (`BezelTests/AnalyticsPrivacyTests.swift`): five
 event types, fixed-vocabulary properties, no identifiers, no URLs, no titles, no free
 text. But:
 
@@ -347,9 +347,14 @@ needs to be converted into a signed declaration. This changes nothing about the 
 
 9. Is the paid-$14.99 model compatible with everything above, and does pricing change
    any answer?
-10. What form of RomM authorization is sufficient for the name, isotipo, bundle
-    identifier, and domain — and if permission is refused or unanswered, does the
-    rebrand plan in [`trademark.md`](trademark.md) close the exposure?
+10. **Narrowed by the September 14, 2026 rebrand to Bezel**, which removed the name,
+    bundle identifier, and domain from RomM's mark. What form of RomM authorization is
+    sufficient for the **isotipo** the app still displays as its logo, and for paid
+    distribution carrying it? If permission is refused or unanswered, is replacing it
+    with an original logo sufficient to close the exposure entirely? Separately: does
+    adopting **"Bezel"** without a trademark clearance search create its own exposure
+    that should be resolved before the App Store record is created? See
+    [`trademark.md`](trademark.md).
 11. Does the analytics consent model in §5.8 satisfy Guideline 5.1.1(ii) and GDPR, or is
     an explicit opt-in required before further distribution?
 12. Is the ownership evidence in §2.5 — including AI-assisted authorship — sufficient to
@@ -385,8 +390,8 @@ and needs counsel's read before spending further on either.
   ([`../compiled-license-closure.md`](../compiled-license-closure.md)).
 - Build-to-commit mapping, archive inventories, dSYM verification records, and App Store
   Connect upload records for every build ([`../current-status.md`](../current-status.md)).
-- Analytics implementation and its enforcing tests (`Romm5TV/App/Analytics.swift`,
-  `Romm5TVTests/AnalyticsPrivacyTests.swift`, [`../analytics.md`](../analytics.md)).
+- Analytics implementation and its enforcing tests (`Bezel/App/Analytics.swift`,
+  `BezelTests/AnalyticsPrivacyTests.swift`, [`../analytics.md`](../analytics.md)).
 
 **Apple sources cited in this package were retrieved July 31, 2026.** Apple's terms
 change without notice; re-verify on submission day and retain a dated copy.

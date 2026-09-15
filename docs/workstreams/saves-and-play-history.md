@@ -54,7 +54,7 @@ retry after offline exits. Live multi-device qualification remains required.
 - **The host now exposes battery SRAM (step 1 done).** In addition to save
   STATES (`saveState()/loadState()` over `retro_serialize`/`retro_unserialize`),
   `LibretroHostC` now wraps `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` /
-  `retro_get_memory_size` via `romm5_libretro_save_ram_size` /
+  `retro_get_memory_size` via `bezel_libretro_save_ram_size` /
   `_copy_save_ram` / `_load_save_ram`, surfaced on `LibretroSession` as
   `batterySave() -> Data?` and `loadBatterySave(_:) -> Bool`. Cores with no
   battery report size 0 → `batterySave()` returns nil; a mismatched-size restore
@@ -84,17 +84,17 @@ Agreed scope: battery saves first (save states deferred). Build in this order so
 each step is independently testable:
 
 1. **Expose SRAM from the host. — DONE (build 15, July 17, 2026).** Added
-   `romm5_libretro_save_ram_size` / `_copy_save_ram` / `_load_save_ram` over
+   `bezel_libretro_save_ram_size` / `_copy_save_ram` / `_load_save_ram` over
    `retro_get_memory_data(RETRO_MEMORY_SAVE_RAM)` / `retro_get_memory_size(...)`
    in `LibretroHostC`, surfaced on `LibretroSession` as `batterySave() -> Data?`
    and `loadBatterySave(_:) -> Bool`. Cores with no battery report size 0 →
    `batterySave()` returns nil; restore requires an exact SRAM-size match.
    Round-trip verified by `EmulatorKitTests/BatterySaveTests` against an in-tree
-   fixture core. `swift test --package-path Packages/Romm5Shared` green.
+   fixture core. `swift test --package-path Packages/BezelShared` green.
 2. **Add RomM save endpoints to the client. — DONE (drafted from source).**
    `listSaves(romID:)`, `downloadSave(saveID:)`, and
    `uploadSave(romID:emulator:fileName:data:overwrite:)` added to
-   `RomMServerClient` (`RomMSaveSyncing`), covered by `Romm5APITests` with
+   `RomMServerClient` (`RomMSaveSyncing`), covered by `BezelAPITests` with
    stubbed transports. Bearer token stays in the app/keychain layer. Shapes came
    from RomM `master` (`backend/endpoints/saves.py`), not a live capture —
    confirm request/response against the target server before the completion

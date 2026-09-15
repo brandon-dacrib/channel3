@@ -16,7 +16,7 @@ class ReleaseReadinessTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("source_release", ROOT / "Scripts/create-source-release.py")
         exporter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(exporter)
-        with tempfile.TemporaryDirectory(prefix="romm5-source-test-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="bezel-source-test-") as temporary:
             repo = Path(temporary) / "original"
             repo.mkdir()
             exporter.git(repo, "init", "--quiet")
@@ -55,12 +55,12 @@ class ReleaseReadinessTests(unittest.TestCase):
 
     def test_legal_payload_is_complete_and_relocatable(self):
         import os
-        with tempfile.TemporaryDirectory(prefix="romm5-legal-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="bezel-legal-") as temporary:
             env = dict(os.environ, PROJECT_DIR=str(ROOT), TARGET_BUILD_DIR=temporary,
                        UNLOCALIZED_RESOURCES_FOLDER_PATH="App.app", CURRENT_PROJECT_VERSION="test")
             subprocess.run(["bash", str(ROOT / "Scripts/embed-license-notices.sh")], env=env, check=True)
             legal = Path(temporary) / "App.app/Legal"
-            for name in ["PRIVACY.md", "romm5-AGPL-3.0.txt", "SOURCE_PROVENANCE.txt",
+            for name in ["PRIVACY.md", "bezel-AGPL-3.0.txt", "SOURCE_PROVENANCE.txt",
                          "ThirdPartyLicenses/Aptabase/LICENSE.txt",
                          "ThirdPartyLicenses/Gearsystem/miniz-MIT.txt",
                          "ThirdPartyLicenses/Gearcoleco/miniz-MIT.txt"]:

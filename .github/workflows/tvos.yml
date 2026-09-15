@@ -3,11 +3,8 @@ name: Apple app build
 on:
   pull_request:
     paths:
-      - 'Romm5TV/**'
-      - 'Romm5TV.xcodeproj/**'
-      - 'Romm5iOS/**'
-      - 'Romm5iOS.xcodeproj/**'
-      - 'project-ios.yml'
+      - 'Bezel/**'
+      - 'Bezel.xcodeproj/**'
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'
@@ -22,11 +19,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Romm5TV/**'
-      - 'Romm5TV.xcodeproj/**'
-      - 'Romm5iOS/**'
-      - 'Romm5iOS.xcodeproj/**'
-      - 'project-ios.yml'
+      - 'Bezel/**'
+      - 'Bezel.xcodeproj/**'
       - 'Packages/**'
       - 'Patches/**'
       - 'Scripts/**'
@@ -70,7 +64,7 @@ jobs:
           test "$(xcodebuild -version | sed -n '2s/Build version //p')" = '16F6'
       - name: Install build-script prerequisites
         run: brew install ripgrep
-      - name: Build unsigned tvOS and iOS apps, then test on Apple TV Simulator
+      - name: Build unsigned tvOS app, then test on Apple TV Simulator
         if: ${{ !inputs.dosbox_symbols_only }}
         run: bash Scripts/ci-build.sh
       - name: Qualify DOSBox Pure symbols

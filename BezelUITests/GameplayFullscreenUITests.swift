@@ -1,0 +1,171 @@
+import XCTest
+
+@MainActor
+final class GameplayFullscreenUITests: XCTestCase {
+    func testLegalInformationIsAccessibleBeforePairing() {
+        continueAfterFailure = false
+        let app = makeApp()
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+        let legal = app.buttons["connection-privacy-legal"]
+        XCTAssertTrue(legal.waitForExistence(timeout: 10))
+        focus(legal, moving: .down, limit: 24)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.switches["share-anonymous-usage"].waitForExistence(timeout: 10))
+        let privacy = app.buttons["legal-document-PRIVACY.md"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        // List focus belongs to the enclosing row, not the nested Button
+        // accessibility element. From the initial sharing toggle, move once.
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Bezel privacy information")).firstMatch.waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "privacy-before-pairing"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testLiveDHCPSearchDomainDiscoveryWhenEnabled() throws {
+        guard ProcessInfo.processInfo.environment["BEZEL_RUN_LIVE_SERVER_TEST"] == "1" else {
+            throw XCTSkip("Enable this test explicitly to exercise DHCP search-domain discovery.")
+        }
+
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BEZEL_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 15))
+        XCTAssertEqual(
+            app.textFields["romm-server-address"].value as? String,
+            "https://romm.dacrib.net"
+        )
+    }
+
+    func testAutomaticDiscoveryConnectsToRommLocal() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BEZEL_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_DISCOVERY_SUCCESS"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        let success = app.staticTexts["Connected to RomM 5.0.0"]
+        XCTAssertTrue(success.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            app.textFields["romm-server-address"].value as? String,
+            "http://romm.local:8080"
+        )
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-automatic-discovery-success"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// A server entered the way people actually write it — no scheme, a
+    /// container port — must connect over plain HTTP instead of failing with a
+    /// TLS error, and the resolved scheme must be written back to the field.
+    func testAddressTypedWithoutASchemeConnectsOverPlainHTTP() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BEZEL_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_PLAINTEXT_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_SERVER_ADDRESS"] = "192.168.7.243:8090"
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        let testButton = app.buttons["test-romm-connection"]
+        XCTAssertTrue(testButton.waitForExistence(timeout: 10))
+        focus(testButton, moving: .down, limit: 12)
+        XCUIRemote.shared.press(.select)
+
+        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            app.textFields["romm-server-address"].value as? String,
+            "http://192.168.7.243:8090"
+        )
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-plaintext-address-connected"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testServerConnectionScreenValidatesAnEmptyAddress() {
+        continueAfterFailure = false
+        let app = makeApp()
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        XCTAssertTrue(app.textFields["romm-server-address"].waitForExistence(timeout: 5))
+        let testButton = app.buttons["test-romm-connection"]
+        let discoveryButton = app.buttons["discover-romm-server"]
+        XCTAssertTrue(testButton.exists)
+        XCTAssertTrue(discoveryButton.exists)
+        XCUIRemote.shared.press(.down)
+        XCTAssertTrue(testButton.hasFocus)
+        XCUIRemote.shared.press(.right)
+        XCTAssertTrue(discoveryButton.hasFocus)
+        XCUIRemote.shared.press(.left)
+        XCTAssertTrue(testButton.hasFocus)
+        XCUIRemote.shared.press(.select)
+
+        let error = app.staticTexts["Enter your RomM server address."]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-server-validation-error"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        XCUIRemote.shared.press(.menu)
+        let serverButton = app.buttons["connect-romm-server"]
+        XCTAssertTrue(serverButton.waitForExistence(timeout: 5))
+    }
+
+    func testDevicePairingPresentsQRCodeAndShortCode() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BEZEL_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_DISCOVERY_SUCCESS"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_PAIRING_PENDING"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_SHOW_CONNECTION"] = "1"
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 5))
+
+        let pairButton = app.buttons["start-romm-pairing"]
+        XCTAssertTrue(pairButton.waitForExistence(timeout: 5))
+        focus(pairButton, moving: .down)
+        XCUIRemote.shared.press(.select)
+
+        XCTAssertTrue(app.staticTexts["romm-pairing-code"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["romm-pairing-code"].label, "ABCD1234")
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "romm-device-pairing"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func makeApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["BEZEL_UI_TEST_RESET_SERVER"] = "1"
+        app.launchEnvironment["BEZEL_UI_TEST_DISABLE_DISCOVERY"] = "1"
+        return app
+    }
+
+    private func focus(
+        _ element: XCUIElement,
+        moving direction: XCUIRemote.Button,
+        limit: Int = 12
+    ) {
+        for _ in 0..<limit {
+            if element.exists, element.hasFocus { return }
+            XCUIRemote.shared.press(direction)
+        }
+        XCTAssertTrue(element.exists && element.hasFocus)
+    }
+}

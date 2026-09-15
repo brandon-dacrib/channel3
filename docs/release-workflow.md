@@ -11,11 +11,10 @@ of a release for a particular change; otherwise use this checklist.
    `Scripts/test-core-dsym-pipeline.sh` and
    `Scripts/verify-core-dsyms.sh --artifacts .build/cores`.
 3. Run `bash Scripts/bump-build-number.sh`. It increments
-   `CURRENT_PROJECT_VERSION` in both Debug and Release settings, updates
-   `project-ios.yml`, and regenerates `Romm5iOS.xcodeproj`. Never edit the build
-   number by hand and never reuse an App Store Connect build number. `--dry-run`
-   previews; `--set BUILD` jumps to an explicit build after a rejected upload;
-   `--check` verifies the tvOS project and the iOS spec agree.
+   `CURRENT_PROJECT_VERSION` in both Debug and Release settings. Never edit the
+   build number by hand and never reuse an App Store Connect build number.
+   `--dry-run` previews; `--set BUILD` jumps to an explicit build after a
+   rejected upload; `--check` verifies every configuration agrees.
 
    **`MARKETING_VERSION` stays 1.0 until a full release** — the script never
    touches it. A changed marketing version makes App Store Connect treat the
@@ -31,7 +30,7 @@ of a release for a particular change; otherwise use this checklist.
    `Scripts/bump-build-number.sh --check` first, so the tvOS project and the
    iOS spec cannot drift apart unnoticed.
 6. Before export, run
-   `Scripts/verify-core-dsyms.sh --archive <path-to-Romm5TV.xcarchive>`. The
+   `Scripts/verify-core-dsyms.sh --archive <path-to-Bezel.xcarchive>`. The
    archive must contain 25 matching, valid dSYM bundles: the app plus all 24
    bundled core frameworks. Do not upload if this gate fails.
    Preserve a signed-bundle inventory with
@@ -91,7 +90,7 @@ file contents out of `~/Documents` in this state is extremely slow, and
 `Vendor/` alone is 660 MB. The worktree costs nothing because git reads
 packfiles:
 
-1. `git worktree add --detach /tmp/romm5-wt <sha>`.
+1. `git worktree add --detach /tmp/bezel-wt <sha>`.
 2. For every `submodule.<n>.path` in `.gitmodules`, set
    `git config submodule.<n>.url <repo>/<path>`. Without this the worktree
    fetches from the remotes and fails on pinned SHAs that were never pushed

@@ -17,14 +17,14 @@
 
 ## Project license
 
-romm5 is licensed under the GNU Affero General Public License, version 3
+Bezel is licensed under the GNU Affero General Public License, version 3
 (`AGPL-3.0-only`). The complete license text is in [`LICENSE`](LICENSE).
 This project-level license does not replace the separate terms that apply to
 individual third-party components.
 
 ## RomM isotipo
 
-This app includes `Romm5TV/Assets.xcassets/RommIsotipo.imageset/romm-isotipo.png`,
+This app includes `Bezel/Assets.xcassets/RommIsotipo.imageset/romm-isotipo.png`,
 the RomM isotipo copied from the RomM Project's tagged `5.0.0` source at
 `.github/resources/isotipo.png`.
 

@@ -5,7 +5,7 @@ This preparation does not clear external TestFlight or App Store distribution.
 The controlling gaps are in [the compliance register](legal/compliance-gap-register.md).
 
 September 13 owner decisions: keep the repository private until the owner reviews
-the personal metadata in its history. Use **support@romm.games** for public
+the personal metadata in its history. Use **support@bezel.tv** for public
 support/privacy/security contact. RomM permission was received on Discord according
 to the maintainer; the message permalink and exact scope remain to be retained.
 The maintainer estimates Aptabase retention at six months, but the provider's
@@ -33,7 +33,7 @@ remains unverified. The bundled disclosure now states the provider's published t
   parent history are copied. A regression proves unchanged parent files survive
   while private configuration and untracked files do not.
 - Gitleaks scanned all 88 existing root-history commits. Its only finding was
-  the synthetic `romm5_test_undeclared` option key; a path-and-value-specific
+  the synthetic `bezel_test_undeclared` option key; a path-and-value-specific
   exclusion produces a clean scan. This is not a guarantee that no sensitive
   information exists. Historical documentation contains personal emails, local
   hostnames, device identifiers, and account/team identifiers for owner review.
@@ -52,7 +52,7 @@ remains unverified. The bundled disclosure now states the provider's published t
    Preserve sources for earlier distributed builds as well as the new build,
    including the PCE Fast patch and build/install recipes. A final clean rebuild
    and compiler-input closure still need qualification.
-4. Private vulnerability reports use support@romm.games, as recorded in SECURITY.md;
+4. Private vulnerability reports use support@bezel.tv, as recorded in SECURITY.md;
    verify mailbox delivery before publication. GitHub returned 404 for its private
    reporting setting on the private repository. The initial authenticated inventory
    found no releases, open issues, or retained Actions artifacts; review the current
@@ -67,7 +67,7 @@ remains unverified. The bundled disclosure now states the provider's published t
 - Preserve the reported Discord RomM permission and verify its scope.
 - Confirm Aptabase retention/processor details;
   finish and publish the policy, then reconcile App Store privacy labels and URL.
-  The public contact is support@romm.games. `PRIVACY.md` is the current engineering disclosure, not a declaration that these
+  The public contact is support@bezel.tv. `PRIVACY.md` is the current engineering disclosure, not a declaration that these
   operator obligations are satisfied. The older policy draft contains placeholders.
 - Physical Apple TV qualification of input, audio, pacing, lifecycle, saves, and
   library/download focus behavior. Simulator tests do not close this gate.
@@ -104,7 +104,7 @@ resolved, run:
 
 ```bash
 SOURCE_PACKAGE_CHECKOUT=/absolute/path/to/SourcePackages/checkouts/aptabase-swift \
-  bash Scripts/create-source-release.sh HEAD romm5-source-build-35
+  bash Scripts/create-source-release.sh HEAD bezel-source-build-35
 ```
 
 The output directory defaults to `.build/source-release`. The JSON manifest

@@ -1,4 +1,4 @@
-title = "romm5 secret scanning"
+title = "Bezel secret scanning"
 
 [extend]
 useDefault = true
@@ -6,6 +6,6 @@ useDefault = true
 [[allowlists]]
 description = "Synthetic libretro option key, not an API credential"
 condition = "AND"
-paths = ['''^Packages/Romm5Shared/Sources/TestCoreC/TestLibretroCore\.c$''']
+paths = ['''^Packages/BezelShared/Sources/TestCoreC/TestLibretroCore\.c$''']
 regexTarget = "secret"
-regexes = ['''^romm5_test_undeclared$''']
+regexes = ['''^bezel_test_undeclared$''']

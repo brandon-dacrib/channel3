@@ -2,7 +2,7 @@
 
 **Status:** design proposal (2026-07-24). Implements the mapping half of
 **Next steps #5, "Harden shared input architecture."** Refines the decision of
-record in [`controller-support.md`](controller-support.md): *"Store romm5 mappings
+record in [`controller-support.md`](controller-support.md): *"Store Bezel mappings
 by controller family… The first schema is per emulated system and controller
 family."* Per-game mappings remain deferred.
 
@@ -76,7 +76,7 @@ In `ControllerInputProvider.swift`:
   family. Compute it from the active `LibretroSession.Core`/platform and the
   claimed `GCController`.
 - Namespace every persisted key by `MappingScope`
-  (`games.romm.romm5.controller.<scope>.<field>`). Migrate existing global values
+  (`tv.bezel.atv.controller.<scope>.<field>`). Migrate existing global values
   as the default for the first scope that loads (one-time, non-destructive).
 - `ControllerInputProvider` loads/saves against the current scope; the mapping in
   memory is the resolved mapping for the active session's scope.

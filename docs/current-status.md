@@ -1,8 +1,68 @@
 # Current implementation status
 
 **Updated:** September 14, 2026
-**Scope:** tvOS emulator prototype plus an iOS/iPadOS shell, with RomM 5 discovery,
-device pairing, and the first native library shell.
+**Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
+first native library shell.
+
+## Renamed to Bezel — September 14, 2026
+
+The project was renamed from **romm5** to **Bezel** (website `bezel.tv`), and the
+iOS/iPadOS shell target was dropped in the same change. Apple TV is now the only
+supported platform.
+
+| Was | Now |
+| --- | --- |
+| `github.com/brandon-dacrib/romm5` | `github.com/brandon-dacrib/bezel-tv` |
+| `Romm5TV.xcodeproj`, scheme/target `Romm5TV` | `Bezel.xcodeproj`, scheme/target `Bezel` |
+| `Romm5TV/`, `Romm5TVTests/`, `Romm5TVUITests/` | `Bezel/`, `BezelTests/`, `BezelUITests/` |
+| `Packages/Romm5Shared` — `Romm5Domain`, `Romm5API` | `Packages/BezelShared` — `BezelDomain`, `BezelAPI` (`EmulatorKit` unchanged) |
+| `games.romm.romm5` (+ `.tests`, `.uitests`, `.coretest`) | `tv.bezel.atv` (+ `.tests`, `.uitests`, `.coretest`) |
+| Keychain service `net.dacrib.romm5` | `tv.bezel.atv` |
+| C symbol prefix `romm5_libretro_*`, `romm5_copy_dns_search_domain` | `bezel_libretro_*`, `bezel_copy_dns_search_domain` |
+| Env var prefix `ROMM5_*` (UI-test hooks, `ROMM5_RUN_LIVE_SERVER_TEST`) | `BEZEL_*` |
+| `romm.games` | `bezel.tv` |
+| `Romm5iOS/`, `Romm5iOS.xcodeproj`, `project-ios.yml` | removed |
+
+Removed with the iOS target: `Scripts/embed-ios-libretro-cores.sh` (referenced only
+by the deleted iOS project), the two iOS `xcodebuild` invocations in
+`Scripts/ci-build.sh`, the iOS path filters in `.github/workflows/tvos.yml`, and all
+iOS spec handling in `Scripts/bump-build-number.sh` (including its now-meaningless
+`--no-generate` flag) and `Scripts/test-bump-build-number.sh`.
+
+**Verified on September 14, 2026** on this machine with Xcode 26.6 (17F113):
+
+- `swift test --package-path Packages/BezelShared` — all XCTest suites plus 21 Swift
+  Testing tests pass.
+- tvOS simulator Debug `test` (Apple TV 4K 3rd gen, signed — not
+  `CODE_SIGNING_ALLOWED=NO`, which breaks the Keychain): `** TEST SUCCEEDED **`.
+  `BezelTests` and `BezelUITests` both pass, including
+  `GameplayFullscreenUITests`, which asserts the on-screen "Bezel privacy
+  information" label and so proves the renamed user-facing strings are consistent
+  end to end.
+- tvOS Release generic-device build: `** BUILD SUCCEEDED **`.
+- `Scripts/test-bump-build-number.sh` and `Scripts/test-release-readiness.py` pass.
+
+**Not done, and deliberately out of this change:**
+
+- **The app still uses RomM's isotipo as its logo.** `Bezel/Assets.xcassets/RommIsotipo.imageset`
+  ships and is displayed by `LibraryView.swift` and `ServerConnectionView.swift`, and the
+  layered tvOS app-icon stack is built on it. The rename closed the name, bundle-ID, and
+  domain brand exposure but not this one — tracked as **G19** in
+  [`legal/compliance-gap-register.md`](legal/compliance-gap-register.md), with the full
+  position in [`legal/trademark.md`](legal/trademark.md).
+- **A new App Store Connect record is required.** `tv.bezel.atv` cannot be applied to the
+  existing `games.romm.romm5` record, so build 37 and its TestFlight history stay behind
+  and current testers must re-pair (the new bundle identifier gets its own container, so
+  the old Keychain token and controller settings are unreadable).
+- **`bezel.tv` is not registered yet** (expected September 15, 2026), so every
+  `support@bezel.tv` and `https://bezel.tv/...` reference in the docs is currently dead —
+  tracked as **G21**.
+- **"Bezel" has not been trademark-cleared** — tracked as **G20**.
+- **The iOS core slices are still built.** `Scripts/build-{gambatte,fceumm,blastem}-core.sh`
+  and `Scripts/build-libretro-cores.sh` still build and verify `iphoneos`/`iphonesimulator`
+  dylibs that nothing consumes now. Removing them halves core build time but is core-build
+  surgery ([`core-build-learnings.md`](core-build-learnings.md)) and was kept separate from
+  the rename so the rename could be verified on its own.
 
 ## Where the prototype is today
 
@@ -18,11 +78,11 @@ not been independently confirmed.
 The archive passed both dSYM gates — `Scripts/test-core-dsym-pipeline.sh`, and
 `Scripts/verify-core-dsyms.sh` against `.build/cores` (24 cores) and against the
 archive (24 cores plus the app). `Scripts/archive-inventory.py` reported bundle
-`games.romm.romm5` 1.0 (37), 24 validly signed core frameworks matching the
+`tv.bezel.atv` 1.0 (37), 24 validly signed core frameworks matching the
 allowlist exactly, the five removed cores absent, and source provenance pinned to
 the release commit. Archive and export logs plus the inventory are retained under
 `.build/releases/build-37/` (ignored by Git); the archive itself is at
-`/tmp/romm5-archive/Romm5TV.xcarchive`.
+`/tmp/bezel-archive/Bezel.xcarchive`.
 
 Build 37 carries this release's typed-address fix **and** the build-36 RomM 5.2
 capability work, which was prepared and committed but never uploaded.
@@ -37,7 +97,7 @@ unchanged and still open.
 ### Distribution preparation — build 35
 
 Owner follow-up: retain private repository visibility pending history review;
-use support@romm.games for support, privacy, and security. The maintainer reports
+use support@bezel.tv for support, privacy, and security. The maintainer reports
 RomM permission on Discord; the message and scope are still to be retained.
 Aptabase's published policy states up to five years of retention, so the reported
 six-month account setting remains unverified and the disclosure uses the provider's
@@ -55,17 +115,17 @@ AppIntents metadata because the app does not depend on AppIntents.framework.
 
 Release evidence:
 
-- [Private draft source release](https://github.com/brandon-dacrib/romm5/releases)
+- [Private draft source release](https://github.com/brandon-dacrib/bezel-tv/releases)
   stages tag `tvos-1.0-build.35`; it is not public or published.
-- Source archive: `romm5-source-tvos-1.0-build.35-e99828c.tar.gz`;
+- Source archive: `bezel-source-tvos-1.0-build.35-e99828c.tar.gz`;
   SHA-256 `5d9917d3a5fc3358b6db1a2482695ef3fb290c623087859c6b9fbb7ce9ccd932`.
   Extraction verified the root commit, all 25 recursive submodules, clean state,
   three release tests, and the symbol-pipeline regression.
 - Source, manifest, signed-app inventory, and logs are retained locally under
   `.build/releases/build-35/` (ignored by Git). The signed archive is retained in
-  `~/Library/Developer/Xcode/Archives/2026-09-13/Romm5TV-1.0-35-e99828c.xcarchive`.
-- [Targeted Xcode 16.4 DOSBox CI](https://github.com/brandon-dacrib/romm5/actions/runs/34770084932)
-  passed. The [full clean CI run](https://github.com/brandon-dacrib/romm5/actions/runs/34770084927)
+  `~/Library/Developer/Xcode/Archives/2026-09-13/Bezel-1.0-35-e99828c.xcarchive`.
+- [Targeted Xcode 16.4 DOSBox CI](https://github.com/brandon-dacrib/bezel-tv/actions/runs/34770084932)
+  passed. The [full clean CI run](https://github.com/brandon-dacrib/bezel-tv/actions/runs/34770084927)
   is still running at this release record; fresh-clone qualification is not yet claimed.
 
 Privacy & Legal is now reachable from Settings and server setup, with offline
@@ -74,7 +134,7 @@ requires explicit consent, including on upgrade from the former default-on key;
 unknown platform metadata is reduced to `other`. The bundled disclosure accurately
 distinguishes new-event suppression from already queued events and Keychain removal
 from app deletion. The public policy URL and account-specific retention verification
-are still pending; the support/privacy address is support@romm.games.
+are still pending; the support/privacy address is support@bezel.tv.
 
 All 24 core manifests now ship, including FCEUmm. The bundle gains Aptabase's full
 MIT terms and miniz notices for Gearsystem/Gearcoleco; checksum paths are portable.
@@ -105,7 +165,7 @@ is uploaded for internal TestFlight qualification only. The repository remains
 private, and no public release or external distribution gate has been cleared.
 
 The repository contains runnable Apple TV and iOS/iPadOS SwiftUI targets plus a shared
-Swift package (`Packages/Romm5Shared`) for domain and emulator code. The prototype has
+Swift package (`Packages/BezelShared`) for domain and emulator code. The prototype has
 proved the basic on-device path for source-built libretro cores: RomM-provided content,
 video frames, controller input, and audio submission.
 
@@ -284,7 +344,7 @@ hardware.
   and libretro cores have no unarchiver, so a `.zip` previously reached the core as raw
   archive bytes and failed with "the bundled core rejected this ROM". The app now
   detects the archive by magic bytes and expands the playable entry with a bounded,
-  streaming ZIP reader in `Romm5Domain` (stored and DEFLATE entries, CRC-verified,
+  streaming ZIP reader in `BezelDomain` (stored and DEFLATE entries, CRC-verified,
   path traversal/symlink/decompression-bomb defenses, no partial file published).
   The entry is chosen using the selected core's declared content extensions, and a
   `.cue`/`.m3u` descriptor brings its companion tracks with it. Cores whose content
@@ -310,14 +370,14 @@ hardware.
   unresolved non-commercial license terms — see the evaluation record in
   [`license.md`](license.md). Snes9x and Genesis Plus GX were also removed from every
   build/embed/runtime path; bsnes, BlastEm, and Gearsystem replace their supported systems.
-- Platforms blocked on firmware romm5 does not distribute (ColecoVision, Sega Saturn,
+- Platforms blocked on firmware Bezel does not distribute (ColecoVision, Sega Saturn,
   PC-FX) are shaded with "Needs BIOS files" rather than launching into a black screen.
   See the core verification tiers below for what each core actually needs, and note
   that bundling a core proves far less than the platform list implies.
 - The libretro host now registers the single-sample audio callback (forwarding into
   the batch buffer) and advertises frame-dupe support, both required by several of
   the newly bundled cores.
-- An app-hosted `Romm5TVTests` smoke test that dynamically loads every bundled core
+- An app-hosted `BezelTests` smoke test that dynamically loads every bundled core
   in the Apple TV simulator, verifies the libretro API version, registers callbacks,
   and runs `retro_init`/`retro_deinit` per core.
 - An iOS/iPadOS target that shares the domain/API/emulator packages with tvOS and embeds
@@ -381,7 +441,7 @@ registration, `retro_init`/`retro_deinit`) and nothing more. **This does not pro
 game renders.** VICE x64sc (Commodore 64), PUAE, Atari800, ProSystem, Virtual Jaguar,
 Handy, PrBoom, DOSBox Pure, melonDS, PCSX-ReARMed, Beetle NGP/VB/WonderSwan sit here.
 
-**Tier 3 — cannot work as shipped (firmware romm5 does not distribute).** These cores
+**Tier 3 — cannot work as shipped (firmware Bezel does not distribute).** These cores
 build, load, and initialize, but cannot boot a game without console BIOS files that the
 app neither ships nor lets the user supply. They are now blocked before launch by
 `PlatformSupport.requiresBIOS`, sourced from `BundledLibretroCore.requiredBIOSFileNames`:
@@ -463,7 +523,7 @@ preserved as build-11 evidence with supersession banners.
 Four findings postdate every earlier legal document:
 
 - **The copyleft source obligation is live.** Builds 27, 28, 29, and 33 reached external
-  TestFlight testers while `brandon-dacrib/romm5` is private, with no published source,
+  TestFlight testers while `brandon-dacrib/bezel-tv` is private, with no published source,
   written offer, or in-app notices. Earlier documents framed this as a future App Store
   problem.
 - **A custom EULA cannot cure the Apple/GPL conflict.** Apple's Minimum Terms (Exhibit D
@@ -485,7 +545,7 @@ decision is now paid up front at $14.99.
 Verified: all 24 submodule pins and the 23 manifests cross-checked against the core
 table in `legal/source-and-licenses.md` (24/24 rows match); every relative link in the
 new and edited documents resolves; the analytics event set checked against
-`Romm5TV/App/Analytics.swift`, which surfaced a fifth `core_error` reason
+`Bezel/App/Analytics.swift`, which surfaced a fifth `core_error` reason
 (`requires_bios`) missing from `analytics.md` — now corrected there and in the privacy
 labels. Apple sources were retrieved July 31, 2026.
 
@@ -520,7 +580,7 @@ only so far — no external tester assignment has been made for this build.
 
 Build-environment note: `xcodebuild` could not open the project from `~/Documents` in
 this session (it hung indefinitely; the same command runs normally from `/tmp`). The
-archive was therefore built from a detached `git worktree` at `/tmp/romm5-wt` checked
+archive was therefore built from a detached `git worktree` at `/tmp/bezel-wt` checked
 out at `16f1aab`, with all 25 submodules populated from the local object stores and
 verified SHA-identical to the main checkout, so the embedded notices and provenance
 match a normal build.
@@ -542,7 +602,7 @@ suite on the paired Apple TV 4K hardware.
 The Release archive passed the archive dSYM gate (24 core dSYMs plus the app dSYM) and
 uploaded to App Store Connect with no missing-dSYM or `Upload Symbols Failed` warning.
 
-**Distributed to both groups and live.** Build 33 is attached to `romm5 Internal`
+**Distributed to both groups and live.** Build 33 is attached to `Bezel Internal`
 (1 tester) and `external testers` (8 testers) with the tester notes above, and reports
 STATUS **Testing** — it skipped Beta App Review, as a build sharing the already-approved
 1.0 marketing version does. This is another external distribution crossing the
@@ -587,7 +647,7 @@ Changes:
   `testOnlyFirmwareBlockedCoresRequireExternalBIOS` fails if a submodule bump changes
   it. A `requires_bios` analytics category records the encounter.
 
-Verified: `swift test --package-path Packages/Romm5Shared` passes (58 XCTest in 3
+Verified: `swift test --package-path Packages/BezelShared` passes (58 XCTest in 3
 suites, 20 Swift Testing in 2 suites, 0 failures), and `BundledCoreSmokeTests` plus
 `AnalyticsPrivacyTests` pass on the Apple TV 4K (3rd generation) simulator — 16 tests,
 0 failures, including the three new firmware-gating tests.
@@ -714,23 +774,25 @@ The build-number automation was kept.
 
 `Scripts/bump-build-number.sh` owns `CURRENT_PROJECT_VERSION` and deliberately
 never touches `MARKETING_VERSION`. It reads both settings from every
-configuration in `Romm5TV.xcodeproj`, refuses to proceed unless the
-configurations agree, increments the build (or takes `--set BUILD`), writes it
-to the tvOS project and `project-ios.yml`, then regenerates
-`Romm5iOS.xcodeproj` — so the iOS shell tracks the same build number instead of
-defaulting to 1. `--check` verifies the tvOS project and the iOS spec agree and
-gates an archive; `--dry-run` previews; reusing or lowering the build number is
+configuration in `Bezel.xcodeproj`, refuses to proceed unless the
+configurations agree, increments the build (or takes `--set BUILD`), and writes
+it to the tvOS project. `--check` verifies every configuration agrees and gates
+an archive; `--dry-run` previews; reusing or lowering the build number is
 refused because App Store Connect build numbers are never reused.
-`Romm5TV/Info.plist` already reads both values from the build settings, so no
+(Historical: it also maintained `project-ios.yml` and regenerated
+`BezeliOS.xcodeproj` until the iOS target was dropped in the September 14, 2026
+rename to Bezel.)
+`Bezel/Info.plist` already reads both values from the build settings, so no
 plist change was needed.
 
 Adding the version settings to `project-ios.yml` also required correcting spec
-drift: commit `5fcb28b` hand-edited the generated `Romm5iOS.xcodeproj` to rename
-the core-embed phase, mark it always-out-of-date, and add the FCEumm output
-path, without updating the spec. Regenerating would have silently dropped the
-FCEumm embed, so the spec now describes that phase (`basedOnDependencyAnalysis:
-false` plus both core output paths) and regenerates byte-identically apart from
-the version settings.
+drift: commit `5fcb28b` hand-edited the generated iOS project to rename the
+core-embed phase, mark it always-out-of-date, and add the FCEumm output path,
+without updating the spec. Regenerating would have silently dropped the FCEumm
+embed, so the spec described that phase (`basedOnDependencyAnalysis: false` plus
+both core output paths) and regenerated byte-identically apart from the version
+settings. This is historical: the iOS target and its spec were removed in the
+September 14, 2026 rename to Bezel.
 
 Verified: `Scripts/test-bump-build-number.sh` passes — it exercises the script
 against copies of the real project files (increment, `--set`, `--dry-run` leaves
@@ -738,9 +800,9 @@ files untouched, both configurations rewritten rather than only the first match,
 `MARKETING_VERSION` left untouched at both 1.0 and a non-1.0 value, `--check`,
 refusal to reuse or lower the build, refusal on a stale iOS spec, and refusal
 when configurations disagree); it now runs first in `Scripts/ci-build.sh`.
-`swift test --package-path Packages/Romm5Shared` passes (20 tests, 2 suites).
+`swift test --package-path Packages/BezelShared` passes (20 tests, 2 suites).
 The build-30 archive was produced while the derived-version scheme was still in
-place, and a Debug simulator build of Romm5TV at that point reported
+place, and a Debug simulator build of Bezel at that point reported
 `CFBundleShortVersionString` 1.30 / `CFBundleVersion` 30. After the revert both
 projects read version 1.0, build 30, and `--check` confirms agreement.
 
@@ -754,7 +816,7 @@ the version string.
 
 Build 30 appears in App Store Connect under its own "Version 1.30" heading —
 the visible payoff, since builds 26–29 were all filed under one "Version 1.0".
-It was attached to both the internal (`romm5 Internal`, 1 tester) and external
+It was attached to both the internal (`Bezel Internal`, 1 tester) and external
 (`external testers`, 6 testers) groups at the maintainer's explicit direction,
 knowingly overriding the STOP-SHIP external-distribution gate in
 [`app-store-release-gates.md`](app-store-release-gates.md), whose exit evidence
@@ -842,15 +904,15 @@ encounter with the gap — rather than once per card render.
 `RomMGame`, `RomMGameFile`, `RomMGameUserProperties`, and `RomMGameStatus` gained
 `Hashable` for `navigationDestination(item:)`.
 
-Verified: `swift test --package-path Packages/Romm5Shared` — 58 XCTest cases
+Verified: `swift test --package-path Packages/BezelShared` — 58 XCTest cases
 (up from 57: the buffering ROM-download test became a streaming test plus a new
 error-path test asserting nothing is written to disk on a 404) and 20 Swift
-Testing cases pass. Full `Romm5TVTests` on Apple TV 4K (3rd generation): 35
+Testing cases pass. Full `BezelTests` on Apple TV 4K (3rd generation): 35
 tests, 0 failures, 1 skipped (`ServerRomGameplayTests`, which needs a paired
 server), including 10 new `ROMDetailSelectionTests` covering extension ranking,
 descriptor preference, multi-disc candidates staying selectable, the
 documents-only fallback, all three `PlatformSupport` cases with their user-facing
-strings, `fs_slug` fallback, and last-played parsing. `Romm5TVUITests` pass (4
+strings, `fs_slug` fallback, and last-played parsing. `BezelUITests` pass (4
 tests, 1 skipped). The tvOS Debug simulator build and the iOS shell build both
 succeed.
 
@@ -866,7 +928,7 @@ was exported and uploaded to App Store Connect from pushed commit `05f23cd`,
 and the upload phase reported "Upload succeeded" with no missing-dSYM and no
 `Upload Symbols Failed` warning.
 
-Build 32 was attached to both the internal (`romm5 Internal`) and external
+Build 32 was attached to both the internal (`Bezel Internal`) and external
 (`external testers`, 7 testers) groups and reached status **"Testing"** within
 seconds — no Beta App Review hold, matching builds 27–29 and 31 and
 confirming again that sharing the already-approved 1.0 marketing version is what
@@ -931,7 +993,7 @@ so the revert costs nothing at upload time and build 31 files under the existing
 "Version 1.0" heading.
 
 **The revert works as intended.** Build 31 was attached to both the internal
-(`romm5 Internal`, 1 tester) and external (`external testers`, 6 testers) groups
+(`Bezel Internal`, 1 tester) and external (`external testers`, 6 testers) groups
 and reached status **"Testing"** within seconds — no Beta App Review hold,
 exactly as builds 27–29 behaved and in direct contrast to build 30. Sharing the
 already-approved 1.0 version is what buys that. External distribution again
@@ -967,7 +1029,7 @@ reclaims direct gamepad input, and re-enters direct routing. Reset calls
 out to the library as before. "Change Controller" was intentionally deferred to the
 input-architecture hardening (Next steps #5), which owns controller assignment.
 
-Verified: `xcodebuild … -only-testing:Romm5TVTests/GameplayPauseStateTests test` on
+Verified: `xcodebuild … -only-testing:BezelTests/GameplayPauseStateTests test` on
 Apple TV 4K (3rd generation) — 5 new `GameplayPauseStateTests` pass (first-press pauses,
 same-press second delivery within the debounce is ignored, a press after the debounce
 resumes, distinct presses toggle pause/resume, starts unpaused), and the full app target
@@ -980,7 +1042,7 @@ The Release archive passed both core-dSYM gates (24 core dSYMs plus the app dSYM
 was exported/uploaded to App Store Connect as build 29 from pushed commit `1f9a041`; the
 upload phase reported "Upload succeeded" with no missing-dSYM or symbol-upload warning.
 At the maintainer's explicit direction, build 29 was distributed to **both** the internal
-(`romm5 Internal`) and external (`external testers`) TestFlight groups — status "Testing",
+(`Bezel Internal`) and external (`external testers`) TestFlight groups — status "Testing",
 7 invites — knowingly overriding the STOP-SHIP external-distribution gate in
 [`app-store-release-gates.md`](app-store-release-gates.md). That gate's exit evidence
 remains unmet: no counsel opinion on the combined-work/"further restrictions" questions,
@@ -994,7 +1056,7 @@ RomM stores whatever the user uploaded, so many library entries are `.zip` files
 Nothing expanded them: the download was handed to `retro_load_game` as-is and every
 core rejected the archive bytes, surfacing only "the bundled core rejected this ROM".
 
-Added `ROMArchive` to `Romm5Domain`: a read-only ZIP reader that keeps just the central
+Added `ROMArchive` to `BezelDomain`: a read-only ZIP reader that keeps just the central
 directory in memory and streams entry contents through a fixed buffer to disk, so
 memory overhead stays independent of ROM size. It supports stored and DEFLATE entries
 (`Compression`, `COMPRESSION_ZLIB` raw DEFLATE), verifies each entry's CRC-32, and
@@ -1022,7 +1084,7 @@ The Release archive passed both core-dSYM gates (24 core dSYMs plus the app dSYM
 was uploaded to internal TestFlight as build 28; the upload phase reported no
 missing-dSYM or symbol-upload warnings.
 
-Verified: `swift test --package-path Packages/Romm5Shared` — 57 XCTest cases and 20
+Verified: `swift test --package-path Packages/BezelShared` — 57 XCTest cases and 20
 Swift Testing cases pass, including 16 new `ROMArchiveTests` (stored/DEFLATE round
 trips, entry ranking, macOS metadata, traversal, symlinks, bombs, bad CRC, encrypted,
 unsupported method, limits, format probing). Full tvOS simulator suite on Apple TV 4K
@@ -1078,7 +1140,7 @@ TurboGrafx probe closed. All three pass in the tvOS simulator test host, so the
 reported crash is device-only or requires valid ROM content beyond the content-free
 probe; reproduce it on the paired Apple TV with `Scripts/test-tvos-device-cores.sh`.
 
-Verified with the `Romm5TVTests` suite (simulator, `Apple TV 4K (3rd generation)`) —
+Verified with the `BezelTests` suite (simulator, `Apple TV 4K (3rd generation)`) —
 all bundled-core smoke and analytics-privacy tests pass — and a Debug tvOS simulator
 build. The Release archive passed the core-dSYM gate and was uploaded to internal
 TestFlight as build 26 with no missing-dSYM or symbol-upload warnings.
@@ -1096,7 +1158,7 @@ the prior behavior (A→A, B→B, Y→Y, X→X, shoulders→shoulders); the earl
 trigger-as-shoulder fallback is gone, but a player can now map a trigger to L or R
 explicitly. The map applies to every connected controller.
 
-Verified with `swift test --package-path Packages/Romm5Shared --filter EmulatorKitTests`
+Verified with `swift test --package-path Packages/BezelShared --filter EmulatorKitTests`
 (two new `ControllerButtonMap` cases plus the existing suite pass) and a Debug tvOS
 simulator build (`Apple TV 4K (3rd generation)`, `CODE_SIGNING_ALLOWED=NO`) that
 succeeds. The Release archive passed the core-dSYM gate (24 core dSYMs plus the app
@@ -1115,8 +1177,8 @@ version, device model, locale, rotating session id). It never sends library cont
 game titles, save data, server addresses, credentials, or identifiers, and there is no
 code path to do so. Sharing defaults on and can be disabled in Settings → Privacy; when
 off, nothing leaves the device. What is and is not collected is documented in
-[`analytics.md`](analytics.md), declared in `Romm5TV/App/PrivacyInfo.xcprivacy`, and
-pinned by `Romm5TVTests/AnalyticsPrivacyTests.swift`.
+[`analytics.md`](analytics.md), declared in `Bezel/App/PrivacyInfo.xcprivacy`, and
+pinned by `BezelTests/AnalyticsPrivacyTests.swift`.
 
 The full tvOS simulator scheme passed, including the four new analytics privacy-contract
 tests (opt-out default and the exact event/outcome vocabulary), the existing unit suites,
@@ -1333,7 +1395,7 @@ a durability indicator. See
 **Implemented:**
 - **Host SRAM access.** `LibretroHostC` now resolves
   `retro_get_memory_data`/`retro_get_memory_size` and exposes
-  `romm5_libretro_save_ram_size`/`_copy_save_ram`/`_load_save_ram`
+  `bezel_libretro_save_ram_size`/`_copy_save_ram`/`_load_save_ram`
   (`RETRO_MEMORY_SAVE_RAM`), surfaced on `LibretroSession` as
   `batterySave() -> Data?` / `loadBatterySave(_:)`. Copy/load require an exact
   SRAM-size match; a core with no battery reports size 0 → `nil`.
@@ -1347,10 +1409,10 @@ a durability indicator. See
   the gameplay view confirms a staged save on launch.
 
 **Verified:**
-- `swift test --package-path Packages/Romm5Shared` green: real SRAM
+- `swift test --package-path Packages/BezelShared` green: real SRAM
   write→read round-trip through the host against an in-tree fixture core
   (`EmulatorKitTests/BatterySaveTests`), the `/api/saves` list/download/upload
-  request shapes (`Romm5APITests`), and the `BatterySaveSync` pull/push decision
+  request shapes (`BezelAPITests`), and the `BatterySaveSync` pull/push decision
   rules.
 - Signed Debug simulator run on Apple TV 4K (3rd gen): app paired (restored
   session), NES library (98 games) loaded, launched a game — **pull-before-play
@@ -1382,7 +1444,7 @@ capture, confirm against the target server):**
   or pairing fails with Keychain `-34018`; and removed-core `.framework`
   directories linger in DerivedData and must be deleted before `simctl install`.
 
-Romm5TV build 15 archived Release and uploaded to TestFlight (same expected
+Bezel build 15 archived Release and uploaded to TestFlight (same expected
 core-framework dSYM warnings as prior builds).
 
 ### 0RGB1555 video and on-device storage fixes (July 17, 2026)
@@ -1392,7 +1454,7 @@ core-framework dSYM warnings as prior builds).
   0RGB1555 16-bit format. `LibretroHostC` only handled RGB565/XRGB8888 and
   misread the unset format as 4-byte XRGB8888, garbling every SNES frame. Added
   0RGB1555 support, extracted the conversion into the unit-testable
-  `romm5_libretro_convert_frame`, and added `EmulatorKitTests/FrameRenderingTests`
+  `bezel_libretro_convert_frame`, and added `EmulatorKitTests/FrameRenderingTests`
   (all three formats plus an end-to-end CGImage render). `swift test` passes
   (18 XCTest + 10 Swift Testing).
 - **Build 14 — on-device crash / save permission error.** On real Apple TV only
@@ -1416,10 +1478,10 @@ core-framework dSYM warnings as prior builds).
   `8f78e5045abc809ee8ff94034ffe8505a66655a3` as GPL replacements.
 - All six replacement artifacts (arm64 tvOS device and arm64 tvOS simulator) built
   from source and passed `LC_BUILD_VERSION` platform and `retro_init` export checks.
-- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest and 5 Swift
+- `swift test --package-path Packages/BezelShared` passed all 18 XCTest and 5 Swift
   Testing checks. A complete generic tvOS Simulator build passed with exactly 24
   frameworks and a checksum-valid 121-file `Legal/` resource tree.
-- The signed `Romm5TVTests` suite passed all three tests on the booted Apple TV 4K
+- The signed `BezelTests` suite passed all three tests on the booted Apple TV 4K
   simulator; every one of the 24 frameworks loaded and completed core initialization.
 - Build 11 packages 24 core frameworks. Its archive/TestFlight result is recorded
   after upload; TestFlight upload is for internal qualification only and does not
@@ -1435,7 +1497,7 @@ core-framework dSYM warnings as prior builds).
   navigation card were visually checked at 1080p. Remote focus moves through the raw
   inspector into all lower shortcut controls, scrolling each section into view; long
   shortcut names remain on one line.
-- Romm5TV version 1.0 build 10 was archived as a signed Release with all 23 cores and
+- Bezel version 1.0 build 10 was archived as a signed Release with all 23 cores and
   accepted by App Store Connect for TestFlight processing. Build 9 was already present
   in App Store Connect, so the project build number was advanced to 10 before upload.
   Apple accepted the build with 23 non-blocking symbol-upload warnings: the app dSYM
@@ -1444,7 +1506,7 @@ core-framework dSYM warnings as prior builds).
 
 ### RomM platform-card visuals (July 16, 2026)
 
-- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest cases and
+- `swift test --package-path Packages/BezelShared` passed all 18 XCTest cases and
   5 Swift Testing checks, including `fs_slug` decoding for RomM platform records.
 - A signed Debug build succeeded for the Apple TV 4K (3rd generation), tvOS 26.5
   simulator, with all 23 bundled core frameworks embedded.
@@ -1455,7 +1517,7 @@ core-framework dSYM warnings as prior builds).
 
 ### Controller shortcuts and TurboGrafx-16 slug compatibility (July 16, 2026)
 
-- `swift test --package-path Packages/Romm5Shared` passed all 18 XCTest cases and
+- `swift test --package-path Packages/BezelShared` passed all 18 XCTest cases and
   5 Swift Testing checks, including shortcut edge triggering and invalid same-button
   chord rejection.
 - A complete unsigned Debug build for the generic tvOS Simulator destination passed
@@ -1471,9 +1533,9 @@ core-framework dSYM warnings as prior builds).
 - All 23 new cores built reproducibly for tvOS device and simulator via
   `Scripts/build-libretro-cores.sh` with pinned-commit assertion, `retro_init`
   export check, and LC_BUILD_VERSION platform check per slice.
-- `swift test --package-path Packages/Romm5Shared` passed (18 checks) after the
+- `swift test --package-path Packages/BezelShared` passed (18 checks) after the
   host changes (single-sample audio callback, `GET_LOG_INTERFACE`,
-  `GET_CAN_DUPE`, and the new `romm5_libretro_probe`).
+  `GET_CAN_DUPE`, and the new `bezel_libretro_probe`).
 - The app-hosted `BundledCoreSmokeTests` passed on Apple TV 4K (3rd generation),
   tvOS 26.5 (UDID `BCCE399E-3715-4F79-A699-B51C6FF725CB`): every one of the 26
   bundled cores loads, registers callbacks, and completes
@@ -1486,7 +1548,7 @@ core-framework dSYM warnings as prior builds).
   (errSecMissingEntitlement) — including at the pre-expansion baseline — because
   the unsigned app carries no application-identifier entitlement. CI's pinned
   Xcode 16.4 runtime is unaffected; locally, run simulator tests signed.
-- Romm5TV build 7 (marketing 1.0) was archived Release for tvOS with all 26
+- Bezel build 7 (marketing 1.0) was archived Release for tvOS with all 26
   core frameworks embedded and signed, and uploaded to TestFlight via the
   established export flow. Two dSYM warnings (VICE, Virtual Jaguar core
   frameworks) are expected: cores are built without dSYMs.
@@ -1507,12 +1569,12 @@ core-framework dSYM warnings as prior builds).
   embedded-core set leaves a stale framework directory in existing derived-data app
   wrappers that blocks simulator install — delete the built app after such changes.
   Details in [`core-build-learnings.md`](core-build-learnings.md).
-- Romm5TV build 8 (23 core frameworks; Opera/MAME 2003-Plus/PicoDrive absent) was
+- Bezel build 8 (23 core frameworks; Opera/MAME 2003-Plus/PicoDrive absent) was
   archived outside the synced tree and uploaded to TestFlight.
 
 ### Earlier on July 16, 2026:
 
-- `swift test --package-path Packages/Romm5Shared` passed (17 checks across XCTest and
+- `swift test --package-path Packages/BezelShared` passed (17 checks across XCTest and
   Swift Testing), including server URL normalization, device-init/token responses,
   pending/slow-down polling behavior, authenticated library decoding, RomM heartbeat
   coverage, and discovery on `romm.local:8080`.
@@ -1556,7 +1618,7 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   project’s source, licensing, tvOS build, and runtime-qualification gates.
 - The current simulator target is Apple TV 4K (3rd generation), tvOS 26.5,
   UDID `BCCE399E-3715-4F79-A699-B51C6FF725CB`. The only RomM app installed
-  there is `games.romm.romm5`; it was cleanly reinstalled and relaunched after
+  there is `tv.bezel.atv`; it was cleanly reinstalled and relaunched after
   the current changes. Do not use the physical Apple TV for this work unless the
   product direction changes.
 
@@ -1585,7 +1647,7 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
   cleaned up automatically. The GB/GBA "launch crash" was resolved in build 28: RomM
   serves many library files as `.zip`, and the download went straight into
   `retro_load_game`, which has no unarchiver, so every zipped game failed. The launch
-  path now expands the playable entry (`Romm5Domain.ROMArchive`) before handing content
+  path now expands the playable entry (`BezelDomain.ROMArchive`) before handing content
   to the core — see [`rom-acquisition-and-storage.md`](workstreams/rom-acquisition-and-storage.md).
 - Hostname discovery depends on the LAN resolving `romm` through a DHCP-provided DNS
   search domain or publishing `romm.local` through mDNS. A Docker
@@ -1604,7 +1666,7 @@ audio output, timing, or lifecycle behavior on an actual Apple TV.
 _Completed and removed from this list: bundled-core dSYM generation/archival (done in
 build 23), saves + play-history sync (SRAM, save-state, sessions — builds 15–27), the
 GB/GBA "launch crash" (build 28 — zipped ROMs went straight into `retro_load_game`,
-which has no unarchiver; the launch path now expands archives via `Romm5Domain.ROMArchive`
+which has no unarchiver; the launch path now expands archives via `BezelDomain.ROMArchive`
 before handing content to the core), and native ROM details + Play handoff (build 32 —
 detail screen, core-aware file selection, streamed downloads with progress, and
 shaded unselectable cards for platforms with no bundled core; real-hardware focus

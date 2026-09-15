@@ -7,7 +7,7 @@
 
 ## Mission
 
-Make every on-device emulator in romm5 a reproducible, licensed, build-time bundled libretro core that can be selected through a typed registry and hosted by the shared EmulatorKit frontend. Reuse the official libretro Apple artifacts and build recipes wherever their provenance and release properties meet romm5's gates.
+Make every on-device emulator in Bezel a reproducible, licensed, build-time bundled libretro core that can be selected through a typed registry and hosted by the shared EmulatorKit frontend. Reuse the official libretro Apple artifacts and build recipes wherever their provenance and release properties meet Bezel's gates.
 
 SameBoy is the first proving core. Success means a physical iPhone, iPad, and Apple TV can run a staged `.gb` or `.gbc` file through SameBoy, accept the normalized controller snapshot, restore and flush battery/RTC memory, stop cleanly, and release the tvOS playable-file lease so all disposable ROM artifacts are deleted.
 
@@ -15,8 +15,8 @@ Libretro is mandatory for on-device emulation. A native SameBoy frontend, a seco
 
 ## Decisions fixed for implementation
 
-- Use the libretro API, not the RetroArch frontend. RetroArch is a separate reference frontend under GPLv3; romm5 does not copy or link it. The reusable work is the per-core libretro port, official Apple artifacts, and MIT-licensed `libretro-super` build pipeline. The frontend/core split and canonical [`libretro.h`](https://docs.libretro.com/development/cores/developing-cores/) interface remain explicit.
-- Treat the [libretro core list](https://docs.libretro.com/guides/core-list/) as a discovery catalog, not proof that every listed core works on every Apple platform. Require the core to appear in the official arm64 [iOS](https://buildbot.libretro.com/nightly/apple/ios-arm64/latest/) and [tvOS](https://buildbot.libretro.com/nightly/apple/tvos-arm64/latest/) inventories and then pass romm5's own device qualification. At this research snapshot, both inventories publish SameBoy.
+- Use the libretro API, not the RetroArch frontend. RetroArch is a separate reference frontend under GPLv3; Bezel does not copy or link it. The reusable work is the per-core libretro port, official Apple artifacts, and MIT-licensed `libretro-super` build pipeline. The frontend/core split and canonical [`libretro.h`](https://docs.libretro.com/development/cores/developing-cores/) interface remain explicit.
+- Treat the [libretro core list](https://docs.libretro.com/guides/core-list/) as a discovery catalog, not proof that every listed core works on every Apple platform. Require the core to appear in the official arm64 [iOS](https://buildbot.libretro.com/nightly/apple/ios-arm64/latest/) and [tvOS](https://buildbot.libretro.com/nightly/apple/tvos-arm64/latest/) inventories and then pass Bezel's own device qualification. At this research snapshot, both inventories publish SameBoy.
 - Prefer an app-bundled, code-signed `.dylib` using the same packaging model documented for RetroArch on Apple platforms. Apple's libretro guide says cores must be built into the application and cannot be installed or updated at runtime; it also provides separate iOS and tvOS build flows through [`libretro-super`](https://github.com/libretro/libretro-super) ([Apple compilation guide](https://docs.libretro.com/development/retroarch/compilation/ios/)).
 - A shipping core is immutable executable code inside the signed app bundle. `dlopen`/`dlsym` are permitted only inside EmulatorKit's allowlisted bundle-module loader and only for descriptor-named resources under `Bundle.main`; the app has no downloader/updater, writable executable/plugin directory, arbitrary path loader, JIT entitlement, writable/executable memory path, or server-selected native implementation. A reproducible statically linked product remains the fallback when the module route fails provenance, licensing, integration, or App Review gates. This keeps the architecture within App Review Guideline 2.5.2's prohibition on downloading/installing/executing code that changes functionality ([Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)).
 - Host all cores through the shared EmulatorKit frontend. Feature and application code never calls `retro_*` directly.
@@ -90,7 +90,7 @@ Apply this order for SameBoy and every later core:
 2. Use that artifact for the first frontend/device feasibility proof. It is already compiled for the target and avoids spending the first spike recreating solved Apple port work.
 3. Pin the `libretro-super` commit/Apple recipe, its core fetch mapping, the resolved upstream core commit, `libretro.h`, compiler/Xcode profile, patches, generated assets, and licenses. The buildbot's mutable `latest/` location and timestamp alone are not provenance.
 4. Ship the official artifact directly only if it can be mapped to those exact inputs, its redistribution obligations are satisfied, and the release archive/signing tests pass. Otherwise, reproduce the official `.dylib` recipe from the pinned inputs and compare ABI, exports, dependencies, system info, AV behavior, saves, and fixtures with the official artifact.
-5. Add a romm5-specific wrapper or static build only when steps 1–4 cannot satisfy an explicit gate. Document the failed gate and keep the divergence from the official recipe minimal and reviewable.
+5. Add a bezel-specific wrapper or static build only when steps 1–4 cannot satisfy an explicit gate. Document the failed gate and keep the divergence from the official recipe minimal and reviewable.
 
 Official Apple availability is evidence of portability, not automatic release admission. A core still needs per-core licensing, firmware/content, save compatibility, performance, lifecycle, and App Review qualification.
 
@@ -127,7 +127,7 @@ Core updates are normal source changes reviewed in a PR, never runtime updates. 
 SameBoy's repository license is Expat/MIT for all files except `iOS/` and `HexFiend/`; the `iOS/` directory has an additional condition requiring written permission for digital-marketplace distribution ([pinned SameBoy LICENSE](https://github.com/LIJI32/SameBoy/blob/208ba4afabffab9edde416f2dbb8ae459e34adb8/LICENSE)). Therefore:
 
 - Compile the `libretro/` port and its `Core/`/`BootROMs/` dependencies only. Do not compile, copy code from, or link SameBoy's native `iOS/` frontend. Do not use upstream's `ios` application target.
-- `libretro-super` is MIT-licensed and may be pinned/adapted with its notice. RetroArch's GPLv3 frontend is reference material only and is not a romm5 dependency.
+- `libretro-super` is MIT-licensed and may be pinned/adapted with its notice. RetroArch's GPLv3 frontend is reference material only and is not a Bezel dependency.
 - An official buildbot binary retains the core's own license obligations. Do not assume the zip contains adequate notices or corresponding-source provenance; direct redistribution is blocked until the dependency closure and required source/notice offer are known.
 - Make CI emit the compiler input list and fail if a path begins with `Vendor/SameBoy/iOS/` or `Vendor/SameBoy/HexFiend/`.
 - Include SameBoy's copyright and Expat text, the pinned libretro header identified as **Permissively licensed** using upstream's terminology, any file-level notice found in that exact header, boot-ROM source attribution, patch list, upstream URL, full revision, and build configuration in the app's third-party notices. Track the final header hash and notice in [`../license.md`](../license.md).
@@ -170,7 +170,7 @@ When direct binary reuse does not cross the provenance gate, reproduce the offic
 
 Do not add `-march=native`, host-derived Git metadata, timestamps, absolute checkout paths, or an unpinned RGBDS tool. Disable LTO for the first source-rebuild comparison so symbol and dependency audits remain transparent; enable it later only with equivalent gates.
 
-The implementation baseline is the pinned `libretro-super` iOS/tvOS entry scripts plus SameBoy's upstream libretro Makefile/source list. First reproduce their `.dylib` output with no romm5 source patch. If that is impossible, capture the command transcript and exact recipe diff before introducing a wrapper. A static wrapper using deterministic `libtool -static -D` is the last fallback, not the starting assumption.
+The implementation baseline is the pinned `libretro-super` iOS/tvOS entry scripts plus SameBoy's upstream libretro Makefile/source list. First reproduce their `.dylib` output with no Bezel source patch. If that is impossible, capture the command transcript and exact recipe diff before introducing a wrapper. A static wrapper using deterministic `libtool -static -D` is the last fallback, not the starting assumption.
 
 ### Boot-ROM generation
 
@@ -198,7 +198,7 @@ For the preferred bundled-module path:
 
 The final Xcode archive step must prove every shipped core module is embedded, signed by the app's signing identity, immutable in the installed bundle, declared in the release inventory, and inaccessible through any updater or arbitrary-path API.
 
-If a core must be statically linked, then—and only then—generate a forced-include prefix header from pinned `libretro.h`, map every entry to `romm5_<core>_retro_*`, hide/localize non-entry globals, create one vtable registration shim, and audit with `nm`. The static path must still pass a fake-second-core collision test. Do not post-process the final app binary.
+If a core must be statically linked, then—and only then—generate a forced-include prefix header from pinned `libretro.h`, map every entry to `bezel_<core>_retro_*`, hide/localize non-entry globals, create one vtable registration shim, and audit with `nm`. The static path must still pass a fake-second-core collision test. Do not post-process the final app binary.
 
 ## Per-core manifest and compiled descriptor
 
@@ -209,7 +209,7 @@ Minimum schema:
 ```json
 {
   "schemaVersion": 1,
-  "id": "org.romm5.libretro.sameboy",
+  "id": "tv.bezel.libretro.sameboy",
   "displayName": "SameBoy",
   "upstream": {
     "repository": "https://github.com/LIJI32/SameBoy",
@@ -296,7 +296,7 @@ Unknown commands return `false` and are logged with core ID, command number, and
 | Pixel format | Accept descriptor-approved software formats and reject others. SameBoy launch requires `RETRO_ENVIRONMENT_SET_PIXEL_FORMAT` with `XRGB8888`. | Required for load |
 | System/save directories | Return stable, sandboxed, per-core paths for the session. Never return `.`. System is read-only from the core's perspective; durable writes go through save hooks. | Gets system directory during init; does not request save directory |
 | Core options | Implement v2 registration, English language fallback, `GET_VARIABLE`, update notification, and visibility changes. Retain v1/v0 parsing in the fake-core suite only if the frontend advertises those versions. | Registers v2/v2-intl with fallbacks and polls variables/update |
-| Logging | Supply a bounded logger that strips paths/secrets and is safe on the emulation executor. | Optional upstream fallback exists; romm5 should supply it |
+| Logging | Supply a bounded logger that strips paths/secrets and is safe on the emulation executor. | Optional upstream fallback exists; Bezel should supply it |
 | Input | Advertise bitmask input, record controller/input descriptors, and answer port 0 RetroPad state from one immutable normalized snapshot per poll. | Required; bitmask has scalar fallback |
 | Geometry | Validate against descriptor maxima and atomically reconfigure presentation on `SET_GEOMETRY`. | Used after model/option changes |
 | Subsystems | Parse and record metadata but reject subsystem launch in v1 product policy. | SameBoy registers two-player link metadata |
@@ -308,7 +308,7 @@ SameBoy's pinned libretro implementation is the primary source for this exact in
 
 ### Core options policy
 
-The frontend stores raw key/value strings scoped by core ID and descriptor option-schema version. The core manifest owns the allowlist, allowed values, upstream default, romm5 default override, whether a value is live or reload-required, and migrations when upstream renames a key/value.
+The frontend stores raw key/value strings scoped by core ID and descriptor option-schema version. The core manifest owns the allowlist, allowed values, upstream default, Bezel default override, whether a value is live or reload-required, and migrations when upstream renames a key/value.
 
 For the SameBoy spike:
 
@@ -345,7 +345,7 @@ The shared frontend should implement a versioned, deny-by-default libretro VFS b
 
 Every core declares firmware even when the required list is empty. Each item includes canonical filename, alternate filenames if any, required/optional status, size, accepted cryptographic hashes, license/provenance classification, source policy, and failure text. Missing required firmware fails before content load; optional firmware produces a deterministic chosen-path record.
 
-SameBoy v1 declares no required external firmware. Upstream documents optional `dmg_boot.bin` and `cgb_boot.bin`, but romm5 v1 disables overrides and qualifies the embedded boot ROMs instead ([SameBoy BIOS documentation](https://docs.libretro.com/library/sameboy/)).
+SameBoy v1 declares no required external firmware. Upstream documents optional `dmg_boot.bin` and `cgb_boot.bin`, but Bezel v1 disables overrides and qualifies the embedded boot ROMs instead ([SameBoy BIOS documentation](https://docs.libretro.com/library/sameboy/)).
 
 ### Save-memory contract
 
@@ -514,7 +514,7 @@ Do not combine LC-1 through LC-5 into an opaque “add SameBoy” change. The bu
 ## Open questions requiring explicit decisions or spikes
 
 1. Which exact Xcode release/build and SDK builds are the reproducible release profile? Record them in LC-3; do not silently use “latest.”
-2. Can the exact official SameBoy iOS/tvOS artifacts be mapped to immutable source, `libretro-super` recipe, toolchain, and license inputs? If yes, direct reuse remains eligible; if not, they are feasibility/reference artifacts and romm5 ships a reproduced module.
+2. Can the exact official SameBoy iOS/tvOS artifacts be mapped to immutable source, `libretro-super` recipe, toolchain, and license inputs? If yes, direct reuse remains eligible; if not, they are feasibility/reference artifacts and Bezel ships a reproduced module.
 3. Does the preferred app-bundled `.dylib` loader, embedding, signing, and review path pass on physical iOS/tvOS and the release archive? If not, use the documented static fallback; do not broaden the loader.
 4. If static fallback is needed, does `ld -r` on the selected Xcode preserve the generated default-visible prefixed entries and localize every hidden SameBoy global exactly as expected for both device platforms? The `nm` gate decides; if not, evaluate a pinned LLVM `objcopy --redefine-syms`/localization step rather than weakening isolation.
 5. Does SameBoy v1.0.3 fully reset `initialized`, device-count, option, AV, and callback-related globals across 20 init/deinit cycles? If not, make the smallest documented/upstreamable patch and add a regression fixture.

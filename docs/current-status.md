@@ -91,6 +91,24 @@ controller on a square canvas would render as a thin strip; the tile keeps it
 legible at the 58pt and 86pt sizes `LibraryView` and `ServerConnectionView`
 actually use.
 
+**The app icon is a three-layer parallax stack**, which is the tvOS-native part
+of the design and the reason the mark is drawn in separable passes:
+
+| Layer | Contents | Notes |
+| --- | --- | --- |
+| `Controls.imagestacklayer` (front) | d-pad, Select/Start, face buttons | Travels furthest on focus, so the controls lift off the face |
+| `Shell.imagestacklayer` (middle) | the controller body, bevel, grain, sheen | Travels less |
+| `Background.imagestacklayer` (back) | gradient, graph-paper grid, grain, vignette | Static, fully opaque as tvOS requires |
+
+Each stack's `Contents.json` lists layers **front-to-back**, which is the order
+above. Verified in the built app: the compiled `Assets.car` reports
+`App Icon - Small/Background/Background`, `App Icon - Small/Shell/Shell` and
+`App Icon - Small/Controls/Controls`, so all three are being consumed rather than
+silently dropped. The previous single `Logo.imagestacklayer` is removed.
+
+The top shelf banner and the in-app mark are not layered, so they composite shell
+and controls together via `drawController`.
+
 **A vector master lives at [`../Design/channel3-mark.svg`](../Design/channel3-mark.svg).**
 tvOS layered app icons and the tvOS App Store icon are **PNG-only** — Apple accepts
 no SVG or PDF for either, and every layer must be supplied at its exact pixel size —

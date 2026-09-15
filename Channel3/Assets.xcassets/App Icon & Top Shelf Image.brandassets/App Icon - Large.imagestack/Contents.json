@@ -1,8 +1,23 @@
 {
-  "layers" : [
-    { "filename" : "Logo.imagestacklayer" },
-    { "filename" : "Background.imagestacklayer" }
+  "layers": [
+    {
+      "filename": "Controls.imagestacklayer"
+    },
+    {
+      "filename": "Shell.imagestacklayer"
+    },
+    {
+      "filename": "Background.imagestacklayer"
+    }
   ],
-  "info" : { "author" : "games.channel3.atv", "version" : 1 },
-  "properties" : { "canvasSize" : { "height" : 768, "width" : 1280 } }
+  "info": {
+    "author": "games.channel3.atv",
+    "version": 1
+  },
+  "properties": {
+    "canvasSize": {
+      "height": 768,
+      "width": 1280
+    }
+  }
 }

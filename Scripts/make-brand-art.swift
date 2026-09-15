@@ -204,8 +204,10 @@ func drawGround(_ ctx: CGContext, _ W: CGFloat, _ H: CGFloat, grid: Bool = true)
 /// four gaps were effectively collisions.
 let shellAspect: CGFloat = 2.30
 
-/// The controller, drawn to fit `box`.
-func drawController(_ ctx: CGContext, box: CGRect) {
+/// The shell alone — the middle parallax layer. Split out from the controls so
+/// tvOS can slide them against each other: on focus the d-pad and buttons lift
+/// off the face instead of the whole controller moving as one flat sticker.
+func drawShell(_ ctx: CGContext, box: CGRect) {
     let radius = box.height * 0.30
     let shell = roundedRect(box, radius)
 
@@ -230,7 +232,10 @@ func drawController(_ ctx: CGContext, box: CGRect) {
     ctx.setLineWidth(box.height * 0.016)
     ctx.strokePath()
     ctx.restoreGState()
+}
 
+/// The controls alone — the front parallax layer.
+func drawControls(_ ctx: CGContext, box: CGRect) {
     // D-pad, raised. A recess would need an inner shadow, and an inner shadow
     // traces the plus's inner corners — which reads as five separate blocks.
     // No pattern on it: grain only, so it has surface without decoration.
@@ -273,6 +278,14 @@ func drawController(_ ctx: CGContext, box: CGRect) {
     }
 }
 
+/// Shell and controls together, for the surfaces that are not layered: the top
+/// shelf banner and the in-app mark.
+func drawController(_ ctx: CGContext, box: CGRect) {
+    drawShell(ctx, box: box)
+    drawControls(ctx, box: box)
+}
+
+
 /// Controller box centred in a canvas, at `widthFraction` of its width.
 func controllerBox(_ W: CGFloat, _ H: CGFloat, widthFraction: CGFloat) -> CGRect {
     let cw = W * widthFraction
@@ -291,11 +304,17 @@ func makeBackgroundLayer(_ w: Int, _ h: Int, _ path: String) {
     write(ctx, to: path)
 }
 
-/// tvOS layered-icon logo layer: transparent, subject inside the parallax safe
-/// area so it never clips when the layers shift.
-func makeLogoLayer(_ w: Int, _ h: Int, _ path: String) {
+/// tvOS layered-icon foreground layers: transparent, subject inside the parallax
+/// safe area so it never clips when the layers shift.
+func makeShellLayer(_ w: Int, _ h: Int, _ path: String) {
     let ctx = makeContext(w, h)
-    drawController(ctx, box: controllerBox(CGFloat(w), CGFloat(h), widthFraction: 0.60))
+    drawShell(ctx, box: controllerBox(CGFloat(w), CGFloat(h), widthFraction: 0.60))
+    write(ctx, to: path)
+}
+
+func makeControlsLayer(_ w: Int, _ h: Int, _ path: String) {
+    let ctx = makeContext(w, h)
+    drawControls(ctx, box: controllerBox(CGFloat(w), CGFloat(h), widthFraction: 0.60))
     write(ctx, to: path)
 }
 
@@ -452,9 +471,13 @@ func writeMarkSVG(_ path: String) {
 }
 
 let brand = "\(out)/App Icon & Top Shelf Image.brandassets"
-makeLogoLayer(1280, 768, "\(brand)/App Icon - Large.imagestack/Logo.imagestacklayer/Logo.imageset/logo-large.png")
-makeLogoLayer(400, 240, "\(brand)/App Icon - Small.imagestack/Logo.imagestacklayer/Logo.imageset/logo-small.png")
-makeLogoLayer(800, 480, "\(brand)/App Icon - Small.imagestack/Logo.imagestacklayer/Logo.imageset/logo-small@2x.png")
+makeShellLayer(1280, 768, "\(brand)/App Icon - Large.imagestack/Shell.imagestacklayer/Shell.imageset/shell-large.png")
+makeShellLayer(400, 240, "\(brand)/App Icon - Small.imagestack/Shell.imagestacklayer/Shell.imageset/shell-small.png")
+makeShellLayer(800, 480, "\(brand)/App Icon - Small.imagestack/Shell.imagestacklayer/Shell.imageset/shell-small@2x.png")
+
+makeControlsLayer(1280, 768, "\(brand)/App Icon - Large.imagestack/Controls.imagestacklayer/Controls.imageset/controls-large.png")
+makeControlsLayer(400, 240, "\(brand)/App Icon - Small.imagestack/Controls.imagestacklayer/Controls.imageset/controls-small.png")
+makeControlsLayer(800, 480, "\(brand)/App Icon - Small.imagestack/Controls.imagestacklayer/Controls.imageset/controls-small@2x.png")
 
 makeBackgroundLayer(1280, 768, "\(brand)/App Icon - Large.imagestack/Background.imagestacklayer/Background.imageset/background-large.png")
 makeBackgroundLayer(400, 240, "\(brand)/App Icon - Small.imagestack/Background.imagestacklayer/Background.imageset/background-small.png")

@@ -22,6 +22,14 @@ everyone. `BezelWindowTests` pins both outcomes for the PCE declaration.
 
 **Verification** — see the build 41 entry under "Verification performed".
 
+**Shipped:** build `1.0 (41)`, commit `e34ad1f`, archived for `generic/platform=tvOS`
+and uploaded on September 16, 2026 at 18:55 EDT with
+`-exportArchive -allowProvisioningUpdates`: "Upload succeeded",
+`** EXPORT SUCCEEDED **`, no missing-dSYM or symbol-upload warning.
+`verify-core-dsyms.sh --archive` reported 24 core dSYMs plus the app dSYM, and
+the archive inventory was preserved. It reaches the `Channel 3 Internal` group
+automatically; external distribution still waits on the open release gates.
+
 ## The picture fills the bezel's CRT window — build 40 (September 16, 2026)
 
 Build 39 drew the ScreenScraper bezel over a game frame fitted to the screen's
@@ -809,9 +817,10 @@ rather than a launch block.
 - **On the Apple TV 4K (3rd generation) simulator, paired to the live server,**
   one title per platform with a scraped bezel: *Blinky Goes Up* (Atari 2600),
   *Into the Blue* (Game Boy, the straight 10:9 window), *Dr. Mario* (NES),
-  *ActRaiser* (SNES), *Golden Axe II* (Genesis), and *1943 Kai* (TurboGrafx-16,
-  after this change) all fill their windows edge to edge. See the note below for
-  PlayStation.
+  *ActRaiser* (SNES), *Golden Axe II* (Genesis), *1943 Kai* (TurboGrafx-16,
+  after this change), and *Resident Evil: Survivor* (PlayStation, after a
+  six-minute disc download) all fill their windows edge to edge. That is every
+  platform on the server with a scraped bezel.
 - Pre-archive gates: `Scripts/verify-core-dsyms.sh --artifacts .build/cores`
   reports 24 matching core dSYMs; `Scripts/test-core-dsym-pipeline.sh` passes.
 

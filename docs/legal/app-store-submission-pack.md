@@ -49,34 +49,49 @@ Plain text only. Apple does not render markup. Do not paste dependency URLs; lin
 consolidated notices page.
 
 ```text
-Channel 3 is an independent native client for a RomM 5 server that you operate.
+Your collection, on the big screen.
 
-Browse your personal game library on Apple TV, pair your device with a short code or QR scan, and play supported titles with a compatible controller. Everything comes from your own server: Channel 3 includes no games and provides no game catalog.
+Channel 3 turns your Apple TV into the front end for the RomM server you already run. Pair once with a short code or a QR scan, pick up a controller, and your whole library is sitting there on the television — artwork, collections and all.
 
-YOUR LIBRARY, ON THE TELEVISION
-• A ten-foot interface built for Apple TV: Home, Platforms, Collections, and Search
-• Continue Playing, Recently Added, and Favorites, driven by your RomM data
+BUILT FOR THE TEN-FOOT VIEW
+• Home, Platforms, Collections and Search, laid out for a couch and a remote
+• Continue Playing, Recently Added and Favorites, driven by your own RomM data
 • Cover art and platform artwork loaded from your server
 
-PLAY AND KEEP YOUR PROGRESS
-• Play supported titles with a compatible controller
-• Battery saves synchronize with RomM, so progress follows you between devices
-• Save states with screenshots, plus play-session history written back to RomM
-• Nothing is left behind: play files are session-scoped and cleaned up automatically
+PICK UP WHERE YOU LEFT OFF
+• Battery saves sync back to RomM, so progress follows you between devices
+• Save states, captured with a screenshot so you can find the right one
+• Play history written back to your library
+
+NOTHING LEFT BEHIND
+Games are fetched for the session and cleaned up when you are done. Channel 3 does not quietly fill your Apple TV with copies of your library.
 
 WHAT YOU NEED
-• Your own reachable RomM 5 server
-• Game files that you are legally entitled to use, in your RomM library
-• A compatible controller for gameplay
-• Any firmware a given system requires, supplied by you — Channel 3 includes none
+• A RomM 5 server that you run and can reach
+• Game files you are entitled to use, already in your library
+• A controller
+• Any firmware a given system requires, supplied by you
 
-Channel 3 does not include games, ROMs, firmware, encryption keys, or a public game catalog. It does not sell, host, or provide game content, and it cannot browse anyone else's library. Compatibility varies by system, title, controller, device, and server configuration.
+Channel 3 contains no games, ROMs, firmware, encryption keys, or catalog of any kind, and it cannot browse any library but your own. Compatibility varies by system, title, controller, device and server configuration.
 
-This is an independent third-party client. It is not an official RomM application, and it is not sponsored or endorsed by the RomM project. RomM and the names of emulated systems belong to their respective owners.
+This is an independent client. It is not an official RomM application and is not sponsored or endorsed by the RomM project. RomM and the names of emulated systems belong to their respective owners.
 
-Open-source licenses, source code, and third-party notices:
+Source code, licenses and third-party notices:
 [IMMUTABLE PUBLIC RELEASE URL — REQUIRED BEFORE SUBMISSION]
 ```
+
+**Why it is written this way.** Only the first two or three lines appear before
+the "more" fold, so they carry the whole marketing load — which is why the
+description now opens on a benefit rather than on the previous definitional
+"Channel 3 is an independent native client for a RomM 5 server that you operate."
+The compliance language is all still present and unchanged in substance; it has
+simply moved below the features, where it informs rather than greets. RomM is
+named descriptively throughout and never in the app name, which is nominative
+fair use and carries none of the Guideline 5.2.1 exposure that putting the mark
+in the name would.
+
+**Counts verified September 16, 2026:** description 1,620/4,000, promotional text
+122/170, subtitle 29/30, app name 9/30, keywords 90/100.
 
 **Claims deliberately excluded** until a cleared binary verifies them: a specific count
 of supported systems (the number changes with clearance), persistent iOS downloads,
@@ -90,7 +105,7 @@ of headroom, so any edit to it needs recounting.
 ### 2.2 Promotional text (170 char max, editable without a new build)
 
 ```text
-Browse and play your own RomM library on Apple TV. Device pairing, controller support, and battery saves that sync back to your server.
+Your whole RomM library on the television. Pair with a code, pick up a controller, and pick up exactly where you left off.
 ```
 
 ### 2.3 Keywords (100 char max, comma-separated, no spaces)

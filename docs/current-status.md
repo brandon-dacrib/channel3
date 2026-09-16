@@ -35,6 +35,14 @@ are init-only (Tier 2) because the paired server has no ROM for them.
 
 **Verification** — see the build 43 entry under "Verification performed".
 
+**Shipped:** build `1.0 (43)`, commit `c539b94`, archived for `generic/platform=tvOS`
+and uploaded on September 16, 2026 at 19:31 EDT with
+`-exportArchive -allowProvisioningUpdates`: "Upload succeeded",
+`** EXPORT SUCCEEDED **`, no missing-dSYM or symbol-upload warning.
+`verify-core-dsyms.sh --archive` reported 24 core dSYMs plus the app dSYM, and
+the archive inventory was preserved. It reaches the `Channel 3 Internal` group
+automatically; external distribution still waits on the open release gates.
+
 ## Five bundled cores were hidden behind "No bundled core" — build 42 (September 16, 2026)
 
 Asked why Atari 7800, ScummVM, and Sega 32X games could not be played, the

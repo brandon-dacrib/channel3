@@ -1195,40 +1195,82 @@ extension RomMGameFile {
     }
 }
 
+/// Resolves a RomM platform to the libretro core Channel 3 would run it with.
+///
+/// RomM's EmulatorJS catalogue (`frontend/src/utils/index.ts`, `_EJS_CORES_MAP`)
+/// is the source of truth for both the slugs and the default core. RomM's
+/// slugs are IGDB's: short and mostly unhyphenated (`atari7800`, `jaguar`,
+/// `virtualboy`), with hyphenated hardware-revision variants alongside
+/// (`game-boy-pocket`, `sega-nomad`). Build 27 learned this the hard way for
+/// `atari2600`/`gamegear`/`sms`, and the same miss then hid ProSystem,
+/// Atari800 (5200), Virtual Jaguar, Handy, and Beetle VB behind "No bundled
+/// core" until build 42. The older hyphenated spellings are kept as aliases
+/// so a library organised by folder name still resolves through `fs_slug`.
+///
+/// Cores that are *not* in the bundle (Opera, MAME 2003-Plus, FinalBurn Neo,
+/// PicoDrive, Mupen64Plus-Next, PPSSPP) stay mapped on purpose: the library
+/// then names the missing core instead of the generic "no core" caption. The
+/// full support matrix, with the reason each unsupported platform is
+/// unsupported, lives in `docs/platform-support.md`.
+///
+/// Deliberately unmapped despite an EmulatorJS entry, because the mapped core
+/// would need firmware Channel 3 does not ship and the BIOS gate is per core,
+/// not per platform: `fds` (FCEUmm needs `disksys.rom`), `turbografx-cd`
+/// (`syscard3.pce`), `amiga-cd32` (the CD32 extended ROM; AROS does not cover
+/// it), `nintendo-dsi`/`nintendo-dsi-xl` (melonDS FreeBIOS has no DSi mode).
 public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibretroCore? {
     switch platformSlug.lowercased().replacingOccurrences(of: "_", with: "-") {
-    // RomM's EmulatorJS catalogue is the source of truth for these
-    // defaults. Gambatte is the selected GB/GBC core; mGBA is reserved
-    // for Game Boy Advance.
-    case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color": .gambatte
-    case "gba", "game-boy-advance": .mgba
-    case "snes", "super-nintendo", "super-nintendo-entertainment-system", "super-famicom": .bsnes
-    case "nes", "nintendo-entertainment-system", "famicom": .fceumm
-    case "3do": .opera
-    case "amiga": .puae
-    case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
-    case "atari-2600", "atari2600": .stella2014
-    case "atari-5200", "atari-800", "atari-800xl": .atari800
-    case "atari-7800": .prosystem
-    case "atari-jaguar": .virtualJaguar
-    case "atari-lynx": .handy
-    case "commodore-64", "c64": .viceX64sc
-    case "colecovision": .gearColeco
-    case "doom": .prboom
-    case "dos", "ms-dos": .dosboxPure
-    case "neo-geo-pocket", "neo-geo-pocket-color": .mednafenNgp
-    case "nintendo-ds", "nds": .melonds
-    case "nintendo-64", "n64": .mupen64plusNext
+    // Nintendo handhelds. Gambatte is the selected GB/GBC core; mGBA is
+    // reserved for Game Boy Advance.
+    case "gb", "gbc", "gameboy", "game-boy", "gameboy-color", "game-boy-color",
+         "game-boy-pocket", "game-boy-light": .gambatte
+    case "gba", "game-boy-advance", "game-boy-adavance-sp", "game-boy-micro": .mgba
+    case "nds", "nintendo-ds", "nintendo-ds-lite": .melonds
+    case "virtualboy", "virtual-boy": .mednafenVb
+    // Nintendo consoles.
+    case "nes", "nintendo-entertainment-system", "famicom", "game-televisison",
+         "new-style-nes": .fceumm
+    case "snes", "sfam", "super-nintendo", "super-nintendo-entertainment-system",
+         "super-famicom", "super-nintendo-original-european-version",
+         "super-famicom-shvc-001", "super-famicom-jr-model-shvc-101",
+         "new-style-super-nes-model-sns-101": .bsnes
+    case "nintendo-64", "n64", "ique-player": .mupen64plusNext
+    // Sega.
+    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis",
+         "sega-mega-drive-2-slash-genesis", "sega-mega-jet", "mega-pc", "tera-drive",
+         "sega-nomad": .blastem
+    case "sms", "master-system", "sega-master-system", "sega-mark-iii",
+         "sega-master-system-ii", "master-system-super-compact", "master-system-girl",
+         "gamegear", "game-gear", "sega-game-gear", "sega-game-box-9",
+         "sg1000", "sg-1000": .gearsystem
+    case "sega32", "sega-32x", "segacd", "sega-cd", "mega-cd": .picodrive
+    case "saturn", "sega-saturn": .mednafenSaturn
+    // Atari.
+    case "atari2600", "atari-2600", "atari-2600-plus": .stella2014
+    case "atari5200", "atari-5200", "atari800", "atari8bit", "atari-800",
+         "atari-800xl": .atari800
+    case "atari7800", "atari-7800": .prosystem
+    case "jaguar", "atari-jaguar": .virtualJaguar
+    case "lynx", "atari-lynx", "atari-lynx-mkii": .handy
+    // NEC.
+    case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16",
+         "turbo-grafx-16", "supergrafx": .mednafenPceFast
     case "pc-fx", "pcfx": .mednafenPcfx
-    case "playstation", "ps1", "psx": .pcsxRearmed
+    // Sony.
+    case "psx", "ps", "ps1", "playstation": .pcsxRearmed
     case "psp", "playstation-portable": .ppsspp
-    case "sega-32x", "sega-cd", "mega-cd": .picodrive
-    case "genesis", "mega-drive", "megadrive", "sega-mega-drive", "sega-genesis": .blastem
-    case "master-system", "sega-master-system", "sms", "game-gear", "sega-game-gear", "gamegear", "sg-1000", "sg1000": .gearsystem
-    case "tg16", "turbografx16--1", "pc-engine", "pcengine", "turbografx-16", "turbo-grafx-16", "supergrafx": .mednafenPceFast
-    case "sega-saturn", "saturn": .mednafenSaturn
-    case "virtual-boy": .mednafenVb
-    case "wonderswan", "wonderswan-color": .mednafenWswan
+    // SNK and Bandai.
+    case "neo-geo-pocket", "neo-geo-pocket-color", "ngp", "ngpc": .mednafenNgp
+    case "neogeoaes", "neogeomvs": .fbneo
+    case "wonderswan", "wonderswan-color", "swancrystal": .mednafenWswan
+    // Computers and the rest.
+    case "amiga": .puae
+    case "c64", "commodore-64", "commodore-64c": .viceX64sc
+    case "colecovision": .gearColeco
+    case "dos", "ms-dos": .dosboxPure
+    case "doom": .prboom
+    case "3do": .opera
+    case "arcade", "mame", "mame-2003", "mame2003": .mame2003Plus
     default: nil
     }
 }

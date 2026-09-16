@@ -86,6 +86,7 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
   must never share a lazy container with the content it filters), loading states that
   must not blank or claim "no results" early, answering keystrokes on-device, and
   image decode sizing — plus what the simulator structurally cannot prove.
+- `docs/platform-support.md` — the supported / blocked / unsupported platform matrix with RomM's real slugs and the reason (licensing, hardware rendering, firmware, not in RomM's catalogue) behind every gap. Update it, the resolver in `LibraryView.swift`, and the slug test together.
 - `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
 - `docs/on-device-testing.md` — running the core smoke + server-ROM gameplay suites on the paired Apple TV, the SwiftPM-on-device install workarounds, and the GB/GBA crash investigation status.
 

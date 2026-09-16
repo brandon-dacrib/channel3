@@ -46,10 +46,92 @@ final class BundledCoreSmokeTests: XCTestCase {
     /// RomM emits short, unhyphenated platform slugs (`atari2600`, `gamegear`,
     /// `sms`) that the mapping previously missed, so those platforms wrongly
     /// reported "no bundled core is available" despite the core being shipped.
+    /// Build 42 found the same miss hiding five more bundled cores, so this now
+    /// pins every slug in RomM's EmulatorJS catalogue (`_EJS_CORES_MAP`) whose
+    /// core Channel 3 ships. A RomM slug rename shows up here as a failure.
     func testCurrentRomMShortPlatformSlugsMapToBundledCores() {
-        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "atari2600"), .stella2014)
-        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "gamegear"), .gearsystem)
-        XCTAssertEqual(bundledCore(forRomMPlatformSlug: "sms"), .gearsystem)
+        let catalogue: [(slug: String, core: BundledLibretroCore)] = [
+            ("gb", .gambatte), ("gbc", .gambatte), ("game-boy-pocket", .gambatte),
+            ("game-boy-light", .gambatte),
+            ("gba", .mgba), ("game-boy-adavance-sp", .mgba), ("game-boy-micro", .mgba),
+            ("nds", .melonds), ("nintendo-ds-lite", .melonds),
+            ("virtualboy", .mednafenVb),
+            ("nes", .fceumm), ("famicom", .fceumm), ("game-televisison", .fceumm),
+            ("new-style-nes", .fceumm),
+            ("snes", .bsnes), ("sfam", .bsnes),
+            ("super-nintendo-original-european-version", .bsnes),
+            ("super-famicom-shvc-001", .bsnes), ("super-famicom-jr-model-shvc-101", .bsnes),
+            ("new-style-super-nes-model-sns-101", .bsnes),
+            ("genesis", .blastem), ("sega-mega-drive-2-slash-genesis", .blastem),
+            ("sega-mega-jet", .blastem), ("mega-pc", .blastem), ("tera-drive", .blastem),
+            ("sega-nomad", .blastem),
+            ("sms", .gearsystem), ("sega-mark-iii", .gearsystem),
+            ("sega-master-system-ii", .gearsystem), ("master-system-super-compact", .gearsystem),
+            ("master-system-girl", .gearsystem), ("gamegear", .gearsystem),
+            ("sega-game-box-9", .gearsystem), ("sg1000", .gearsystem),
+            ("saturn", .mednafenSaturn),
+            ("atari2600", .stella2014), ("atari-2600-plus", .stella2014),
+            ("atari5200", .atari800),
+            ("atari7800", .prosystem),
+            ("jaguar", .virtualJaguar),
+            ("lynx", .handy), ("atari-lynx-mkii", .handy),
+            ("tg16", .mednafenPceFast), ("supergrafx", .mednafenPceFast),
+            ("pc-fx", .mednafenPcfx),
+            ("psx", .pcsxRearmed),
+            ("neo-geo-pocket", .mednafenNgp), ("neo-geo-pocket-color", .mednafenNgp),
+            ("wonderswan", .mednafenWswan), ("wonderswan-color", .mednafenWswan),
+            ("swancrystal", .mednafenWswan),
+            ("amiga", .puae),
+            ("c64", .viceX64sc), ("commodore-64c", .viceX64sc),
+            ("colecovision", .gearColeco),
+            ("dos", .dosboxPure),
+            ("doom", .prboom),
+        ]
+        for entry in catalogue {
+            XCTAssertEqual(bundledCore(forRomMPlatformSlug: entry.slug), entry.core, entry.slug)
+        }
+    }
+
+    /// The five cores build 42 found hidden behind the generic "No bundled core"
+    /// caption: each ships, and each of RomM's real slugs for it must resolve to
+    /// a *playable* platform, not just to a core name.
+    func testPreviouslyHiddenBundledCoresArePlayableUnderRomMSlugs() {
+        for (slug, core) in [
+            ("atari7800", BundledLibretroCore.prosystem),
+            ("atari5200", .atari800),
+            ("jaguar", .virtualJaguar),
+            ("lynx", .handy),
+            ("virtualboy", .mednafenVb),
+        ] {
+            XCTAssertEqual(platformSupport(forRomMPlatformSlug: slug), .supported(core), slug)
+        }
+    }
+
+    /// Platforms whose EmulatorJS core is deliberately not in the bundle must
+    /// still name that core, so the card reads "Core not in this build" and the
+    /// explanation says which one, rather than the generic "No bundled core".
+    func testDeliberatelyUnsupportedPlatformsNameTheirCore() {
+        for (slug, core) in [
+            ("sega32", BundledLibretroCore.picodrive),
+            ("segacd", .picodrive),
+            ("3do", .opera),
+            ("arcade", .mame2003Plus),
+            ("neogeoaes", .fbneo),
+            ("n64", .mupen64plusNext),
+            ("psp", .ppsspp),
+        ] {
+            XCTAssertEqual(platformSupport(forRomMPlatformSlug: slug), .coreNotBundled(core), slug)
+        }
+    }
+
+    /// Slugs that stay unmapped on purpose: ScummVM has no EmulatorJS entry at
+    /// all, and the others map to a core that would need firmware Channel 3
+    /// does not ship (the BIOS gate is per core, so the platform is refused
+    /// here instead). `docs/platform-support.md` records each reason.
+    func testFirmwareVariantAndUncataloguedPlatformsStayUnmapped() {
+        for slug in ["scummvm", "fds", "turbografx-cd", "amiga-cd32", "nintendo-dsi", "nintendo-dsi-xl"] {
+            XCTAssertEqual(platformSupport(forRomMPlatformSlug: slug), .unmappedPlatform, slug)
+        }
     }
 
     /// The cores that cannot boot without firmware Channel3 does not distribute.

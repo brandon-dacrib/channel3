@@ -260,7 +260,8 @@ stack overflow, the reported GB/GBA launch crash) are device-only by nature.
 - RomM platform `slug`s are short and unhyphenated (`atari2600`, `gamegear`,
   `sms`, `tg16`, `psx`, `gb`, `gba`, `genesis`, `snes`, `nes`, `sega32`).
   `bundledCore(forRomMPlatformSlug:)` must match those forms — see
-  `testCurrentRomMShortPlatformSlugsMapToBundledCores`.
+  `testCurrentRomMShortPlatformSlugsMapToBundledCores`, which since build 42 pins
+  RomM's whole EmulatorJS slug table; the matrix is `docs/platform-support.md`.
 
 ## Game Boy / GBA "crash on launch" — investigation status
 

@@ -4,6 +4,37 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Five bundled cores were hidden behind "No bundled core" — build 42 (September 16, 2026)
+
+Asked why Atari 7800, ScummVM, and Sega 32X games could not be played, the
+answers turned out to be three different things, and only one was licensing.
+**Atari 7800** was a slug bug: ProSystem is built, licensed (GPL-2.0-only),
+and in the bundle, but `bundledCore(forRomMPlatformSlug:)` only matched
+`atari-7800` while RomM's slug is `atari7800`. Build 27 had fixed the same
+mismatch for `atari2600`/`gamegear`/`sms` without checking the rest of the
+table. Re-deriving the resolver from RomM's EmulatorJS catalogue
+(`_EJS_CORES_MAP`) found five bundled cores hidden the same way: Atari 7800
+(`atari7800`), Atari 5200 (`atari5200`), Jaguar (`jaguar`), Lynx (`lynx`), and
+Virtual Boy (`virtualboy`). **Sega 32X** is licensing: PicoDrive's
+non-commercial terms, dropped July 16, 2026. **ScummVM** is neither: RomM's
+catalogue has no core for it, so it was never in scope.
+
+**What changed.** The resolver now carries every slug in RomM's catalogue whose
+core Channel 3 ships, including the hardware-revision variants (`sfam`,
+`game-boy-pocket`, `sega-nomad`, `swancrystal`, …), with the older hyphenated
+spellings kept as `fs_slug` aliases. Deliberately unbundled cores stay mapped
+under RomM's real slugs (`sega32`, `segacd`, `3do`, `arcade`, `neogeoaes`,
+`n64`, `psp`) so the card says "Core not in this build" and names the core
+instead of the generic caption. `fds`, `turbografx-cd`, `amiga-cd32`, and the
+DSi slugs are left unmapped on purpose: their core ships but would need
+firmware Channel 3 does not, and the BIOS gate is per core.
+`testCurrentRomMShortPlatformSlugsMapToBundledCores` now pins the whole
+catalogue, and three new tests pin the playable, named-but-unbundled, and
+unmapped groups. The full matrix, with the reason behind every unsupported
+platform, is the new [`platform-support.md`](platform-support.md).
+
+**Verification** — see the build 42 entry under "Verification performed".
+
 ## TurboGrafx-16 fills its bezel window too — build 41 (September 16, 2026)
 
 Capturing one title per platform for the build 40 demo showed *1943 Kai*
@@ -716,6 +747,8 @@ hardware.
   unresolved non-commercial license terms — see the evaluation record in
   [`license.md`](license.md). Snes9x and Genesis Plus GX were also removed from every
   build/embed/runtime path; bsnes, BlastEm, and Gearsystem replace their supported systems.
+  The per-platform matrix, with RomM's slugs and the reason behind each unsupported
+  platform, is [`platform-support.md`](platform-support.md).
 - Platforms blocked on firmware Channel 3 does not distribute (ColecoVision, Sega Saturn,
   PC-FX) are shaded with "Needs BIOS files" rather than launching into a black screen.
   See the core verification tiers below for what each core actually needs, and note
@@ -805,6 +838,24 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Platform-slug resolver re-derived from RomM, build 42 (September 16, 2026)
+
+- RomM's `_EJS_CORES_MAP` (`frontend/src/utils/index.ts` on `master`,
+  September 16, 2026) was diffed against `bundledCore(forRomMPlatformSlug:)`.
+  Before the fix, 49 of RomM's 78 catalogue slugs resolved to nothing,
+  including the five whose cores are bundled; after it, every slug whose core
+  ships resolves to that core and the remainder are the documented decisions
+  in `platform-support.md`.
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BundledCoreSmokeTests`
+  and `ROMPreparationTests` pass, including the rewritten
+  `testCurrentRomMShortPlatformSlugsMapToBundledCores` (57 slug rows) and the
+  new `testPreviouslyHiddenBundledCoresArePlayableUnderRomMSlugs`,
+  `testDeliberatelyUnsupportedPlatformsNameTheirCore`, and
+  `testFirmwareVariantAndUncataloguedPlatformsStayUnmapped`.
+- Not verified: no Atari 7800, 5200, Jaguar, Lynx, or Virtual Boy game exists
+  on the paired server (see the coverage gap in `on-device-testing.md`), so
+  these five stay Tier 2 — they now launch, but no real title has rendered.
 
 ### TurboGrafx-16 bezel tolerance, build 41 (September 16, 2026)
 

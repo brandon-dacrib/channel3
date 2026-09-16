@@ -36,6 +36,14 @@ side, and a Genesis title lost ~55 px of game under each pillar.
 
 **Verification** — see the build 40 entry under "Verification performed".
 
+**Shipped:** build `1.0 (40)`, commit `8ac9864`, archived for `generic/platform=tvOS`
+and uploaded on September 16, 2026 at 18:02 EDT with
+`-exportArchive -allowProvisioningUpdates`: "Upload succeeded",
+`** EXPORT SUCCEEDED **`, no missing-dSYM or symbol-upload warning.
+`verify-core-dsyms.sh --archive` reported 24 core dSYMs plus the app dSYM, and
+the archive inventory was preserved. It reaches the `Channel 3 Internal` group
+automatically; external distribution still waits on the open release gates.
+
 ## Scraped media: bezels, video previews, and screens — build 39 (September 16, 2026)
 
 RomM 5.2's `scan.media` config can fetch more than the cover — this server's

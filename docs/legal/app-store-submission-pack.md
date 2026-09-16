@@ -104,6 +104,14 @@ game works.
 Subtitle 29/30, Promotional text 135/170, Keywords 90/100. The subtitle has one character
 of headroom, so any edit to it needs recounting.
 
+**Entered in App Store Connect September 16, 2026** (tvOS 1.0 version, saved and
+re-read): this description, the promotional text, keywords, support and marketing URLs,
+and copyright `2026 Brandon Price`. **One change from the draft above:** the repository is
+private and no public source release exists, so the last line went in as *"Licenses and
+third-party notices are available in the app under Privacy & Legal."* Put the
+public release URL back once it exists. Subtitle and categories (Entertainment,
+Utilities) are set in App Information.
+
 ### 2.2 Promotional text (170 char max, editable without a new build)
 
 ```text
@@ -124,10 +132,10 @@ and offer little search value here.
 
 | Field | Value | Status |
 | --- | --- | --- |
-| Support URL | `https://channel3.games/support` | **Required.** Must resolve before submission (Guideline 2.1: no placeholder or empty websites) |
+| Support URL | `https://channel3.games/support/` | **Required.** Returns 200 as of September 16, 2026, and is set on the tvOS 1.0 version |
 | Marketing URL | `https://channel3.games` | Optional |
 | **TestFlight public link** | `https://testflight.apple.com/join/BJQVZdAJ` | Live on the channel3.games hero since September 16, 2026. Found at TestFlight → external group → Public Link |
-| Privacy Policy URL | `https://channel3.games/privacy` | **Required.** Draft content: [`privacy-policy.md`](privacy-policy.md). Does not currently exist |
+| Privacy Policy URL | `https://channel3.games/privacy` | **Required.** Returns 200 as of September 16, 2026, and is set in TestFlight Test Information |
 | EULA | See §7 | |
 
 ### 2.5 Screenshots and app previews — a Guideline 5.2.1 exposure
@@ -148,6 +156,13 @@ Rules for capture:
 
 **[ACTION]** Assemble and document the screenshot content set; retain the permission
 evidence alongside the submission record.
+
+**Uploaded September 16, 2026:** four 3840×2160 Apple TV screenshots (Home, Pairing,
+Connection, Platforms). They were captured from build 38's source by
+`channel3-website/tools/make_screenshots.sh` against its mock RomM server, whose covers
+are generated fictional homebrew titles (*Astro Courier*, *Circuit Sprint GP*, …). There is
+no commercial game content, so there is no third-party permission to retain. Recapture
+with that script, and pass `CHANNEL3_DERIVED_DATA` outside the synced repo.
 
 ---
 
@@ -468,7 +483,7 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 - [ ] In-app legal surface exists (licenses **and** privacy policy)
 - [x] Original logo shipped — RomM isotipo removed September 14, 2026; name/bundle ID/domain rebrand complete
 - [ ] "Channel 3" trademark clearance search completed before the App Store Connect record is created
-- [ ] `channel3.games` registered, with the committed support address and published URLs actually resolving
+- [x] `channel3.games` registered, with the committed support address and published URLs actually resolving (September 16, 2026: site, `/support/`, `/privacy/` return 200; `support@channel3.games` forwards through Cloudflare Email Routing)
 - [ ] Privacy policy published at a live URL
 - [ ] Analytics consent model resolved
 - [ ] EULA decision made
@@ -476,8 +491,8 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 Submission mechanics:
 
 - [ ] Review server live, with documented public-domain/homebrew content
-- [ ] Screenshots and preview contain no commercial game content
-- [ ] Support URL and privacy policy URL both resolve
+- [x] Screenshots and preview contain no commercial game content (no preview uploaded)
+- [x] Support URL and privacy policy URL both resolve
 - [ ] Age rating answered and the 4.7.5 mechanism built or excused
 - [ ] Export compliance answer and rationale retained
 - [ ] Signed archive matches the approved SBOM, notices, and source release

@@ -30,22 +30,43 @@
 >   succeeded. The archive carried 24 core frameworks and 25 dSYMs. It still has
 >   to finish App Store Connect processing and be assigned to the internal group.
 >
+> - **TestFlight groups on the new record.** `Channel 3 Internal` (internal,
+>   automatic distribution, the Account Holder as tester) got build 38
+>   automatically. `External Testers` (external) has build 38 **submitted to Beta
+>   App Review** — a new record gets a fresh review, typically 24–48 h — with
+>   the "What to Test" notes and no sign-in required. **Public link:
+>   `https://testflight.apple.com/join/BJQVZdAJ`.** Anyone can join, with no limit,
+>   but only once a build is approved.
+> - **Test Information** was saved, copying the old record's review contact:
+>   beta description, feedback email `brandon@price.consulting`, marketing URL
+>   `https://channel3.games`, privacy policy URL `https://channel3.games/privacy`,
+>   and review notes.
+> - **App Store listing** (not submitted): four 3840×2160 screenshots, description,
+>   promotional text, keywords, support/marketing URLs, copyright, subtitle, and
+>   categories. See
+>   [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.
+> - **EU Digital Services Act trader status.** The account was briefly recorded as
+>   a **non-trader** by mistake. The trader form was then completed with the
+>   account address, `+1 646-215-1686`, and `support@channel3.games` (forwarded by
+>   Cloudflare Email Routing), and the email code verified. **Still pending:** Apple
+>   asks for a *Name Identification Document* (a business or court document
+>   confirming the name) that the Account Holder must upload. Until it is
+>   accepted, the app-level status may still read non-trader.
+>
 > **Still open:**
 >
-> 1. **Digital Services Act trader status** must be provided by the Account Holder
->    before EU distribution. It does not block internal TestFlight.
-> 2. **Capture the public TestFlight link** once external testing is enabled. App
->    Store Connect generates it at TestFlight → the external group → Public Link.
->    Record it in
->    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.4
->    for the channel3.games site rather than leaving it only in the console.
+> 1. **Upload the DSA name identification document** (Business → Complete Compliance
+>    Requirements), then confirm App Information → Digital Services Act no longer
+>    says non-trader.
+> 2. **Beta App Review for build 38.** Reviewers have no demo RomM server (see
+>    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §9);
+>    if Apple asks for access, that is the gap.
 > 3. **Re-pair the test devices.** The new bundle identifier gets its own
 >    container, so the Keychain device token and saved controller mappings from the
 >    old app are unreachable. Every tester starts from pairing again.
->
-> External TestFlight and App Store additionally need `channel3.games` registered
-> (G21) — the Support URL and Privacy Policy URL are required fields and are
-> currently dead links. Internal TestFlight does not need them.
+> 4. **Not yet set for App Store submission:** pricing, age rating, App Privacy
+>    labels, content rights, and the App Store review contact's demo access — each
+>    is a **[DECISION NEEDED]** in the submission pack.
 >
 > This Mac has no local Apple Distribution certificate. `-exportArchive` with
 > `-allowProvisioningUpdates` signs through the logged-in Xcode account instead.

@@ -123,22 +123,26 @@ public struct BezelWindow: Equatable, Sendable {
     ///     the picture it draws (BlastEm declares its bordered line buffer's
     ///     ratio, 1.57, for a 320×224 frame), so either notion agreeing with
     ///     the window counts as the window having been cut for this picture.
+    ///   - tolerance: how far the window may be from either aspect and still
+    ///     be filled; `stretchTolerance` unless a core is known to declare a
+    ///     narrower picture than the television showed.
     ///
-    /// When the window's aspect is within `stretchTolerance` of either aspect,
-    /// the picture takes the window's exact bounds: the remaining difference
-    /// is the curvature of the CRT shape, which a television stretched into
-    /// too. Otherwise the picture keeps `displayAspect` and is fitted, centred,
+    /// When the window's aspect is within `tolerance` of either aspect, the
+    /// picture takes the window's exact bounds: the remaining difference is
+    /// the curvature of the CRT shape, which a television stretched into too.
+    /// Otherwise the picture keeps `displayAspect` and is fitted, centred,
     /// inside the window.
     public func pictureRect(
         inBezelDrawnAt bezelRect: CGRect,
         displayAspect: CGFloat,
-        pixelAspect: CGFloat? = nil
+        pixelAspect: CGFloat? = nil,
+        tolerance: CGFloat = BezelWindow.stretchTolerance
     ) -> CGRect {
         let window = rect(inBezelDrawnAt: bezelRect)
         guard window.width > 0, window.height > 0, displayAspect > 0 else { return window }
         let windowAspect = window.width / window.height
         let candidates = [displayAspect, pixelAspect].compactMap { $0 }.filter { $0 > 0 }
-        if candidates.contains(where: { abs(windowAspect / $0 - 1) <= Self.stretchTolerance }) {
+        if candidates.contains(where: { abs(windowAspect / $0 - 1) <= tolerance }) {
             return window
         }
         var size = window.size

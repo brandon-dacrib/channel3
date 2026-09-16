@@ -78,7 +78,10 @@ round it off and nothing is hidden. Otherwise (a Game Boy under a console bezel 
 Without a bezel, with bezels off, or when no window can be found (no alpha, all
 window, or no window), the frame keeps the full-height fit it always had.
 
-Two core quirks matter here. BlastEm declares no aspect at startup and then, via
+Three core quirks matter here. Beetle PCE Fast declares `6/5 × 243/height`,
+Mednafen's pixel-aspect answer for the PC Engine's 256-wide mode — 1.215 for a
+240-line frame, 10% narrower than the window — so `LibraryGameView` passes a
+12% tolerance for that one core (build 41) and the default 8% for every other. BlastEm declares no aspect at startup and then, via
 `SET_GEOMETRY`, the ratio of its *bordered* line buffer (352/224 = 1.57) for a
 320×224 frame; that is why the pixel aspect is a candidate too. FCEUmm and the
 others declare 4:3 for a frame that is not, which is the correct display aspect

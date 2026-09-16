@@ -4,6 +4,24 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## TurboGrafx-16 fills its bezel window too — build 41 (September 16, 2026)
+
+Capturing one title per platform for the build 40 demo showed *1943 Kai*
+(TurboGrafx-16, Beetle PCE Fast) letterboxed inside its bezel with ~65 px of
+black on each side. Beetle PCE Fast declares `6/5 × 243/height` — Mednafen's
+pixel-aspect answer for the PC Engine's 256-wide mode, 1.215 for a 240-line
+frame — which is 10% narrower than the 4:3 CRT window and so outside the 8%
+rule, while its 256×240 pixels are 17% off. Every other bundled core's
+declaration or pixels already lands inside the default.
+
+**What changed.** `BezelWindow.pictureRect` takes a `tolerance` parameter
+(default `stretchTolerance`, still 8%), and `LibraryGameView` passes a per-core
+value: 12% for `mednafenPceFast`, the default for every other core. The rule
+is widened for that one core only, on the maintainer's call, rather than for
+everyone. `BezelWindowTests` pins both outcomes for the PCE declaration.
+
+**Verification** — see the build 41 entry under "Verification performed".
+
 ## The picture fills the bezel's CRT window — build 40 (September 16, 2026)
 
 Build 39 drew the ScreenScraper bezel over a game frame fitted to the screen's
@@ -779,6 +797,23 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### TurboGrafx-16 bezel tolerance, build 41 (September 16, 2026)
+
+- `swift test --package-path Packages/Channel3Shared`: 88 XCTest and 32 Swift
+  Testing tests pass, including the new
+  `aCallerMayWidenTheToleranceForACoreThatDeclaresANarrowPicture`.
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BrandIdentityTests`,
+  `LibrarySearchTests`, `GameplayPauseStateTests`, and `ROMPreparationTests`
+  pass (32 tests).
+- **On the Apple TV 4K (3rd generation) simulator, paired to the live server,**
+  one title per platform with a scraped bezel: *Blinky Goes Up* (Atari 2600),
+  *Into the Blue* (Game Boy, the straight 10:9 window), *Dr. Mario* (NES),
+  *ActRaiser* (SNES), *Golden Axe II* (Genesis), and *1943 Kai* (TurboGrafx-16,
+  after this change) all fill their windows edge to edge. See the note below for
+  PlayStation.
+- Pre-archive gates: `Scripts/verify-core-dsyms.sh --artifacts .build/cores`
+  reports 24 matching core dSYMs; `Scripts/test-core-dsym-pipeline.sh` passes.
 
 ### Bezel window fit, build 40 (September 16, 2026)
 

@@ -97,6 +97,23 @@ struct BezelWindowTests {
         #expect(abs(picture.height - 1072) < 0.5)
     }
 
+    @Test func aCallerMayWidenTheToleranceForACoreThatDeclaresANarrowPicture() {
+        // Beetle PCE Fast declares 6/5 × 243/height — 1.215 for a 240-line
+        // frame — which is 10% off the window: fitted by default, filled
+        // when the caller knows the core and widens the rule.
+        let declared: CGFloat = 6.0 / 5.0 * 243.0 / 240.0
+        let fitted = Self.consoleWindow.pictureRect(
+            inBezelDrawnAt: Self.screen, displayAspect: declared, pixelAspect: 256.0 / 240.0
+        )
+        #expect(fitted.width < 1432 - 100)
+
+        let filled = Self.consoleWindow.pictureRect(
+            inBezelDrawnAt: Self.screen, displayAspect: declared, pixelAspect: 256.0 / 240.0, tolerance: 0.12
+        )
+        #expect(abs(filled.width - 1432) < 0.5)
+        #expect(abs(filled.minX - 244) < 0.5)
+    }
+
     @Test func aPictureOfAnotherShapeIsFittedInsideTheWindowNotStretched() {
         // A Game Boy frame (10:9) under a console bezel: 20% off by either
         // measure, so it keeps its shape, full window height, centred.

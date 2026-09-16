@@ -1239,24 +1239,6 @@ private struct LibraryGameView: View {
         case fresh
     }
 
-    /// The rect an image of `aspect` occupies when aspect-fitted and centred
-    /// in `size` — the same placement `.aspectRatio(contentMode: .fit)` gives.
-    static func fittedRect(aspect: CGFloat, in size: CGSize) -> CGRect {
-        guard aspect > 0, size.width > 0, size.height > 0 else { return CGRect(origin: .zero, size: size) }
-        var fitted = size
-        if size.width / size.height > aspect {
-            fitted.width = size.height * aspect
-        } else {
-            fitted.height = size.width / aspect
-        }
-        return CGRect(
-            x: (size.width - fitted.width) / 2,
-            y: (size.height - fitted.height) / 2,
-            width: fitted.width,
-            height: fitted.height
-        )
-    }
-
     /// Actions offered by the in-gameplay pause overlay.
     private enum PauseAction: Hashable {
         case resume
@@ -1320,7 +1302,8 @@ private struct LibraryGameView: View {
                         let pictureRect = bezelWindow.pictureRect(
                             inBezelDrawnAt: bezelRect,
                             displayAspect: session?.displayAspectRatio ?? pixelAspect,
-                            pixelAspect: pixelAspect
+                            pixelAspect: pixelAspect,
+                            tolerance: core.bezelStretchTolerance
                         )
                         Image(decorative: displayedFrame, scale: 1)
                             .interpolation(.none)
@@ -2588,5 +2571,41 @@ private struct PlayerLayerView: UIViewRepresentable {
     final class PlayerLayerHostView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
+extension LibraryGameView {
+    /// The rect an image of `aspect` occupies when aspect-fitted and centred
+    /// in `size` — the same placement `.aspectRatio(contentMode: .fit)` gives.
+    static func fittedRect(aspect: CGFloat, in size: CGSize) -> CGRect {
+        guard aspect > 0, size.width > 0, size.height > 0 else { return CGRect(origin: .zero, size: size) }
+        var fitted = size
+        if size.width / size.height > aspect {
+            fitted.width = size.height * aspect
+        } else {
+            fitted.height = size.width / aspect
+        }
+        return CGRect(
+            x: (size.width - fitted.width) / 2,
+            y: (size.height - fitted.height) / 2,
+            width: fitted.width,
+            height: fitted.height
+        )
+    }
+}
+
+private extension BundledLibretroCore {
+    /// How far a bezel's window may be from this core's picture and still be
+    /// filled by it (`BezelWindow.stretchTolerance` for everyone else).
+    ///
+    /// Beetle PCE Fast declares 6/5 × 243/height: Mednafen's pixel-aspect
+    /// answer for the PC Engine's 256-wide mode, 1.215 for a 240-line frame.
+    /// That is 10% narrower than the 4:3 CRT window ScreenScraper cuts for the
+    /// TurboGrafx-16, so the default rule letterboxed *1943 Kai* with 65 px of
+    /// black inside the window on each side. The console filled a television
+    /// like any other, so this one core gets a wider rule; every other bundled
+    /// core's declaration (or pixels) already lands inside the default.
+    var bezelStretchTolerance: CGFloat {
+        self == .mednafenPceFast ? 0.12 : BezelWindow.stretchTolerance
     }
 }

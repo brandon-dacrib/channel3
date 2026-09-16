@@ -126,7 +126,7 @@ and offer little search value here.
 | --- | --- | --- |
 | Support URL | `https://channel3.games/support` | **Required.** Must resolve before submission (Guideline 2.1: no placeholder or empty websites) |
 | Marketing URL | `https://channel3.games` | Optional |
-| **TestFlight public link** | *(generated when external testing is enabled)* | **Record it here when it exists** — the channel3.games site links to it. Found at TestFlight → external group → Public Link |
+| **TestFlight public link** | `https://testflight.apple.com/join/BJQVZdAJ` | Live on the channel3.games hero since September 16, 2026. Found at TestFlight → external group → Public Link |
 | Privacy Policy URL | `https://channel3.games/privacy` | **Required.** Draft content: [`privacy-policy.md`](privacy-policy.md). Does not currently exist |
 | EULA | See §7 | |
 

@@ -45,16 +45,49 @@ and follow the same `ss_metadata.<type>_path` pattern if ever wanted.
 
 ## 3. Bezel geometry
 
-ScreenScraper's `bezel-16-9` is a full 16:9 frame with a transparent window cut
-for the system's picture at **full height, centred**. RomM's web player draws it
-`position: absolute; inset: 0; height: 100%; width: auto` over an aspect-fitted
-canvas. `LibraryGameView` already fits the frame full-height and centred on a
-16:9 display, so drawing the bezel `.resizable().aspectRatio(contentMode: .fit)`
-over it needs no geometry work. Draw it below the pause/resume overlays; take
-save-state screenshots from the raw frame, never the composited view.
+ScreenScraper's `bezel-16-9` is a full 1920×1080 frame with a transparent window
+cut for the system's picture. The window is **not** the shape of any emulated
+frame. Measured on September 16, 2026 from the alpha channel (alpha < 50%) of
+one bezel per platform on this server:
 
-Decode it at 1920 px (`bezelArtworkPixelSize`): it spans the whole screen, and a
-smaller decode blurs the window edge against the pixel-exact game.
+| Platform | Window bounding box (px) | Aspect | Shape |
+| --- | --- | --- | --- |
+| NES (*1943*) | x 257–1663, y 3–1075 | 1.311 | CRT: ~100 px rounded corners, barrelled sides |
+| SNES, Genesis, TurboGrafx-16, PlayStation, Atari 2600 | x 242–1676, y 3–1075 | 1.335 | same CRT shape |
+| Game Boy (*Into the Blue*) | x 362–1557, y 0–1079 | 1.107 | straight-edged rectangle, full height |
+
+No bezel was scraped for Atari 7800, C64, DOS, GBA, GBC, ScummVM, 32X, Game Gear,
+or Master System in the first forty titles of each, so their windows are unmeasured.
+
+The console window is 4:3 because that is what a television showed; the frames
+are not (NES 256×240 is 1.067, SNES 256×224 is 1.143, Genesis 320×224 is 1.429).
+A frame fitted to the screen's full height, the placement RomM's web player uses,
+therefore either floats as a hard rectangle inside the curved window (NES leaves
+~140 px of black each side) or runs under the bezel's pillars (Genesis hides
+~55 px of game each side).
+
+**What the app does (build 40).** `BezelWindow.detect(in:)` (`Channel3Domain`)
+resamples the decoded bezel's alpha to 480 px across and takes the bounding box of
+the transparent pixels; `pictureRect(inBezelDrawnAt:displayAspect:pixelAspect:)`
+then lays the game out to that box. If the window's aspect is within 8% of either
+the core's declared display aspect (`LibretroSession.displayAspectRatio`, from
+`retro_game_geometry.aspect_ratio` and later `SET_GEOMETRY`) or the frame's pixel
+aspect, the picture takes the window's exact bounds — the bezel's opaque corners
+round it off and nothing is hidden. Otherwise (a Game Boy under a console bezel is
+20% off) the picture keeps its own aspect, fitted and centred inside the window.
+Without a bezel, with bezels off, or when no window can be found (no alpha, all
+window, or no window), the frame keeps the full-height fit it always had.
+
+Two core quirks matter here. BlastEm declares no aspect at startup and then, via
+`SET_GEOMETRY`, the ratio of its *bordered* line buffer (352/224 = 1.57) for a
+320×224 frame; that is why the pixel aspect is a candidate too. FCEUmm and the
+others declare 4:3 for a frame that is not, which is the correct display aspect
+and why the declared value is preferred for the fallback fit.
+
+Decode the bezel at 1920 px (`bezelArtworkPixelSize`): it spans the whole screen,
+and a smaller decode blurs the window edge against the pixel-exact game. Draw it
+below the pause/resume overlays; take save-state screenshots from the raw frame,
+never the composited view.
 
 ## 4. Traps
 

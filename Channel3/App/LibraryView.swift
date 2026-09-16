@@ -1239,6 +1239,24 @@ private struct LibraryGameView: View {
         case fresh
     }
 
+    /// The rect an image of `aspect` occupies when aspect-fitted and centred
+    /// in `size` — the same placement `.aspectRatio(contentMode: .fit)` gives.
+    static func fittedRect(aspect: CGFloat, in size: CGSize) -> CGRect {
+        guard aspect > 0, size.width > 0, size.height > 0 else { return CGRect(origin: .zero, size: size) }
+        var fitted = size
+        if size.width / size.height > aspect {
+            fitted.width = size.height * aspect
+        } else {
+            fitted.height = size.width / aspect
+        }
+        return CGRect(
+            x: (size.width - fitted.width) / 2,
+            y: (size.height - fitted.height) / 2,
+            width: fitted.width,
+            height: fitted.height
+        )
+    }
+
     /// Actions offered by the in-gameplay pause overlay.
     private enum PauseAction: Hashable {
         case resume
@@ -1274,6 +1292,10 @@ private struct LibraryGameView: View {
     /// RomM's scraped bezel for this title, decoded once at screen width.
     /// Nil when the server has none or the user turned bezels off.
     @State private var bezel: UIImage?
+    /// The transparent window found in `bezel`, or nil when there is no bezel
+    /// or none could be found — in which case the frame is laid out exactly
+    /// as it is without a bezel.
+    @State private var bezelWindow: BezelWindow?
     @AppStorage(StorageKey.showBezels) private var showBezels = true
     @FocusState private var gameIsFocused: Bool
     @FocusState private var resumeChoiceFocus: ResumeChoice?
@@ -1284,24 +1306,51 @@ private struct LibraryGameView: View {
         ZStack {
             Color.black
             if let displayedFrame {
-                Image(decorative: displayedFrame, scale: 1)
-                    .interpolation(.none)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // ScreenScraper bezels are 16:9 frames with a transparent
-                // window cut for the system's picture, drawn edge to edge on a
-                // 16:9 display. The game frame above is fitted full-height and
-                // centred, which is the geometry the window was cut for — the
-                // same placement RomM's web player uses. It sits below the
-                // pause and resume overlays so it never hides a control.
-                if let bezel, showBezels {
-                    Image(uiImage: bezel)
+                if let bezel, let bezelWindow, showBezels {
+                    // The bezel's window is a CRT shape (4:3 with rounded
+                    // corners for consoles, 10:9 for Game Boy) that no
+                    // emulated frame matches, so a full-height fit leaves a
+                    // hard rectangle floating inside the curve, or runs under
+                    // the pillars. Lay the picture out to the window found in
+                    // the bezel's own alpha instead: it reaches the window's
+                    // edges and the bezel's opaque corners round it off.
+                    GeometryReader { proxy in
+                        let bezelRect = Self.fittedRect(aspect: bezel.size.width / max(bezel.size.height, 1), in: proxy.size)
+                        let pixelAspect = CGFloat(displayedFrame.width) / CGFloat(max(displayedFrame.height, 1))
+                        let pictureRect = bezelWindow.pictureRect(
+                            inBezelDrawnAt: bezelRect,
+                            displayAspect: session?.displayAspectRatio ?? pixelAspect,
+                            pixelAspect: pixelAspect
+                        )
+                        Image(decorative: displayedFrame, scale: 1)
+                            .interpolation(.none)
+                            .resizable()
+                            .frame(width: pictureRect.width, height: pictureRect.height)
+                            .position(x: pictureRect.midX, y: pictureRect.midY)
+                        Image(uiImage: bezel)
+                            .resizable()
+                            .frame(width: bezelRect.width, height: bezelRect.height)
+                            .position(x: bezelRect.midX, y: bezelRect.midY)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                } else {
+                    // No bezel, bezels off, or a bezel with no findable
+                    // window: the picture is fitted full-height and centred,
+                    // the same placement RomM's web player uses.
+                    Image(decorative: displayedFrame, scale: 1)
+                        .interpolation(.none)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    if let bezel, showBezels {
+                        Image(uiImage: bezel)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
             } else if let errorMessage {
                 ContentUnavailableView(
@@ -1338,11 +1387,20 @@ private struct LibraryGameView: View {
             // Fetched beside the ROM rather than ahead of it: a missing or slow
             // bezel must never delay the first frame, and a game without one
             // simply plays on black as before.
-            guard showBezels else { bezel = nil; return }
-            bezel = await connection.artwork(
+            guard showBezels else { bezel = nil; bezelWindow = nil; return }
+            let image = await connection.artwork(
                 path: game.media.bezelPath,
                 maxPixelSize: ServerConnectionCoordinator.bezelArtworkPixelSize
             )
+            // Scan the window off the main actor; the bezel is a full-screen
+            // image and gameplay is already running.
+            let window: BezelWindow? = if let cgImage = image?.cgImage {
+                await Task.detached(priority: .userInitiated) { BezelWindow.detect(in: cgImage) }.value
+            } else {
+                nil
+            }
+            bezelWindow = window
+            bezel = image
         }
         .onDisappear {
             if startupPhase.acceptsGameplayInput { controllerRouting.endGameplay() }

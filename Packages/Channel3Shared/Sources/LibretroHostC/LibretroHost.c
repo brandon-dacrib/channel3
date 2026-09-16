@@ -124,6 +124,10 @@ struct Channel3LibretroSession {
     size_t audio_samples;
     size_t audio_capacity;
     double audio_sample_rate;
+    // The core's intended display aspect (retro_game_geometry.aspect_ratio),
+    // refreshed on SET_GEOMETRY. 0 when the core leaves it to the frontend,
+    // which libretro defines as "use the frame's pixel aspect".
+    float display_aspect_ratio;
     Channel3LibretroInput inputs[4];
     bool loaded;
     char system_directory[1024];
@@ -271,6 +275,14 @@ static bool environment(unsigned command, void *data) {
             ((struct retro_log_callback *)data)->log = host_log;
             return true;
         case RETRO_ENVIRONMENT_SET_GEOMETRY:
+            // Cores that switch resolution mid-game (PlayStation, SNES
+            // hi-res) re-declare their geometry here; keep the display aspect
+            // current so the frontend's fit follows it.
+            if (data && active_session) {
+                const struct retro_game_geometry *geometry = data;
+                active_session->display_aspect_ratio = geometry->aspect_ratio > 0 ? geometry->aspect_ratio : 0;
+            }
+            return true;
         case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
             return true;
         default:
@@ -520,6 +532,7 @@ bool channel3_libretro_load_rom(Channel3LibretroSession *session, const char *ro
     struct retro_system_av_info av_info = {0};
     session->get_system_av_info(&av_info);
     session->audio_sample_rate = av_info.timing.sample_rate;
+    session->display_aspect_ratio = av_info.geometry.aspect_ratio > 0 ? av_info.geometry.aspect_ratio : 0;
     return true;
 
 read_failed:
@@ -593,6 +606,7 @@ unsigned channel3_libretro_frame_height(const Channel3LibretroSession *session) 
 size_t channel3_libretro_frame_pitch(const Channel3LibretroSession *session) { return session ? session->pitch : 0; }
 uint64_t channel3_libretro_frame_count(const Channel3LibretroSession *session) { return session ? session->frame_count : 0; }
 double channel3_libretro_audio_sample_rate(const Channel3LibretroSession *session) { return session ? session->audio_sample_rate : 0; }
+float channel3_libretro_display_aspect_ratio(const Channel3LibretroSession *session) { return session ? session->display_aspect_ratio : 0; }
 size_t channel3_libretro_pending_audio_frames(const Channel3LibretroSession *session) { return session ? session->audio_samples / 2 : 0; }
 
 size_t channel3_libretro_copy_audio(Channel3LibretroSession *session, int16_t *destination, size_t destination_frames) {

@@ -110,6 +110,14 @@ unsigned channel3_libretro_frame_height(const Channel3LibretroSession *session);
 size_t channel3_libretro_frame_pitch(const Channel3LibretroSession *session);
 uint64_t channel3_libretro_frame_count(const Channel3LibretroSession *session);
 double channel3_libretro_audio_sample_rate(const Channel3LibretroSession *session);
+/*
+ * The display aspect ratio (width / height) the core intends its frame to be
+ * shown at, from retro_game_geometry.aspect_ratio and any later SET_GEOMETRY.
+ * Consoles report 4:3 even though their frames are not (NES 256×240, Genesis
+ * 320×224), because that is what the picture filled on a television. 0 means
+ * the core reported none; use the frame's own pixel aspect.
+ */
+float channel3_libretro_display_aspect_ratio(const Channel3LibretroSession *session);
 size_t channel3_libretro_pending_audio_frames(const Channel3LibretroSession *session);
 size_t channel3_libretro_copy_audio(Channel3LibretroSession *session, int16_t *destination, size_t destination_frames);
 void channel3_libretro_destroy(Channel3LibretroSession *session);

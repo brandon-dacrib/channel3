@@ -1,5 +1,7 @@
+import Darwin
 @testable import EmulatorKit
 import Foundation
+import TestLibretroCore
 import Testing
 
 @MainActor
@@ -112,4 +114,31 @@ private final class BundleMarker {}
         #expect(extensions.allSatisfy { $0 == $0.lowercased() && !$0.hasPrefix(".") })
         #expect(Set(extensions).count == extensions.count, "\(core.displayName) repeats an extension")
     }
+}
+
+/// The fixture core declares a 4:3 display aspect for its 1×1 frame, so the
+/// session must report the declared value and not the pixel aspect.
+@MainActor
+@Test func sessionReportsTheCoresDeclaredDisplayAspectRatio() throws {
+    let marker = unsafeBitCast(
+        channel3_test_core_marker as (@convention(c) () -> Void),
+        to: UnsafeRawPointer.self
+    )
+    var info = Dl_info()
+    try #require(dladdr(marker, &info) != 0)
+    let coreURL = URL(filePath: String(cString: info.dli_fname))
+    let romURL = FileManager.default.temporaryDirectory
+        .appending(path: "channel3-aspect-\(UUID().uuidString).bin")
+    try Data([0x01, 0x02, 0x03, 0x04]).write(to: romURL)
+
+    let session = try LibretroSession(
+        bundledCoreURL: coreURL,
+        romURL: romURL,
+        systemDirectoryURL: FileManager.default.temporaryDirectory
+    )
+    let ratio = try #require(session.displayAspectRatio)
+    #expect(abs(ratio - 4.0 / 3.0) < 0.001)
+
+    session.step()
+    #expect(session.displayAspectRatio == ratio)
 }

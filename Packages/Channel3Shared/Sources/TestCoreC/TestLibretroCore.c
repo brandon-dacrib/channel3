@@ -161,7 +161,9 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
     info->geometry.base_height = 1;
     info->geometry.max_width = 1;
     info->geometry.max_height = 1;
-    info->geometry.aspect_ratio = 1.0f;
+    // A deliberately non-square ratio so tests can tell the reported aspect
+    // apart from the 1×1 frame's own pixel aspect.
+    info->geometry.aspect_ratio = 4.0f / 3.0f;
     info->timing.fps = 60.0;
     info->timing.sample_rate = 48000.0;
 }

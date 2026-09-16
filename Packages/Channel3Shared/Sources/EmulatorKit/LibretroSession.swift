@@ -259,6 +259,13 @@ public enum LibretroSaveStateError: LocalizedError, Equatable {
 public final class LibretroSession: ObservableObject {
     @Published public private(set) var frame: CGImage?
     @Published public private(set) var framesRendered: UInt64 = 0
+    /// The aspect ratio (width / height) the core intends its picture to be
+    /// shown at, which is not the frame's pixel aspect: NES cores emit
+    /// 256×240 and declare 4:3, because that is the shape of the picture a
+    /// television drew from those pixels. Nil when the core declares none,
+    /// in which case the frame's own aspect is the best available answer.
+    /// Follows the core's later geometry changes (resolution switches).
+    @Published public private(set) var displayAspectRatio: CGFloat?
     @Published public private(set) var audioFramesQueued: UInt64 = 0
     @Published public private(set) var audioOutputError: String?
 
@@ -359,6 +366,7 @@ public final class LibretroSession: ObservableObject {
             throw LibretroSessionError.loadROM(Self.errorMessage(error))
         }
 
+        refreshDisplayAspectRatio(created)
         do {
             audioPlayer = try LibretroAudioPlayer(sampleRate: channel3_libretro_audio_sample_rate(created))
         } catch {
@@ -460,6 +468,15 @@ public final class LibretroSession: ObservableObject {
         let data = Data(bytes: pixels, count: pitch * height)
         frame = Self.makeFrameImage(pixels: data, width: width, height: height, pitch: pitch)
         framesRendered = channel3_libretro_frame_count(session)
+        refreshDisplayAspectRatio(session)
+    }
+
+    private func refreshDisplayAspectRatio(_ session: OpaquePointer) {
+        let reported = channel3_libretro_display_aspect_ratio(session)
+        let ratio: CGFloat? = reported > 0 ? CGFloat(reported) : nil
+        // Assigning a @Published property notifies even when unchanged, and
+        // this runs once per frame.
+        if ratio != displayAspectRatio { displayAspectRatio = ratio }
     }
 
     /// Builds the on-screen `CGImage` from the host's canonical 0x00RRGGBB

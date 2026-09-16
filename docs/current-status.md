@@ -4,6 +4,38 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## The picture fills the bezel's CRT window — build 40 (September 16, 2026)
+
+Build 39 drew the ScreenScraper bezel over a game frame fitted to the screen's
+full height, on the assumption that the bezel's window was cut for that. It is
+not: every console bezel on the server cuts the same 4:3 window with ~100 px
+rounded corners and barrelled sides (measured, see
+[`romm-scraped-media.md`](romm-scraped-media.md) §3), while the frames are
+narrower (NES 1.067, SNES 1.143) or wider (Genesis 1.429). So an NES title played
+as a hard rectangle floating inside a curved window with ~140 px of black each
+side, and a Genesis title lost ~55 px of game under each pillar.
+
+**What changed.**
+
+- `BezelWindow` (`Channel3Domain`) finds the transparent window in the decoded
+  bezel's own alpha, so there is no per-platform table, and lays the picture out
+  to it: stretched to the window's exact bounds when the window is within 8% of
+  either the core's declared display aspect or the frame's pixel aspect (the
+  window was cut for this picture and a television stretched it the same way),
+  otherwise fitted and centred inside the window at its own aspect. The bezel's
+  opaque corners then round the picture off — the CRT look the bezel was drawn
+  for, with every game pixel visible.
+- `LibretroSession.displayAspectRatio` exposes `retro_game_geometry.aspect_ratio`
+  from the host (`channel3_libretro_display_aspect_ratio`), which now also
+  records a core's later `RETRO_ENVIRONMENT_SET_GEOMETRY`. The fixture core
+  declares 4:3 for its 1×1 frame so the test can tell the two apart.
+- `LibraryGameView` scans the window off the main actor after the bezel decodes,
+  and only uses the new layout when a bezel *and* a window exist. No bezel,
+  bezels off in Settings, or an undetectable window (no alpha, all window, or
+  none) leaves the full-height fit exactly as it was.
+
+**Verification** — see the build 40 entry under "Verification performed".
+
 ## Scraped media: bezels, video previews, and screens — build 39 (September 16, 2026)
 
 RomM 5.2's `scan.media` config can fetch more than the cover — this server's
@@ -739,6 +771,36 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Bezel window fit, build 40 (September 16, 2026)
+
+- `swift test --package-path Packages/Channel3Shared`: 88 XCTest and 31 Swift
+  Testing tests pass, including the eight new `BezelWindowTests` (detection on
+  synthetic rounded-window bezels, the no-alpha / all-window / no-window
+  refusals, the stretch-within-tolerance and fit-outside-tolerance rules, the
+  BlastEm declared-versus-pixel case, and an off-centre bezel) and
+  `sessionReportsTheCoresDeclaredDisplayAspectRatio` against the fixture core.
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BrandIdentityTests`,
+  `LibrarySearchTests`, `GameplayPauseStateTests`, and `ROMPreparationTests`
+  pass (32 tests).
+- Real bezel geometry measured in a browser from the server's resources tree,
+  one title per platform that had one (Atari 2600, Game Boy, NES, PlayStation,
+  Genesis ×2, SNES, TurboGrafx-16): the table in
+  [`romm-scraped-media.md`](romm-scraped-media.md) §3.
+- **On the Apple TV 4K (3rd generation) simulator, paired to the live server:**
+  *Dr. Mario* (NES, FCEUmm, declared 4:3) now fills the CRT window edge to edge
+  with its corners rounded by the bezel, where build 39 showed a narrow rectangle
+  with black either side; *Golden Axe II* (Genesis, BlastEm) fills the same window
+  with its full 320 px width visible, where build 39 hid the edges under the
+  pillars. Screenshots inspected at the corners: no black slivers between
+  picture and frame.
+- Pre-archive gates: `Scripts/verify-core-dsyms.sh --artifacts .build/cores`
+  reports 24 matching core dSYMs; `Scripts/test-core-dsym-pipeline.sh` passes.
+
+**Not verified:** a Game Boy bezel in play (the library's GB titles with bezels
+were not launched; the 10:9 window is covered by the geometry tests only), and
+the real Apple TV, where the bezel decode and scan share the device's memory
+with the core — the scan is a 480×270 RGBA draw, so this is not expected to bite.
 
 ### Scraped media — bezels, video previews, screens, build 39 (September 16, 2026)
 

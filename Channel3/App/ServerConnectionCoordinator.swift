@@ -24,8 +24,15 @@ enum StorageKey {
     static let installIdentifier = "channel3.install.identifier"
     static let deviceCredentials = "channel3.device.credentials"
     static let queuedPlaySessions = "channel3.play-sessions.pending"
+    /// Draw RomM's scraped bezel around the running game when it has one.
+    static let showBezels = "channel3.artwork.game-frames"
+    /// Play a title's scraped gameplay clip once its card has held focus.
+    static let playVideoPreviews = "channel3.artwork.video-previews"
 
-    static let all = [serverOrigin, installIdentifier, deviceCredentials, queuedPlaySessions]
+    static let all = [
+        serverOrigin, installIdentifier, deviceCredentials, queuedPlaySessions,
+        showBezels, playVideoPreviews,
+    ]
 }
 
 @MainActor
@@ -752,6 +759,16 @@ final class ServerConnectionCoordinator: ObservableObject {
         guard let image else { return nil }
         artworkCache.setObject(image, forKey: key as NSString, cost: Self.imageCost(image))
         return image
+    }
+
+    /// The URL a scraped resource path resolves to on the paired server, for
+    /// media that streams rather than downloads (the gameplay clip). RomM serves
+    /// its resources tree without a token, so this is origin state only — the
+    /// bearer token never leaves the coordinator.
+    func resourceURL(path: String?) -> URL? {
+        guard let path, let origin = sessionOrigin else { return nil }
+        if let absolute = URL(string: path), absolute.scheme != nil { return absolute }
+        return origin.webURL(path: path)
     }
 
     /// Loads the same built-in platform artwork used by RomM's platforms page.
@@ -1761,6 +1778,14 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// roughly 210pt at 2x. Sized down from the detail figure so a full page of
     /// search results fits in the cache instead of evicting itself.
     nonisolated static let cardArtworkPixelSize = 440
+    /// A ScreenScraper bezel is a 1920×1080 frame with a transparent window
+    /// for the game. It is drawn across the whole screen, so it decodes at the
+    /// display's native width: anything smaller blurs the frame's edge against
+    /// the pixel-exact game underneath.
+    nonisolated static let bezelArtworkPixelSize = 1920
+    /// A title screen or screenshot on the detail screen's strip, drawn at
+    /// roughly 300pt at 2x.
+    nonisolated static let screenArtworkPixelSize = 640
 
     nonisolated private static func coverImage(
         from data: Data,

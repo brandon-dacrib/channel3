@@ -308,6 +308,11 @@ public struct RomMGame: Identifiable, Equatable, Hashable, Sendable, Decodable {
     public let lastPlayed: String?
     public let userProperties: RomMGameUserProperties
     public let files: [RomMGameFile]
+    /// Scraped artwork beyond the cover. Every field is optional: a library
+    /// scanned before `scan.media` was widened, or a title ScreenScraper has
+    /// no media for, decodes as ``RomMGameMedia/none`` and the UI falls back
+    /// to the cover alone.
+    public let media: RomMGameMedia
 
     public var displayName: String { name?.nilIfBlank ?? fileName }
     public var launchFile: RomMGameFile? {
@@ -325,6 +330,28 @@ public struct RomMGame: Identifiable, Equatable, Hashable, Sendable, Decodable {
         case createdAt = "created_at"
         case romUser = "rom_user"
         case files
+        case videoPath = "path_video"
+        case screenshotPaths = "merged_screenshots"
+        case screenScraperMetadata = "ss_metadata"
+        case gamelistMetadata = "gamelist_metadata"
+    }
+
+    /// The `*_path` keys RomM writes into a provider's metadata blob when
+    /// `scan.media` asks for that type. ScreenScraper and the gamelist.xml
+    /// importer share the key names; the values are relative to RomM's
+    /// resources root, unlike the cover paths, which arrive absolute.
+    private struct ScrapedMediaPaths: Decodable {
+        let bezelPath: String?
+        let box3DPath: String?
+        let titleScreenPath: String?
+        let videoPath: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case bezelPath = "bezel_path"
+            case box3DPath = "box3d_path"
+            case titleScreenPath = "title_screen_path"
+            case videoPath = "video_path"
+        }
     }
 
     private struct UserProperties: Decodable {
@@ -373,6 +400,80 @@ public struct RomMGame: Identifiable, Equatable, Hashable, Sendable, Decodable {
             status: properties?.status
         )
         files = try container.decodeIfPresent([RomMGameFile].self, forKey: .files) ?? []
+
+        // A provider blob that fails to decode must not sink the whole ROM:
+        // the media is decoration, the ROM is the point.
+        let screenScraper = try? container.decodeIfPresent(ScrapedMediaPaths.self, forKey: .screenScraperMetadata)
+        let gamelist = try? container.decodeIfPresent(ScrapedMediaPaths.self, forKey: .gamelistMetadata)
+        media = RomMGameMedia(
+            videoPath: try container.decodeIfPresent(String.self, forKey: .videoPath)
+                ?? screenScraper?.videoPath ?? gamelist?.videoPath,
+            bezelPath: screenScraper?.bezelPath,
+            titleScreenPath: screenScraper?.titleScreenPath ?? gamelist?.titleScreenPath,
+            box3DPath: screenScraper?.box3DPath ?? gamelist?.box3DPath,
+            screenshotPaths: (try? container.decodeIfPresent([String].self, forKey: .screenshotPaths)) ?? []
+        )
+    }
+}
+
+/// Artwork RomM scrapes beside a ROM when `scan.media` asks for it: the
+/// gameplay clip, the 16:9 bezel drawn around the running game, the title
+/// screen, the 3D box render, and in-game screenshots.
+///
+/// Paths are normalised to the form the cover paths already use — rooted at
+/// RomM's web origin (`/assets/romm/resources/...`) — so every field can be
+/// handed to the same artwork loader. RomM serves that tree without
+/// authentication, which is what lets a video play straight from its URL.
+public struct RomMGameMedia: Equatable, Hashable, Sendable {
+    /// Where RomM's web app mounts the scraped-resources tree. Cover paths
+    /// arrive already prefixed; the provider `*_path` values do not.
+    public static let resourcesRoot = "/assets/romm/resources"
+
+    public let videoPath: String?
+    public let bezelPath: String?
+    public let titleScreenPath: String?
+    public let box3DPath: String?
+    public let screenshotPaths: [String]
+
+    public static let none = RomMGameMedia(
+        videoPath: nil, bezelPath: nil, titleScreenPath: nil, box3DPath: nil, screenshotPaths: []
+    )
+
+    public init(
+        videoPath: String?,
+        bezelPath: String?,
+        titleScreenPath: String?,
+        box3DPath: String?,
+        screenshotPaths: [String]
+    ) {
+        self.videoPath = Self.resourcePath(videoPath)
+        self.bezelPath = Self.resourcePath(bezelPath)
+        self.titleScreenPath = Self.resourcePath(titleScreenPath)
+        self.box3DPath = Self.resourcePath(box3DPath)
+        self.screenshotPaths = screenshotPaths.compactMap(Self.resourcePath)
+    }
+
+    /// The title screen when RomM has one, else the first screenshot: the one
+    /// still image that best stands in for "what this game looks like".
+    public var stillPath: String? { titleScreenPath ?? screenshotPaths.first }
+
+    /// The images worth showing as a strip on a detail screen, title screen
+    /// first, without repeating the cover.
+    public var screenPaths: [String] {
+        var paths: [String] = []
+        if let titleScreenPath { paths.append(titleScreenPath) }
+        for path in screenshotPaths where !paths.contains(path) { paths.append(path) }
+        return paths
+    }
+
+    /// Roots a provider path at the resources tree. Absolute URLs and paths
+    /// that are already origin-rooted pass through untouched; blank values
+    /// become nil so "scraped nothing" reads the same as "field absent".
+    static func resourcePath(_ raw: String?) -> String? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        if raw.hasPrefix("/") { return raw }
+        if let url = URL(string: raw), url.scheme != nil { return raw }
+        return "\(resourcesRoot)/\(raw)"
     }
 }
 

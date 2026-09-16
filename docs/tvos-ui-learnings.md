@@ -121,3 +121,37 @@ Unit-test the parts that are honestly testable — extract the decision logic
 properly, as `LibrarySearchTests` does. Then say plainly in the release notes
 that the focus behavior is unverified until someone has typed on the actual
 device. Do not let a green suite imply more than it covers.
+
+## 7. Focus-driven video: debounce it, allow one player, and release on focus loss
+
+RomM can scrape a gameplay clip per title (`path_video`, an MP4 of several
+megabytes). Playing it over a card the moment focus lands is a trap on tvOS: a
+swipe across a shelf moves focus through every card in between, and each one
+would open a stream, allocate a decoder, and start buffering before focus has
+even settled. The shelf then stutters exactly when it should feel instant.
+
+The rules that keep it fast, as implemented by `FocusVideoPreview`:
+
+- **Nothing happens until focus has rested for a second.** The card's `.task`
+  keys on `isFocused` and sleeps for the delay first; moving on cancels the task
+  before any network request is made. One second matches RomM's own gallery.
+- **At most one player exists.** Only the focused card can be past its delay, so
+  there is never more than one `AVQueuePlayer` alive. Do not keep a player per
+  card "ready" — the memory and decoder cost scales with the shelf, not with
+  what is on screen.
+- **Release, do not pause, on focus loss.** The player and its looper are set
+  to nil. A paused player still holds its decoder and buffer, and a long browse
+  would accumulate them.
+- **Fade in on `readyToPlay`, never on a timer.** Showing the layer before the
+  first frame replaces the cover with a black rectangle while buffering, which
+  looks worse than the cover alone.
+- **Muted, looping, no transport controls, unfocusable.** Use a bare
+  `AVPlayerLayer` host; AVKit's `VideoPlayer` takes focus and shows controls,
+  neither of which belongs inside a card.
+- **Respect Reduce Motion and the user's toggle**, and render nothing at all
+  for a title without a clip: the cover underneath is untouched, so a library
+  with patchy media looks the same as it did before.
+
+The simulator can show that the clip plays after the delay and that the cover
+stays put without one. It cannot prove the shelf stays smooth under a real Siri
+Remote swipe (§6); that is a living-room check.

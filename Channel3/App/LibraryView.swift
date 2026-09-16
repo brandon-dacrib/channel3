@@ -1,3 +1,5 @@
+import AVFoundation
+import Combine
 import EmulatorKit
 import Channel3API
 import Channel3Domain
@@ -662,6 +664,11 @@ struct LibraryView: View {
                 RomMArtwork(path: game.coverPath, cornerRadius: 32)
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
+                    .overlay {
+                        if support.isPlayable {
+                            FocusVideoPreview(path: game.media.videoPath, cornerRadius: 32)
+                        }
+                    }
                     .unplayableShading(support.isPlayable)
                     .overlay {
                         LinearGradient(
@@ -1264,6 +1271,10 @@ private struct LibraryGameView: View {
     @State private var hasReportedFirstFrame = false
     @State private var pauseState = GameplayPauseState()
     @State private var showingResetConfirmation = false
+    /// RomM's scraped bezel for this title, decoded once at screen width.
+    /// Nil when the server has none or the user turned bezels off.
+    @State private var bezel: UIImage?
+    @AppStorage(StorageKey.showBezels) private var showBezels = true
     @FocusState private var gameIsFocused: Bool
     @FocusState private var resumeChoiceFocus: ResumeChoice?
     @FocusState private var pauseFocus: PauseAction?
@@ -1278,6 +1289,20 @@ private struct LibraryGameView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // ScreenScraper bezels are 16:9 frames with a transparent
+                // window cut for the system's picture, drawn edge to edge on a
+                // 16:9 display. The game frame above is fitted full-height and
+                // centred, which is the geometry the window was cut for — the
+                // same placement RomM's web player uses. It sits below the
+                // pause and resume overlays so it never hides a control.
+                if let bezel, showBezels {
+                    Image(uiImage: bezel)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             } else if let errorMessage {
                 ContentUnavailableView(
                     "Could not start \(game.displayName)",
@@ -1309,6 +1334,16 @@ private struct LibraryGameView: View {
         .focusEffectDisabled()
         .focused($gameIsFocused)
         .onAppear { load() }
+        .task(id: showBezels) {
+            // Fetched beside the ROM rather than ahead of it: a missing or slow
+            // bezel must never delay the first frame, and a game without one
+            // simply plays on black as before.
+            guard showBezels else { bezel = nil; return }
+            bezel = await connection.artwork(
+                path: game.media.bezelPath,
+                maxPixelSize: ServerConnectionCoordinator.bezelArtworkPixelSize
+            )
+        }
         .onDisappear {
             if startupPhase.acceptsGameplayInput { controllerRouting.endGameplay() }
             if !hasEndedSession { endSession() }
@@ -1799,6 +1834,7 @@ struct ROMDetailView: View {
                     playArea
                     filePicker
                     summary
+                    screens
                     actions
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2001,6 +2037,27 @@ struct ROMDetailView: View {
         }
     }
 
+    /// The title screen and in-game screenshots RomM scraped, as a strip of
+    /// 4:3 stills. Decorative and unfocusable: the strip exists so the screen
+    /// shows the game and not only its box, and it is simply absent for a
+    /// title RomM has no screens for.
+    @ViewBuilder private var screens: some View {
+        let paths = Array(game.media.screenPaths.prefix(3))
+        if !paths.isEmpty {
+            HStack(spacing: 18) {
+                ForEach(paths, id: \.self) { path in
+                    RomMArtwork(
+                        path: path,
+                        cornerRadius: 14,
+                        maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize
+                    )
+                    .frame(width: 300, height: 225)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
     @ViewBuilder private var actions: some View {
         if support.isPlayable {
             HStack(spacing: 18) {
@@ -2075,6 +2132,11 @@ private struct GameCard: View {
                     maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
                 )
                     .aspectRatio(3 / 4, contentMode: .fit)
+                    .overlay {
+                        if support.isPlayable {
+                            FocusVideoPreview(path: game.media.videoPath, cornerRadius: 18)
+                        }
+                    }
                     .overlay(alignment: .topTrailing) {
                         if connection.isFavorite(game), support.isPlayable {
                             Image(systemName: "heart.fill")
@@ -2311,18 +2373,162 @@ private struct RomMArtwork: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
+            if image == nil {
                 Image(systemName: "gamecontroller.fill")
                     .font(.system(size: 52))
                     .foregroundStyle(.white.opacity(0.4))
             }
         }
+        // The art goes in an overlay, not the stack: a filled image reports
+        // its own scaled size, and a stack grows to it, so a wide cover scan
+        // would spill past the frame the caller asked for and only be clipped
+        // at the spilled size. The gradient takes exactly the proposed size,
+        // so clipping here clips to the caller's frame.
+        .overlay {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
+        }
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .task(id: path) { image = await connection.artwork(path: path, maxPixelSize: maxPixelSize) }
+    }
+}
+
+/// Plays a title's scraped gameplay clip over its cover once the card has held
+/// focus for a beat, and tears it down the moment focus moves on.
+///
+/// The delay is what keeps a shelf fast: a swipe across ten cards must not
+/// open ten network streams, so nothing at all happens until focus has rested
+/// on one card for ``focusDelay``. Only the focused card can be playing, so
+/// at most one player exists at a time, and it is released — not paused — on
+/// focus loss so a long browse never accumulates decoders. A card whose title
+/// has no clip renders nothing, and the cover underneath is untouched.
+private struct FocusVideoPreview: View {
+    let path: String?
+    let cornerRadius: CGFloat
+
+    /// Long enough that scanning past a card never starts a stream, short
+    /// enough that resting on one feels like the clip was waiting. Matches
+    /// the hover delay RomM's own gallery uses.
+    static let focusDelay: Duration = .seconds(1)
+
+    @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
+    @State private var player: AVQueuePlayer?
+    @State private var looper: AVPlayerLooper?
+    @State private var isPresenting = false
+
+    private var isEnabled: Bool {
+        playVideoPreviews && !reduceMotion && connection.resourceURL(path: path) != nil
+    }
+
+    var body: some View {
+        ZStack {
+            if let player {
+                PlayerLayerView(player: player) { ready in
+                    if ready { isPresenting = true }
+                }
+                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                    // Fades in only once the first frame is ready, so the cover
+                    // never gives way to a black rectangle while buffering.
+                    .opacity(isPresenting ? 1 : 0)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .animation(.easeInOut(duration: 0.35), value: isPresenting)
+        .task(id: isFocused && isEnabled) {
+            guard isFocused, isEnabled, let url = connection.resourceURL(path: path) else {
+                stop()
+                return
+            }
+            try? await Task.sleep(for: Self.focusDelay)
+            guard !Task.isCancelled else { return }
+            start(url)
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func start(_ url: URL) {
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        queue.allowsExternalPlayback = false
+        queue.preventsDisplaySleepDuringVideoPlayback = false
+        let item = AVPlayerItem(url: url)
+        // A few seconds is plenty for a preview and keeps the first frame quick
+        // on a clip that is several megabytes.
+        item.preferredForwardBufferDuration = 3
+        looper = AVPlayerLooper(player: queue, templateItem: item)
+        player = queue
+        queue.play()
+    }
+
+    private func stop() {
+        isPresenting = false
+        player?.pause()
+        looper = nil
+        player = nil
+    }
+}
+
+/// A bare `AVPlayerLayer` host. AVKit's `VideoPlayer` brings transport
+/// controls and takes focus, neither of which belongs inside a library card.
+///
+/// `onReadyForDisplay` fires with the layer's own first-frame signal. That is
+/// the one to trust: the looper plays copies of its template item, so an
+/// item's `status` never reports for the copy on screen, and the player's
+/// `timeControlStatus` turns to playing before a frame has been decoded.
+private struct PlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+    let onReadyForDisplay: (Bool) -> Void
+
+    func makeUIView(context: Context) -> PlayerLayerHostView {
+        let view = PlayerLayerHostView()
+        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.player = player
+        context.coordinator.observe(view.playerLayer)
+        return view
+    }
+
+    func updateUIView(_ view: PlayerLayerHostView, context: Context) {
+        context.coordinator.onReadyForDisplay = onReadyForDisplay
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+
+    static func dismantleUIView(_ view: PlayerLayerHostView, coordinator: Coordinator) {
+        coordinator.observation = nil
+        view.playerLayer.player = nil
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onReadyForDisplay: onReadyForDisplay) }
+
+    @MainActor
+    final class Coordinator {
+        var onReadyForDisplay: (Bool) -> Void
+        var observation: NSKeyValueObservation?
+
+        init(onReadyForDisplay: @escaping (Bool) -> Void) {
+            self.onReadyForDisplay = onReadyForDisplay
+        }
+
+        func observe(_ layer: AVPlayerLayer) {
+            // KVO delivers on the thread that changed the value, which for
+            // AVFoundation is one of its own queues; forward the plain Bool
+            // to the main actor rather than touching state from there.
+            observation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                let ready = layer.isReadyForDisplay
+                Task { @MainActor in self?.onReadyForDisplay(ready) }
+            }
+        }
+    }
+
+    final class PlayerLayerHostView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 }

@@ -1,8 +1,78 @@
 # Current implementation status
 
-**Updated:** September 15, 2026
+**Updated:** September 16, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## Scraped media: bezels, video previews, and screens — build 39 (September 16, 2026)
+
+RomM 5.2's `scan.media` config can fetch more than the cover — this server's
+config now lists `box2d`, `screenshot`, `manual`, `bezel`, `video`, `box3d`, and
+`title_screen`. The app decoded none of it. It now uses the pieces that suit a
+ten-foot UI, and every one of them is optional: a title RomM has no extra media
+for looks exactly as it did before.
+
+**Where the data lives.** Verified against `https://romm.dacrib.net` (RomM 5.2.0,
+ScreenScraper as the only artwork source) with ROM 65, *Golden Axe* (Genesis):
+
+- Top-level `path_video` (`roms/3/65/video/video.mp4`) and `merged_screenshots`
+  (already origin-rooted, `/assets/romm/resources/roms/3/65/screenshots/0.jpg`).
+- `ss_metadata.{bezel_path, box3d_path, title_screen_path, video_path}`, all
+  **relative to the resources tree**, unlike the cover paths which arrive rooted at
+  `/assets/romm/resources/`. RomM's own frontend prefixes them the same way
+  (`frontend/src/v2/utils/playerBezel.ts`, issue #3939). `gamelist_metadata` can
+  carry `box3d_path`, `title_screen_path`, and `video_path` too and is used as a
+  fallback.
+- The resources tree is served **without authentication** (`curl -I` with no
+  cookie or token returns 200), with `Accept-Ranges: bytes`. The bezel is a
+  1920×1080 PNG (259 KB), the title screen 320×224, the 3D box 325×600, and the
+  clip a 9.5 MB MP4.
+
+**What changed.**
+
+- `RomMGame.media` (`RomMGameMedia` in `Channel3API`): `videoPath`, `bezelPath`,
+  `titleScreenPath`, `box3DPath`, `screenshotPaths`, each normalised to the
+  origin-rooted form the cover already uses so the existing artwork loader serves
+  all of them. A provider blob of unexpected shape, a null blob, or blank paths
+  decode as `.none` rather than failing the ROM. `RomMGameMediaTests` covers the
+  live shapes above, absence, nulls, blanks, the gamelist fallback, and a
+  malformed blob.
+- **Bezel during play.** `LibraryGameView` fetches `bezelPath` beside the ROM
+  (never ahead of it — a slow bezel cannot delay the first frame), decodes it at
+  1920 px, and draws it edge to edge over the game frame, below the pause and
+  resume overlays. ScreenScraper's `bezel-16-9` art has its window cut for a
+  full-height, centred 4:3 picture, which is exactly how the frame is already
+  fitted, so no geometry changes were needed. The save-state screenshot is taken
+  from the raw frame and never includes the bezel.
+- **Video preview on focus.** `FocusVideoPreview` sits over the cover on every
+  shelf/grid `GameCard` and the featured hero. Once a card has held focus for
+  one second it streams the clip muted and looping through a bare
+  `AVPlayerLayer`, fading in on `readyToPlay`; losing focus releases the player.
+  Only the focused card can be playing, so there is at most one player alive.
+  Reduce Motion disables it. The rules are written up as
+  [`tvos-ui-learnings.md`](tvos-ui-learnings.md) §7.
+- **Screens on the detail screen.** Up to three 4:3 stills — the title screen
+  first, then screenshots — sit under the summary. Decorative, unfocusable, and
+  absent for a title without any.
+- **Two Settings toggles** under a new "Artwork" section: *Show bezels during
+  play* and *Play video previews*, both default on, stored under
+  `channel3.artwork.game-frames` (the naming test forbids the former product name "Bezel" in a key) and `channel3.artwork.video-previews` (added to
+  `StorageKey.all`, so the naming tests pin them).
+- The gameplay clip streams straight from its resource URL. Because RomM serves
+  that tree without a token, `ServerConnectionCoordinator.resourceURL(path:)` only
+  needs the origin — the bearer token still never reaches a view.
+- **Cover clipping fixed in `RomMArtwork`** (pre-existing, found while checking the
+  detail screen): the filled image lived inside the `ZStack`, so a wide cover scan
+  (Contra III's front-and-back sheet) grew the stack to its own scaled width and
+  was clipped only at that size — the 360pt detail cover spilled 146pt past each
+  edge and under the title. The image is now an overlay on the gradient, which
+  takes exactly the proposed size, so the clip is the caller's frame.
+
+**Not done, deliberately.** The 3D box (`box3DPath`) is decoded but not drawn:
+it needs a card layout with a different aspect ratio and transparent background
+rather than a path swap. Manuals are PDFs, which tvOS has no viewer for.
+
+**Verification** — see the build 39 entry under "Verification performed".
 
 ## Renamed to Channel 3 — September 14, 2026
 
@@ -661,6 +731,44 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Scraped media — bezels, video previews, screens, build 39 (September 16, 2026)
+
+Verified on this machine with Xcode 26.6 against the live server
+`https://romm.dacrib.net` (RomM 5.2.0), which had just been rescanned with the
+widened `scan.media` list (335 of 400 titles carry a clip, 316 a bezel):
+
+- `swift test --package-path Packages/Channel3Shared --filter Channel3APITests` —
+  passes, including the five new `RomMGameMediaTests`.
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BrandIdentityTests`,
+  `LibrarySearchTests`, `GameplayPauseStateTests`, and `ROMPreparationTests` pass
+  (32 tests). The first run caught that the storage key `channel3.artwork.bezels`
+  tripped the former-product-name check, which is why the key is
+  `channel3.artwork.game-frames`.
+- **On the Apple TV 4K (3rd generation) simulator, paired to the live server and
+  driven by keyboard:**
+  - Featured hero: focus rests on *Contra III: The Alien Wars*, and after the
+    one-second delay its gameplay clip fades in over the cover, under the title
+    gradient. Before the fix to the readiness signal nothing appeared: the first
+    implementation watched the template `AVPlayerItem.status`, which the looper
+    never plays, then `timeControlStatus`, which turns to `.playing` before the
+    layer has a frame. `AVPlayerLayer.isReadyForDisplay` is what works.
+  - Shelf card: *1943: The Battle of Midway* plays its clip aspect-filled inside
+    the 3:4 card while focused; neighbouring cards stay on their covers. The
+    unplayable *Palette-Tech* card next to it shows no preview.
+  - Detail screen: title screen plus one screenshot render as a 4:3 strip under
+    the summary.
+  - Gameplay: Contra III boots in bsnes and the ScreenScraper bezel frames the
+    picture edge to edge with the game exactly inside its window; the black
+    pre-boot frame and the running game both sit correctly in it.
+- Pre-archive gates: `Scripts/verify-core-dsyms.sh --artifacts .build/cores`
+  reports 24 matching core dSYMs; `Scripts/test-core-dsym-pipeline.sh` passes.
+
+**Not verified:** anything the simulator cannot prove
+([`tvos-ui-learnings.md`](tvos-ui-learnings.md) §6) — that a fast Siri Remote
+swipe across a shelf stays smooth with the one-second video debounce, and audio
+session behaviour with a muted clip while the emulator's audio unit is idle.
+Both need a living-room pass on the paired Apple TV.
 
 ### Optional RomM 5.2 capabilities, build 36 (September 13, 2026)
 

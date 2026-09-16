@@ -74,6 +74,14 @@ rather than a path swap. Manuals are PDFs, which tvOS has no viewer for.
 
 **Verification** — see the build 39 entry under "Verification performed".
 
+**Shipped:** build `1.0 (39)`, commit `d4fc5f0`, archived for `generic/platform=tvOS`
+and uploaded on September 16, 2026 with `-exportArchive -allowProvisioningUpdates`:
+"Upload succeeded", `** EXPORT SUCCEEDED **`, no missing-dSYM or symbol-upload
+warning. `verify-core-dsyms.sh --archive` reported 24 core dSYMs plus the app dSYM,
+and the archive inventory carries the commit and all 25 submodule SHAs. It reaches
+the `Channel 3 Internal` group automatically; the external group still waits on the
+build 38 Beta App Review and the open release gates.
+
 ## Renamed to Channel 3 — September 14, 2026
 
 The project was renamed **twice** on September 14, 2026: first from `romm5` to

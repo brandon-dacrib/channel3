@@ -199,6 +199,56 @@ func drawGround(_ ctx: CGContext, _ W: CGFloat, _ H: CGFloat, grid: Bool = true)
     ctx.restoreGState()
 }
 
+
+// MARK: - Pixel wordmark
+//
+// romm.app sets its wordmark and headline in a bitmap face; that is where its
+// retro signal lives, not in its icon. Doing the same here puts the pixels in
+// the type — where Apple's icon language has no opinion — instead of in the app
+// icon, where blocky edges read as damage at 400x240.
+//
+// The glyphs are defined here rather than taken from a font, so the wordmark is
+// original work with no font-licensing question attached to a shipped asset.
+
+let pixelGlyphs: [Character: [String]] = [
+    "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10101", "10101", "10011", "10001"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+]
+
+/// Width the wordmark will occupy at a given pixel size.
+func pixelWordmarkWidth(_ text: String, pixel: CGFloat) -> CGFloat {
+    let advance = CGFloat(6)   // 5 wide plus one blank column
+    return (CGFloat(text.count) * advance - 1) * pixel
+}
+
+/// Draws `text` as bitmap glyphs with the baseline box starting at `origin`
+/// (bottom-left). Returns the width drawn.
+@discardableResult
+func drawPixelWordmark(_ ctx: CGContext, _ text: String, origin: CGPoint,
+                       pixel: CGFloat, color: CGColor) -> CGFloat {
+    ctx.setFillColor(color)
+    var penX = origin.x
+    for ch in text {
+        guard let rows = pixelGlyphs[ch] else { penX += 6 * pixel; continue }
+        for (r, row) in rows.enumerated() {
+            for (c, bit) in row.enumerated() where bit == "1" {
+                // Rows are top-down; the context is y-up.
+                ctx.fill(CGRect(x: penX + CGFloat(c) * pixel,
+                                y: origin.y + CGFloat(rows.count - 1 - r) * pixel,
+                                width: pixel, height: pixel))
+            }
+        }
+        penX += 6 * pixel
+    }
+    return penX - origin.x - pixel
+}
+
 /// Aspect ratio of the controller shell. Wide enough that the d-pad, both
 /// centre pills and both face buttons clear each other — at 2.05:1 three of the
 /// four gaps were effectively collisions.
@@ -296,6 +346,11 @@ func controllerBox(_ W: CGFloat, _ H: CGFloat, widthFraction: CGFloat) -> CGRect
 // MARK: - Outputs
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "./art"
+/// The wordmark is set in the bitmap face. romm.app does the same thing, and it
+/// is the right place for the retro signal: pixels in the type read as genre,
+/// where pixels in the app icon read as damage at 400x240 and fight Apple's icon
+/// language. Pass "avenir" to render the earlier proportional version instead.
+let usePixelWordmark = !(CommandLine.arguments.count > 2 && CommandLine.arguments[2] == "avenir")
 
 /// tvOS layered-icon background layer: opaque and full bleed, as tvOS requires.
 func makeBackgroundLayer(_ w: Int, _ h: Int, _ path: String) {
@@ -326,21 +381,31 @@ func makeTopShelf(_ w: Int, _ h: Int, _ path: String) {
 
     let ch = H * 0.46
     let cw = ch * shellAspect
-    let fontSize = H * 0.22
-    let font = CTFontCreateWithName("AvenirNext-DemiBold" as CFString, fontSize, nil)
-    let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(
-        nil, "CHANNEL 3" as CFString,
-        [kCTFontAttributeName: font,
-         kCTForegroundColorAttributeName: wordmark,
-         kCTKernAttributeName: fontSize * 0.08] as CFDictionary)!)
-    let bounds = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
-
     let gap = H * 0.10
-    let startX = (W - (cw + gap + bounds.width)) / 2
-    drawController(ctx, box: CGRect(x: startX, y: (H - ch) / 2, width: cw, height: ch))
-    ctx.textPosition = CGPoint(x: startX + cw + gap,
-                               y: H / 2 - bounds.height / 2 - bounds.minY)
-    CTLineDraw(line, ctx)
+
+    if usePixelWordmark {
+        let pixel = (H * 0.14) / 7          // glyphs are 7 pixels tall
+        let textW = pixelWordmarkWidth("CHANNEL 3", pixel: pixel)
+        let startX = (W - (cw + gap + textW)) / 2
+        drawController(ctx, box: CGRect(x: startX, y: (H - ch) / 2, width: cw, height: ch))
+        drawPixelWordmark(ctx, "CHANNEL 3",
+                          origin: CGPoint(x: startX + cw + gap, y: H / 2 - pixel * 3.5),
+                          pixel: pixel, color: wordmark)
+    } else {
+        let fontSize = H * 0.22
+        let font = CTFontCreateWithName("AvenirNext-DemiBold" as CFString, fontSize, nil)
+        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(
+            nil, "CHANNEL 3" as CFString,
+            [kCTFontAttributeName: font,
+             kCTForegroundColorAttributeName: wordmark,
+             kCTKernAttributeName: fontSize * 0.08] as CFDictionary)!)
+        let bounds = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
+        let startX = (W - (cw + gap + bounds.width)) / 2
+        drawController(ctx, box: CGRect(x: startX, y: (H - ch) / 2, width: cw, height: ch))
+        ctx.textPosition = CGPoint(x: startX + cw + gap,
+                                   y: H / 2 - bounds.height / 2 - bounds.minY)
+        CTLineDraw(line, ctx)
+    }
     write(ctx, to: path)
 }
 

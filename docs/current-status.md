@@ -104,6 +104,14 @@ of the short-lived Bezel mark: ground `#121A2B` → `#04060B` with a `#2B7CF0` l
 shell `#4C8BF5` → `#1E4FB8`, d-pad `#FFFFFF` → `#F2F7FF`, Select/Start `#123A86`,
 face buttons `#BFE4FF` and `#8FD8FF`.
 
+**The wordmark is a bitmap face**, used on the top shelf banner. romm.app does
+the same, and it is the right place for the retro signal: pixels in the type read
+as genre, where pixels in the app icon read as damage at 400×240 and fight
+Apple's icon language. The glyphs are defined in `Scripts/make-brand-art.swift`
+rather than taken from a font, so the wordmark is original work with no
+font-licensing question attached to a shipped asset. `swift Scripts/make-brand-art.swift <dir> avenir`
+renders the earlier proportional version for comparison.
+
 **The in-app mark is a rounded tile**, not a bare controller. At 2.30:1 the
 controller on a square canvas would render as a thin strip; the tile keeps it
 legible at the 58pt and 86pt sizes `LibraryView` and `ServerConnectionView`

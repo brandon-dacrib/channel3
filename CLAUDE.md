@@ -6,17 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Channel 3 is a native Apple TV (tvOS) emulation frontend for a paired [RomM](https://romm.app) 5 server. Apple TV is the only supported platform — the former iOS/iPadOS shell target was removed during the September 14, 2026 renames (romm5 -> Bezel -> Channel 3; Bezel was dropped the same day over a trademark conflict, see `docs/legal/trademark.md` §3.1). Games run through bundled, source-built libretro cores; the app never bundles ROM images or downloads executable cores at runtime. Licensed AGPL-3.0-only.
 
-Requires Xcode 16.4+ with the tvOS 18 SDK. CI (`.github/workflows/tvos.yml`) pins Xcode 16.4 (16F6) on macos-15 exactly.
-
 ## Commands
 
 ```bash
 # Fastest test loop — shared package unit tests (XCTest + Swift Testing)
 swift test --package-path Packages/Channel3Shared
-
-# Single test target/case
-swift test --package-path Packages/Channel3Shared --filter ServerOriginTests
-swift test --package-path Packages/Channel3Shared --filter RomMServerClientTests/testHeartbeat
 
 # Full CI build: builds Gambatte core, tvOS Release device build, and the tvOS
 # simulator Debug build + app tests (all unsigned)
@@ -55,9 +49,7 @@ One app target over one local Swift package:
 
 - **`Channel3/`** — the tvOS app: server setup/discovery, device pairing (QR/short code), the ten-foot library UI, controller routing and settings, gameplay. tvOS input ownership goes through a root `GCEventViewController`: gameplay uses direct Game Controller input; library/settings use normal tvOS focus routing. The app owns exactly one `ControllerInputProvider` for its process lifetime (multiple instances silently overwrite `GCExtendedGamepad.valueChangedHandler`).
 - **`Packages/Channel3Shared/`** — three library products plus C shims:
-  - `Channel3Domain` — models, `ServerOrigin` URL normalization.
   - `Channel3API` — RomM 5 client: `/api/heartbeat` validation, device authorization (`/api/auth/device/init` + `/token` polling), library/search endpoints, and local server discovery. Discovery expands the single-label host `romm` via the system DHCP DNS search domains (`DNSResolverC` C target, links `libresolv`) — see `docs/server-discovery.md`.
-  - `EmulatorKit` — the shared libretro frontend (`LibretroSession`, audio player, input provider) over the `LibretroHostC` shim.
 
 ### Layering rules (from `docs/coordination.md` — binding)
 
@@ -100,5 +92,5 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 ## Testing environment notes
 
 - Manual/simulator verification targets Apple TV 4K (3rd generation). A simulator build is not a substitute for real-hardware validation of controller routing, audio timing, or lifecycle.
-- On-device core testing is a supported workflow. Run the bundled-core smoke suite on the paired Apple TV 4K ("Living Room", `2689CF01-CD58-5851-8F83-F68421C44B03`) with `Scripts/test-tvos-device-cores.sh` (set `TVOS_DEVICE_ID`; narrow with `TVOS_CORE_TEST_SELECTION`). A plain `xcodebuild test` cannot install on the device for this project — the script builds, rewrites the EmulatorKit package framework's colliding bundle id, adds the missing `@executable_path/Frameworks` rpath, re-signs, then installs alongside the TestFlight app under `games.channel3.atv.coretest`. Prefer the simulator for routine work; use the device to qualify cores and reproduce hardware-only faults.
+- On-device core testing is a supported workflow. Run the bundled-core smoke suite on the paired Apple TV 4K ("Living Room", `2689CF01-CD58-5851-8F83-F68421C44B03`) with `Scripts/test-tvos-device-cores.sh` (set `TVOS_DEVICE_ID`; narrow with `TVOS_CORE_TEST_SELECTION`). Prefer the simulator for routine work; use the device to qualify cores and reproduce hardware-only faults.
 - ROM content is never bundled or committed (including into tests). On-device tests use content-free probes; anything needing real ROM content pulls it from the paired RomM server at runtime, exactly as the app does.

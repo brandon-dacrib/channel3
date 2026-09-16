@@ -10,6 +10,7 @@ struct LegalView: View {
         List {
             Section("Privacy") {
                 Toggle("Share anonymous usage", isOn: $analytics.isEnabled)
+                    .tint(BrandPalette.accent)
                     .accessibilityIdentifier("share-anonymous-usage")
                     .focused($focusedItem, equals: "sharing")
                 Text("Off by default. If enabled, Aptabase receives app activity, emulator identifiers, coarse error outcomes, and device/OS context. No game titles, server addresses, or credentials are included. Turning this off stops new events; events already queued may finish sending.")

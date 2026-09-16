@@ -45,9 +45,9 @@ struct ControllerSettingsView: View {
 
     private var pageBackground: some View {
         ZStack {
-            Color(red: 0.025, green: 0.022, blue: 0.045)
+            BrandPalette.background
             RadialGradient(
-                colors: [.purple.opacity(0.28), .clear],
+                colors: [BrandPalette.glow.opacity(0.28), .clear],
                 center: .topLeading,
                 startRadius: 60,
                 endRadius: 1_100
@@ -61,8 +61,8 @@ struct ControllerSettingsView: View {
             Image(systemName: "gamecontroller.fill")
                 .font(.system(size: 45, weight: .semibold))
                 .frame(width: 88, height: 88)
-                .foregroundStyle(.purple)
-                .background(.purple.opacity(0.2), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .foregroundStyle(BrandPalette.highlight)
+                .background(BrandPalette.accent.opacity(0.2), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Controller Settings")
@@ -76,7 +76,7 @@ struct ControllerSettingsView: View {
 
             HStack(spacing: 13) {
                 Image(systemName: controllerInput.controllerNames.isEmpty ? "gamecontroller" : "checkmark.circle.fill")
-                    .foregroundStyle(controllerInput.controllerNames.isEmpty ? Color.white.opacity(0.55) : Color.purple)
+                    .foregroundStyle(controllerInput.controllerNames.isEmpty ? Color.white.opacity(0.55) : BrandPalette.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(controllerInput.controllerNames.isEmpty ? "No controller" : "\(controllerInput.controllerNames.count) connected")
                         .font(.headline)
@@ -232,7 +232,7 @@ struct ControllerSettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .tint(.purple)
+                .tint(BrandPalette.accent)
             }
         }
     }

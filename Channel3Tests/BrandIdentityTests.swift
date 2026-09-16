@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 @testable import Channel3
 import XCTest
 
@@ -10,6 +12,25 @@ import XCTest
 /// A silent revert to a former name is exactly the regression this catches —
 /// see `docs/legal/trademark.md`.
 final class BrandIdentityTests: XCTestCase {
+    func testPaletteMatchesTheChannel3BrandArtwork() {
+        let colors: [(Color, UInt32)] = [
+            (BrandPalette.accent, 0x4C8BF5),
+            (BrandPalette.accentDeep, 0x1E4FB8),
+            (BrandPalette.highlight, 0xBFE4FF),
+            (BrandPalette.groundTop, 0x121A2B),
+            (BrandPalette.groundBottom, 0x04060B),
+            (BrandPalette.glow, 0x2B7CF0)
+        ]
+        for (color, hex) in colors {
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            XCTAssertTrue(UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            XCTAssertEqual(red, CGFloat((hex >> 16) & 0xFF) / 255, accuracy: 0.001)
+            XCTAssertEqual(green, CGFloat((hex >> 8) & 0xFF) / 255, accuracy: 0.001)
+            XCTAssertEqual(blue, CGFloat(hex & 0xFF) / 255, accuracy: 0.001)
+            XCTAssertEqual(alpha, 1, accuracy: 0.001)
+        }
+    }
+
     /// Resolved from a type in the app target so this reads the app bundle
     /// rather than the test bundle.
     private var appBundle: Bundle { Bundle(for: KeychainCredentialStore.self) }

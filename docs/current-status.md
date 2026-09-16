@@ -56,6 +56,24 @@ iOS spec handling in `Scripts/bump-build-number.sh` (including its now-meaningle
 
 ## Original brand art — September 14, 2026
 
+### Application palette follow-through — September 15, 2026
+
+The tvOS interface now uses `BrandPalette`, sourced from the controller art:
+blue `#4C8BF5` / `#1E4FB8`, highlight `#BFE4FF`, navy `#121A2B` / `#04060B`,
+and glow `#2B7CF0`. Library and controller backgrounds, sidebar selection,
+onboarding artwork, pairing panels, settings accents, and missing-artwork
+placeholders use these shared colors. Privacy toggles use the same blue tint;
+system button styles keep their legible default labels. Success, warning, and destructive-action colors retain their
+semantic meanings. `BrandIdentityTests` pins the palette to the artwork values.
+
+The website uses the same palette and refreshed simulator captures. Build 38
+is retained as instructed by `docs/release-workflow.md`; internal TestFlight
+still requires the new signing setup and App Store Connect record.
+
+Verified with a signed Debug simulator build and the `BrandIdentityTests`
+suite on Apple TV 4K (3rd generation), tvOS 26.5. All six identity/palette tests
+pass. Website CSS builds, theme-cycle checks, and all 13 redirect cases pass.
+
 RomM's isotipo and everything derived from it were removed and replaced with
 original Channel 3 art. `Channel3/Assets.xcassets/RommIsotipo.imageset` is deleted;
 `Channel3Mark.imageset` replaces it, and `LibraryView.swift` and

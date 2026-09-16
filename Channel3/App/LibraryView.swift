@@ -419,9 +419,9 @@ struct LibraryView: View {
 
     private var libraryBackground: some View {
         ZStack {
-            Color(red: 0.025, green: 0.022, blue: 0.045)
+            BrandPalette.background
             RadialGradient(
-                colors: [.purple.opacity(0.25), .clear],
+                colors: [BrandPalette.glow.opacity(0.25), .clear],
                 center: .topLeading,
                 startRadius: 40,
                 endRadius: 900
@@ -462,7 +462,7 @@ struct LibraryView: View {
                     .padding(.vertical, 16)
                     .foregroundStyle(destination == item ? .white : .secondary)
                     .background(
-                        destination == item ? .purple.opacity(0.42) : .clear,
+                        destination == item ? BrandPalette.accentDeep.opacity(0.65) : .clear,
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                     )
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -606,7 +606,7 @@ struct LibraryView: View {
             HStack(spacing: 42) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 32, style: .continuous)
-                        .fill(.purple.gradient)
+                        .fill(BrandPalette.accentGradient)
                     Image(systemName: connection.connectedHeartbeat == nil ? "server.rack" : "qrcode")
                         .font(.system(size: 100, weight: .semibold))
                 }
@@ -918,7 +918,7 @@ struct LibraryView: View {
 
                 SettingsRow(
                     icon: "server.rack",
-                    color: .purple,
+                    color: BrandPalette.accent,
                     title: connection.isPaired ? "RomM library connected" : "Connect and pair RomM",
                     subtitle: connection.connectedHeartbeat?.origin.description ?? "Add your RomM 5 server"
                 ) { showingServerConnection = true }
@@ -926,7 +926,7 @@ struct LibraryView: View {
 
                 SettingsRow(
                     icon: "gamecontroller.fill",
-                    color: .blue,
+                    color: BrandPalette.accent,
                     title: "Controller Mapping",
                     subtitle: "Configure Start, Select, and inspect controller input"
                 ) { showingControllerSettings = true }
@@ -2307,7 +2307,7 @@ private struct RomMArtwork: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [.purple.opacity(0.32), .blue.opacity(0.12)],
+                colors: [BrandPalette.accent.opacity(0.32), BrandPalette.accentDeep.opacity(0.12)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

@@ -19,12 +19,8 @@ struct ServerConnectionView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.055, green: 0.045, blue: 0.09), .black],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            BrandPalette.background
+                .ignoresSafeArea()
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -201,10 +197,10 @@ struct ServerConnectionView: View {
                 }
             }
             .padding(34)
-            .background(.purple.opacity(0.13), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .background(BrandPalette.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .stroke(.purple.opacity(0.28), lineWidth: 1)
+                    .stroke(BrandPalette.accent.opacity(0.28), lineWidth: 1)
             }
         }
     }

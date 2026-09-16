@@ -20,6 +20,37 @@ next steps, see [`docs/current-status.md`](docs/current-status.md).
 The server connection discovery design and verified DHCP/TLS behavior are documented in
 [`docs/server-discovery.md`](docs/server-discovery.md).
 
+## App Review server
+
+A temporary, public RomM 5 server for Apple App Review, filled with homebrew and
+public-domain titles only. Use these values in the App Review notes in App Store
+Connect (the notes are still a **[DECISION NEEDED]** in
+[`docs/legal/app-store-submission-pack.md`](docs/legal/app-store-submission-pack.md) §9–10).
+
+| | |
+| --- | --- |
+| Status | **Up** since 2026-09-16 (no ROMs uploaded yet) |
+| Server URL | `https://channel3-review.longhair-tet.ts.net` |
+| Reviewer username | `appreview` |
+| Reviewer password | `F3fAGufdqA6jQh9Ye9l3` |
+| RomM version | 5.2.0 |
+
+The reviewer account is a non-admin RomM user. To pair: enter the server URL in
+Channel 3; the Apple TV shows a short code (and QR). In a browser, open
+`https://channel3-review.longhair-tet.ts.net/pair/device`, sign in as `appreview`,
+and approve the code. Codes expire after 10 minutes. Device authorization was
+verified against this server on 2026-09-16; full pairing on a real Apple TV has not
+been done yet.
+
+Stand-up, account bootstrap, and tear-down steps are maintained in
+`my-infra/talos-clusters/dacrib0/apps/channel3-review/romm/README.md`. If the
+server is torn down or rebuilt, update this table: a rebuild generates a new
+password.
+
+> **Remove the password before this repository goes public.** It's a live login
+> to an internet-facing server. The authoritative copy is the
+> `reviewer-password` key in the `romm-review-secrets` Kubernetes Secret.
+
 ## License and attribution
 
 Channel 3 is licensed under `AGPL-3.0-only`; see [`LICENSE`](LICENSE). The app icon,

@@ -19,9 +19,9 @@ retrieved **July 31, 2026** and must be re-verified on submission day.
 
 | Field | Value | Notes |
 | --- | --- | --- |
-| App Name (30 char max) | `Channel 3` | 9 characters (verified). Availability of the bare string in App Store Connect is **untested** — `Channel 3 Gaming` and `Channel3` already exist as app names. Clearance status in [`trademark.md`](trademark.md) §3.1 |
+| App Name (30 char max) | `Channel 3 for RomM` | 18 characters. **Record created September 16, 2026** (App Store Connect app `6812823444`). The bare `Channel 3` was rejected on create — *"The app name you entered is already being used"* — and the maintainer chose `Channel 3 for RomM`. **This puts the RomM mark in the app name, which the positioning note below and Guideline 5.2.1 advise against;** counsel should review it before external TestFlight or App Store submission. The name stays editable on each new version until review, unlike the bundle ID. The on-device display name is still `Channel 3`. Clearance status in [`trademark.md`](trademark.md) §3.1 |
 | Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters (verified, 1 to spare). "RomM" here is nominative fair use — a factual statement of what the app connects to, which is exactly the use the rebrand preserved |
-| Bundle ID | `games.channel3.atv` | **Immutable once the record ships.** Reverse-DNS of `channel3.games`, which is **not registered yet** (G21). Settle the name question (G20) before creating the record — it freezes the name and this identifier together |
+| Bundle ID | `games.channel3.atv` | **Now permanent:** the App ID was registered and the record created on September 16, 2026. Reverse-DNS of `channel3.games`, which is **not registered yet** (G21) |
 | SKU | `CHANNEL3-TVOS-001` | Internal only, never shown |
 | Primary language | English (U.S.) | |
 | Primary category | Entertainment | See §1.1 |
@@ -86,12 +86,14 @@ description now opens on a benefit rather than on the previous definitional
 "Channel 3 is an independent native client for a RomM 5 server that you operate."
 The compliance language is all still present and unchanged in substance; it has
 simply moved below the features, where it informs rather than greets. RomM is
-named descriptively throughout and never in the app name, which is nominative
-fair use and carries none of the Guideline 5.2.1 exposure that putting the mark
-in the name would.
+named descriptively throughout. It was meant to stay out of the app name, which is
+nominative fair use and carries none of the Guideline 5.2.1 exposure that putting
+the mark in the name would — but `Channel 3` was taken in App Store Connect, and the
+record was created as `Channel 3 for RomM` (see §1). With RomM now in both the name
+and the subtitle, revisit the subtitle before submission.
 
 **Counts verified September 16, 2026:** description 1,620/4,000, promotional text
-122/170, subtitle 29/30, app name 9/30, keywords 90/100.
+122/170, subtitle 29/30, app name 9/30 (now 18/30 as `Channel 3 for RomM`), keywords 90/100.
 
 **Claims deliberately excluded** until a cleared binary verifies them: a specific count
 of supported systems (the number changes with clearance), persistent iOS downloads,

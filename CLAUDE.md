@@ -23,7 +23,7 @@ swift test --package-path Packages/Channel3Shared --filter RomMServerClientTests
 bash Scripts/ci-build.sh
 
 # tvOS app/UI tests directly
-xcodebuild -project Channel3.xcodeproj -scheme Channel 3 -configuration Debug \
+xcodebuild -project Channel3.xcodeproj -scheme Channel3 -configuration Debug \
   -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest' \
   CODE_SIGNING_ALLOWED=NO test
 # Add -only-testing:Channel3UITests/GameplayFullscreenUITests for a single test class

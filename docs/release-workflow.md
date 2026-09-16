@@ -1,57 +1,45 @@
 # Fix completion and internal TestFlight workflow
 
-> ## BLOCKED: the checklist below assumes an App Store Connect record that no longer exists
+> ## New App Store Connect record, September 16, 2026
 >
 > The September 14, 2026 renames changed the bundle identifier from
 > `games.romm.romm5` to **`games.channel3.atv`**. Apple never allows a bundle
-> identifier to change on an existing app record, so **builds cannot be uploaded
-> until a new record is created.** Build 37 and the entire internal/external
-> TestFlight history stay with the old record. Local `main` is at build 38, which
-> has never been uploaded, so 38 is still available — do not bump past it.
+> identifier to change on an existing app record, so a new record was required.
+> Build 37 and the entire internal/external TestFlight history stay with the old
+> `romm5` record; build 38 is the first build on the new one.
 >
-> One-time setup, in this order. Every step needs the maintainer's Apple ID; none
-> of it can be automated from a session.
+> **Done September 16, 2026:**
 >
-> **Verified blocker, September 15, 2026: App Store Connect will not open the New
-> App dialog.** The ⊕ control was pressed three ways — synthetic pointer events,
-> a real OS-level click, and `AXPress` through the accessibility API, which
-> resolved `button New App of … window App Store Connect` — and none produced a
-> dialog, sheet, or form field. The only stated cause on the page is the banner:
-> *"The Apple Developer Program License Agreement has been updated… In order to
-> update your existing apps and submit new apps, the Account Holder must review
-> and accept the updated agreement."* A second banner requires Digital Services
-> Act **trader status** before new apps or updates can be distributed in the EU.
-> Both need the Account Holder; neither can be done from a session, and accepting
-> a legal agreement on the maintainer's behalf would not be appropriate even if it
-> could.
+> - The Account Holder accepted the updated Apple Developer Program License
+>   Agreement. That banner was what disabled the New App dialog on September 15.
+> - Registered the explicit App ID `games.channel3.atv` (description `Channel 3`,
+>   no capabilities — the app has no entitlements file). **The September 15 note
+>   that it was already registered was wrong:** it did not appear in the
+>   Identifiers list or the New App bundle-ID menu until registered by hand.
+> - Created the record: tvOS, English (U.S.), SKU `CHANNEL3-TVOS-001`, Full Access,
+>   App Store Connect app ID **`6812823444`**. **Name `Channel 3 for RomM`:** the
+>   bare `Channel 3` was rejected as *"already being used"*. See
+>   [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §1
+>   for why a RomM-bearing name needs counsel review before external distribution.
+> - Created in the maintainer's knowledge that counsel has not signed off on G20
+>   ([`legal/trademark.md`](legal/trademark.md) §3.1). The bundle identifier is now
+>   permanent; the store name can still change on a later version.
 >
-> 1. **Settle the name (G20).** Creating the record freezes the name *and*
->    `games.channel3.atv` together, permanently. Two names were already burned by
->    adopting before searching. See [`legal/trademark.md`](legal/trademark.md) §3.1
->    — the USPTO record is verified and favourable, but counsel has not signed off
->    on Channel 3 Entertainment Inc.'s common-law use.
-> 2. **Mint an Apple Distribution certificate.** As of September 15, 2026 this Mac
->    has only an *Apple Development* identity
->    (`Apple Development: brandon@dacrib.net (85HP3CQMRW)`) and **zero provisioning
->    profiles**, so `-exportArchive` cannot sign for the App Store. Sign in to
->    Xcode → Settings → Accounts with the team `CSDN779BKK` Apple ID and let it
->    create the distribution certificate; 2FA makes this interactive by definition.
-> 3. **Register the App ID** `games.channel3.atv`. Xcode's automatic signing will
->    create it on the first signed archive once the account is present, or do it at
->    developer.apple.com → Identifiers.
-> 4. **Create the App Store Connect record.** Name `Channel 3`, primary language
->    English (U.S.), SKU `CHANNEL3-TVOS-001`, bundle ID `games.channel3.atv`. All
->    the field values are drafted in
->    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §1–2
->    with character counts already verified. **The bare app name `Channel 3` is
->    untested for availability** — `Channel 3 Gaming` and `Channel3` already exist
->    as App Store app names, so have a qualified fallback ready.
-> 5. **Capture the public TestFlight link** once external testing is enabled. App
+> - **Uploaded build 38** (`1.0 (38)`, commit `f56937a`) at 14:18 EDT with
+>   `-exportArchive -allowProvisioningUpdates`: "Upload succeeded", export
+>   succeeded. The archive carried 24 core frameworks and 25 dSYMs. It still has
+>   to finish App Store Connect processing and be assigned to the internal group.
+>
+> **Still open:**
+>
+> 1. **Digital Services Act trader status** must be provided by the Account Holder
+>    before EU distribution. It does not block internal TestFlight.
+> 2. **Capture the public TestFlight link** once external testing is enabled. App
 >    Store Connect generates it at TestFlight → the external group → Public Link.
->    It is needed for the channel3.games site, so record it in
+>    Record it in
 >    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.4
->    next to the other published URLs rather than leaving it only in the console.
-> 6. **Re-pair the test devices.** The new bundle identifier gets its own
+>    for the channel3.games site rather than leaving it only in the console.
+> 3. **Re-pair the test devices.** The new bundle identifier gets its own
 >    container, so the Keychain device token and saved controller mappings from the
 >    old app are unreachable. Every tester starts from pairing again.
 >
@@ -59,12 +47,10 @@
 > (G21) — the Support URL and Privacy Policy URL are required fields and are
 > currently dead links. Internal TestFlight does not need them.
 >
-> **Already verified on build 38, so steps 2–4 are the only gap to an upload:** the
-> unsigned Release archive succeeds and reports `games.channel3.atv`, `1.0 (38)`,
-> with 24 core frameworks, the `Legal/` payload, and 25 dSYMs; both pre-archive
-> dSYM gates pass; and the full test suite is green. `.build/ExportOptions.plist`
-> needs no change — it signs automatically against team `CSDN779BKK` and names no
-> bundle identifier.
+> This Mac has no local Apple Distribution certificate. `-exportArchive` with
+> `-allowProvisioningUpdates` signs through the logged-in Xcode account instead.
+> `.build/ExportOptions.plist` needs no change — it signs automatically against
+> team `CSDN779BKK` and names no bundle identifier.
 
 Every fix is complete only after its code, regression coverage, documentation,
 Git history, and internal TestFlight build agree. A user may explicitly opt out

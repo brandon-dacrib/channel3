@@ -28,7 +28,7 @@ specifier` even while the Apple TV is awake and connected. List the identifiers
 `xcodebuild` will actually accept with:
 
 ```bash
-xcodebuild -project Channel3.xcodeproj -scheme Channel 3 -showdestinations
+xcodebuild -project Channel3.xcodeproj -scheme Channel3 -showdestinations
 ```
 
 If a run reports the destination as `unavailable`, the Apple TV has slept — wake
@@ -89,7 +89,7 @@ These are different discovery mechanisms and they disagree regularly. This is
 the check that matters, because the script uses `xcodebuild`:
 
 ```bash
-xcodebuild -project Channel3.xcodeproj -scheme Channel 3 -showdestinations \
+xcodebuild -project Channel3.xcodeproj -scheme Channel3 -showdestinations \
   | grep "$TVOS_DEVICE_ID"
 ```
 

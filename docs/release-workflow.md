@@ -48,16 +48,15 @@
 > - **EU Digital Services Act trader status.** The account was briefly recorded as
 >   a **non-trader** by mistake. The trader form was then completed with the
 >   account address, `+1 646-215-1686`, and `support@channel3.games` (forwarded by
->   Cloudflare Email Routing), and the email code verified. **Still pending:** Apple
->   asks for a *Name Identification Document* (a business or court document
->   confirming the name) that the Account Holder must upload. Until it is
->   accepted, the app-level status may still read non-trader.
+>   Cloudflare Email Routing), and the email code verified. The Account Holder
+>   uploaded the requested name identification documents the same day; Apple's
+>   verification of them is pending.
 >
 > **Still open:**
 >
-> 1. **Upload the DSA name identification document** (Business → Complete Compliance
->    Requirements), then confirm App Information → Digital Services Act no longer
->    says non-trader.
+> 1. **Confirm DSA trader verification.** The documents are uploaded. Once Apple
+>    accepts them, App Information → Digital Services Act should no longer say
+>    non-trader.
 > 2. **Beta App Review for build 38.** Reviewers have no demo RomM server (see
 >    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §9);
 >    if Apple asks for access, that is the gap.

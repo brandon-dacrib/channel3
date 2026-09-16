@@ -310,6 +310,41 @@ final class ROMDetailSelectionTests: XCTestCase {
         XCTAssertEqual(platformSupport(for: platform), .supported(.gambatte))
     }
 
+    // MARK: - Library visibility
+
+    /// Since build 43 the library shows only what this build can play, so a
+    /// platform whose core is deliberately unbundled (Sega 32X), needs firmware
+    /// (ColecoVision), or has no core in RomM's catalogue (ScummVM) is absent
+    /// rather than shaded.
+    func testLibraryHidesEveryPlatformThisBuildCannotPlay() throws {
+        let platforms = try [
+            ("gb", "Game Boy"), ("sega32", "Sega 32X"), ("colecovision", "ColecoVision"),
+            ("scummvm", "ScummVM"), ("atari7800", "Atari 7800"), ("n64", "Nintendo 64"),
+        ].enumerated().map { index, entry in
+            try JSONDecoder().decode(RomMPlatform.self, from: Data("""
+            {"id":\(index + 1),"slug":"\(entry.0)","name":"\(entry.1)","rom_count":1}
+            """.utf8))
+        }
+
+        XCTAssertEqual(playablePlatforms(platforms).map(\.slug), ["gb", "atari7800"])
+        // The test bundle carries no cores, so nothing is playable there.
+        XCTAssertTrue(playablePlatforms(platforms, in: Bundle(for: ROMDetailSelectionTests.self)).isEmpty)
+    }
+
+    func testLibraryHidesGamesFromPlatformsItCannotPlay() throws {
+        let games = try [
+            (1, "gb"), (2, "sega32"), (3, "gb"), (4, "colecovision"), (5, "scummvm"), (6, "jaguar"),
+        ].map { id, slug in
+            try JSONDecoder().decode(RomMGame.self, from: Data("""
+            {"id":\(id),"name":"Game \(id)","fs_name_no_tags":"game\(id)","platform_slug":"\(slug)",
+             "platform_display_name":"\(slug)","created_at":"2026-01-01T00:00:00Z","files":[]}
+            """.utf8))
+        }
+
+        XCTAssertEqual(playableGames(games).map(\.id), [1, 3, 6])
+        XCTAssertTrue(playableGames(games, in: Bundle(for: ROMDetailSelectionTests.self)).isEmpty)
+    }
+
     // MARK: - Last played
 
     func testLastPlayedReadsBothTimestampShapesRomMSends() {

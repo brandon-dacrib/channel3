@@ -531,13 +531,14 @@ struct LibraryView: View {
                     onboardingHero
                 } else {
                     libraryStatus
-                    if let featured = connection.continuePlaying.first ?? connection.recentlyAdded.first {
+                    if let featured = playableGames(connection.continuePlaying).first
+                        ?? playableGames(connection.recentlyAdded).first {
                         featuredHero(featured)
                     }
                     surpriseMeButton
-                    gameShelf("Continue Playing", games: connection.continuePlaying)
-                    gameShelf("Recently Added", games: connection.recentlyAdded)
-                    gameShelf("Favorites", games: connection.favorites)
+                    gameShelf("Continue Playing", games: playableGames(connection.continuePlaying))
+                    gameShelf("Recently Added", games: playableGames(connection.recentlyAdded))
+                    gameShelf("Favorites", games: playableGames(connection.favorites))
                     platformShelf
                     collectionShelf
                 }
@@ -725,14 +726,19 @@ struct LibraryView: View {
         }
     }
 
+    /// Only platforms this build can play; see `playablePlatforms(_:)`.
+    private var visiblePlatforms: [RomMPlatform] {
+        playablePlatforms(connection.platforms)
+    }
+
     @ViewBuilder
     private var platformShelf: some View {
-        if !connection.platforms.isEmpty {
+        if !visiblePlatforms.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Platforms").font(.title2.bold())
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 22) {
-                        ForEach(connection.platforms.prefix(12)) { platform in
+                        ForEach(visiblePlatforms.prefix(12)) { platform in
                             PlatformCard(
                                 platform: platform,
                                 support: platformSupport(for: platform)
@@ -788,11 +794,11 @@ struct LibraryView: View {
                     )
                 } else {
                     sectionHeader("Platforms", subtitle: "Browse your library by system")
-                    if connection.platforms.isEmpty {
+                    if visiblePlatforms.isEmpty {
                         librarySectionPlaceholder(section: "platforms")
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 26)], spacing: 26) {
-                            ForEach(connection.platforms) { platform in
+                            ForEach(visiblePlatforms) { platform in
                                 PlatformCard(
                                     platform: platform,
                                     support: platformSupport(for: platform)
@@ -877,16 +883,20 @@ struct LibraryView: View {
         .onAppear { searchFieldFocused = true }
     }
 
+    private var visibleSearchResults: [RomMGame] {
+        playableGames(connection.searchResults)
+    }
+
     private var searchResultsArea: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
-                if connection.searchResults.isEmpty {
+                if visibleSearchResults.isEmpty {
                     searchPlaceholder
                 } else {
                     Text(searchResultSummary)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    gameGrid(connection.searchResults)
+                    gameGrid(visibleSearchResults)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -895,7 +905,7 @@ struct LibraryView: View {
     }
 
     private var searchResultSummary: String {
-        let count = connection.searchResults.count
+        let count = visibleSearchResults.count
         return count == 1 ? "1 game" : "\(count) games"
     }
 
@@ -995,9 +1005,11 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func browseContent(hero: RomMGame? = nil, retry: @escaping () -> Void) -> some View {
+        let results = playableGames(connection.browseResults)
+        let hero = hero.flatMap { playableGames([$0]).first }
         switch libraryBrowsePresentation(
             state: connection.browseState,
-            hasResults: !connection.browseResults.isEmpty
+            hasResults: !results.isEmpty
         ) {
         case .loading:
             HStack(spacing: 18) {
@@ -1009,7 +1021,7 @@ struct LibraryView: View {
             if let hero {
                 featuredHero(hero)
             }
-            gameGrid(connection.browseResults)
+            gameGrid(results)
         case .empty:
             ContentUnavailableView(
                 "No games found",
@@ -1059,13 +1071,15 @@ struct LibraryView: View {
 /// Whether this build can actually play a RomM platform, and why not when it
 /// cannot.
 ///
-/// The library shows every platform RomM reports rather than filtering the
-/// unplayable ones out: a hidden platform is indistinguishable from a library
-/// that failed to load, and it leaves the user hunting for games that are
-/// plainly on their server. An unplayable platform therefore stays visible but
-/// shaded and unfocusable, with the reason printed on the card — the
-/// explanation has to be readable *without* selecting, because selecting is
-/// exactly what is being denied.
+/// Since build 43 the library shows only what this build can play: platforms
+/// and games whose support is not `.supported` are filtered out of every shelf,
+/// grid, hero, and search result by `playablePlatforms(_:)` /
+/// `playableGames(_:)`. Builds 32–42 showed them shaded and unfocusable with
+/// the reason on the card; the maintainer reversed that on September 16, 2026,
+/// so a system Channel 3 cannot run is simply absent. The unplayable cases and
+/// their explanations remain for the ROM detail screen and the launch guard,
+/// which can still be reached with a game the filter never saw (a deep link,
+/// a stale navigation state, a server that changed under the app).
 public enum PlatformSupport: Equatable {
     /// A qualified core for this platform ships in this build.
     case supported(BundledLibretroCore)
@@ -1149,6 +1163,27 @@ public func platformSupport(
         if byFileSystemSlug.core != nil { return byFileSystemSlug }
     }
     return bySlug
+}
+
+/// The platforms the library shows: only those a bundled, licensed core can
+/// play in this build. Anything else — a core deliberately not bundled, a core
+/// that needs firmware Channel 3 does not ship, or a platform RomM's catalogue
+/// has no core for — is left out entirely rather than shown shaded.
+public func playablePlatforms(_ platforms: [RomMPlatform], in bundle: Bundle = .main) -> [RomMPlatform] {
+    platforms.filter { platformSupport(for: $0, in: bundle).isPlayable }
+}
+
+/// The games the library shows, by the same rule as `playablePlatforms(_:)`.
+/// Support is resolved once per distinct slug: `isAvailable(in:)` is a file
+/// stat, and a browse page can hold hundreds of games from one platform.
+public func playableGames(_ games: [RomMGame], in bundle: Bundle = .main) -> [RomMGame] {
+    var playableBySlug: [String: Bool] = [:]
+    return games.filter { game in
+        if let known = playableBySlug[game.platformSlug] { return known }
+        let playable = platformSupport(forRomMPlatformSlug: game.platformSlug, in: bundle).isPlayable
+        playableBySlug[game.platformSlug] = playable
+        return playable
+    }
 }
 
 /// Orders a RomM entry's files by how likely each is to be the one to boot,

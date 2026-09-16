@@ -241,10 +241,14 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
         randomPickState = .picking
         do {
+            // Restrict the draw to platforms this build can play, so the dice
+            // never land on a system the library itself does not show. An empty
+            // list means "any platform" to RomM, which is right while the
+            // platform list has not loaded yet.
             guard let pick = try await libraryService.randomGame(
                 origin: origin,
                 accessToken: session.accessToken,
-                platformIDs: [],
+                platformIDs: playablePlatforms(platforms).map(\.id),
                 collectionID: nil
             ) else {
                 randomPickState = .failed("There are no games in your library yet.")

@@ -4,6 +4,37 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Unplayable systems are hidden, not shaded — build 43 (September 16, 2026)
+
+Following the build 42 slug audit, the maintainer decided that a system Channel 3
+cannot run should not appear on the Apple TV at all. Builds 32–42 listed every
+platform the server reported and shaded the unplayable ones with a reason
+(recorded in `coordination.md`, July 25, 2026); that decision is reversed.
+
+**What changed.** `playablePlatforms(_:)` and `playableGames(_:)` in
+`LibraryView.swift` keep only `PlatformSupport.supported`, and every library
+list goes through them: the Platforms shelf and grid, the Continue Playing /
+Recently Added / Favorites shelves, the featured hero, search results (and the
+"N games" summary), and browse results with their hero. Support is resolved once
+per distinct slug per pass, since the availability check is a file stat and a
+browse page can hold hundreds of games from one platform. Surprise Me now passes
+the playable platform IDs to RomM's random-game endpoint, so the dice cannot
+land on a hidden system. The unplayable `PlatformSupport` cases and their
+explanations remain for the ROM detail screen and launch guard. ScummVM stays
+out of scope: RomM's catalogue has no core for it.
+
+On the website audit (`channel3.games/#systems`): all 24 listed cores are built
+into every archive (the build 42 archive inventory has exactly those 24
+frameworks) and every one passes `testEveryBundledCoreLoadsAndInitializes` on
+each test run. But three listed systems — Sega Saturn, PC-FX, and ColecoVision —
+are firmware-blocked and cannot be played as shipped, so the site overstated
+them; the website source drops those rows and says why (see the separate
+`channel3-website` repository). Of the remaining 21, nine plus Commodore 64 and
+PlayStation have rendered a real game on the Apple TV (Tier 1); the other ten
+are init-only (Tier 2) because the paired server has no ROM for them.
+
+**Verification** — see the build 43 entry under "Verification performed".
+
 ## Five bundled cores were hidden behind "No bundled core" — build 42 (September 16, 2026)
 
 Asked why Atari 7800, ScummVM, and Sega 32X games could not be played, the
@@ -846,6 +877,19 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Library hides unplayable systems, build 43 (September 16, 2026)
+
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BundledCoreSmokeTests`,
+  `ROMPreparationTests`, `ROMDetailSelectionTests`, `LibrarySearchTests`,
+  `BrandIdentityTests`, and `GameplayPauseStateTests` pass (61 tests), including the new
+  `testLibraryHidesEveryPlatformThisBuildCannotPlay` (a mixed list of `gb`,
+  `sega32`, `colecovision`, `scummvm`, `atari7800`, `n64` filters to `gb` and
+  `atari7800` against the app bundle, and to nothing against the core-less test
+  bundle) and `testLibraryHidesGamesFromPlatformsItCannotPlay`.
+- Not verified on hardware: the filtered shelves on a real Apple TV against the
+  live server, and Surprise Me with the platform-ID restriction (the paired
+  server is RomM 5.2, which supports it).
 
 ### Platform-slug resolver re-derived from RomM, build 42 (September 16, 2026)
 

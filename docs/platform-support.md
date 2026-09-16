@@ -1,6 +1,6 @@
 # Platform support matrix
 
-**Updated:** September 16, 2026 (build 42)
+**Updated:** September 16, 2026 (build 43)
 
 This is the one place that answers "does Channel 3 play platform X, and if not,
 why not?" It is derived from three sources that must agree:
@@ -23,15 +23,24 @@ library organised by folder name still resolves through `fs_slug`.
 
 ## What the library shows
 
-Every platform on the server is listed, but an unplayable one is shaded and
-unfocusable with the reason on the card (`PlatformSupport` in `LibraryView.swift`):
+Since build 43 the library shows **only the platforms and games this build can
+play**. `playablePlatforms(_:)` and `playableGames(_:)` in `LibraryView.swift`
+filter every platform shelf and grid, the home shelves, the featured hero, search
+results, and browse results down to `PlatformSupport.supported`, and Surprise Me
+draws only from playable platform IDs. A system in any other state below is simply
+absent from the Apple TV, not shaded. (Builds 32–42 showed it shaded and
+unfocusable with the reason on the card; the maintainer reversed that on
+September 16, 2026.)
 
-| State | Card caption | Meaning |
-| --- | --- | --- |
-| Supported | — | A bundled, licensed core is mapped; the game launches. |
-| Core not in this build | "Core not in this build" | RomM's catalogue names a core, but it is deliberately not bundled (see the unsupported table). The explanation names the core. |
-| Needs BIOS files | "Needs BIOS files" | The core ships but cannot boot without console firmware Channel 3 does not distribute. |
-| No bundled core | "No bundled core" | Nothing is mapped for this slug. Either RomM's catalogue has no core (ScummVM), or the only core would need firmware (see "Unmapped on purpose"). |
+The unplayable states still exist for the ROM detail screen and the launch guard,
+which can be handed a game the filter never saw:
+
+| State | Meaning |
+| --- | --- |
+| Supported | A bundled, licensed core is mapped; the game launches. **Shown.** |
+| Core not in this build | RomM's catalogue names a core, but it is deliberately not bundled (see the unsupported table). Hidden. |
+| Needs BIOS files | The core ships but cannot boot without console firmware Channel 3 does not distribute. Hidden. |
+| No bundled core | Nothing is mapped for this slug: RomM's catalogue has no core (ScummVM), or the only core would need firmware (see "Unmapped on purpose"). Hidden. |
 
 ## Supported platforms
 

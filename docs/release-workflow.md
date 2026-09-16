@@ -12,6 +12,19 @@
 > One-time setup, in this order. Every step needs the maintainer's Apple ID; none
 > of it can be automated from a session.
 >
+> **Verified blocker, September 15, 2026: App Store Connect will not open the New
+> App dialog.** The ⊕ control was pressed three ways — synthetic pointer events,
+> a real OS-level click, and `AXPress` through the accessibility API, which
+> resolved `button New App of … window App Store Connect` — and none produced a
+> dialog, sheet, or form field. The only stated cause on the page is the banner:
+> *"The Apple Developer Program License Agreement has been updated… In order to
+> update your existing apps and submit new apps, the Account Holder must review
+> and accept the updated agreement."* A second banner requires Digital Services
+> Act **trader status** before new apps or updates can be distributed in the EU.
+> Both need the Account Holder; neither can be done from a session, and accepting
+> a legal agreement on the maintainer's behalf would not be appropriate even if it
+> could.
+>
 > 1. **Settle the name (G20).** Creating the record freezes the name *and*
 >    `games.channel3.atv` together, permanently. Two names were already burned by
 >    adopting before searching. See [`legal/trademark.md`](legal/trademark.md) §3.1
@@ -33,7 +46,12 @@
 >    with character counts already verified. **The bare app name `Channel 3` is
 >    untested for availability** — `Channel 3 Gaming` and `Channel3` already exist
 >    as App Store app names, so have a qualified fallback ready.
-> 5. **Re-pair the test devices.** The new bundle identifier gets its own
+> 5. **Capture the public TestFlight link** once external testing is enabled. App
+>    Store Connect generates it at TestFlight → the external group → Public Link.
+>    It is needed for the channel3.games site, so record it in
+>    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.4
+>    next to the other published URLs rather than leaving it only in the console.
+> 6. **Re-pair the test devices.** The new bundle identifier gets its own
 >    container, so the Keychain device token and saved controller mappings from the
 >    old app are unreachable. Every tester starts from pairing again.
 >

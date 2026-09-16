@@ -35,6 +35,14 @@ platform, is the new [`platform-support.md`](platform-support.md).
 
 **Verification** — see the build 42 entry under "Verification performed".
 
+**Shipped:** build `1.0 (42)`, commit `6657996`, archived for `generic/platform=tvOS`
+and uploaded on September 16, 2026 at 19:16 EDT with
+`-exportArchive -allowProvisioningUpdates`: "Upload succeeded",
+`** EXPORT SUCCEEDED **`, no missing-dSYM or symbol-upload warning.
+`verify-core-dsyms.sh --archive` reported 24 core dSYMs plus the app dSYM, and
+the archive inventory was preserved. It reaches the `Channel 3 Internal` group
+automatically; external distribution still waits on the open release gates.
+
 ## TurboGrafx-16 fills its bezel window too — build 41 (September 16, 2026)
 
 Capturing one title per platform for the build 40 demo showed *1943 Kai*

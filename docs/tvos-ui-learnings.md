@@ -155,3 +155,22 @@ The rules that keep it fast, as implemented by `FocusVideoPreview`:
 The simulator can show that the clip plays after the delay and that the cover
 stays put without one. It cannot prove the shelf stays smooth under a real Siri
 Remote swipe (§6); that is a living-room check.
+
+## 8. A filled image inside a stack grows the stack
+
+`Image(...).resizable().scaledToFill()` does not fill the space it was offered;
+it reports its own scaled size, and a `ZStack` around it grows to match. A
+`.clipped()` on that stack then clips at the grown size, and a later
+`.frame(width: 360, height: 480)` only positions the oversized result. The
+detail screen's cover showed this: Contra III's cover scan is a front-and-back
+sheet, so the 360pt slot drew 653pt wide, spilled 146pt past each edge, and ran
+under the title. It had been that way since the detail screen shipped and was
+only noticed with a wide scan in front of it.
+
+Give the image to an `.overlay` of a view that takes exactly the proposed size
+(a `Color` or gradient placeholder), then clip. The placeholder sets the bounds;
+the overlay may overflow them; the clip removes the overflow. `RomMArtwork`
+does this, so every card, hero, and strip that uses it is safe.
+
+The same shape bites anywhere a "fill" image sits in an `HStack`/`VStack`/`ZStack`
+that is supposed to have a fixed size: check the stack, not the image.

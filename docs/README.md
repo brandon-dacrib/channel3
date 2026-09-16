@@ -57,6 +57,7 @@ distribution-model, or core decision.
 | Quality and release | [`workstreams/quality-and-release.md`](workstreams/quality-and-release.md) | CI, test matrix, accessibility, legal/release gates | All workstreams | Ready for CI/test design |
 | Controller support | [`controller-support.md`](controller-support.md) | Controller architecture, mappings, focus, test matrix | Emulation runtime | Research complete |
 | Server discovery | [`server-discovery.md`](server-discovery.md) | DHCP search-domain expansion, secure probing, fallbacks, verification | Foundation and API | Implemented and simulator-verified |
+| RomM scraped media | [`romm-scraped-media.md`](romm-scraped-media.md) | Where bezels, clips, title screens, and 3D boxes live in the API, path/auth rules, bezel geometry, AVPlayer and layout traps | Library experience, emulation runtime | Implemented (build 39), simulator-verified |
 | Pricing and marketing | [`pricing-and-marketing.md`](pricing-and-marketing.md) | Positioning, pricing, launch plan, metrics | Product decisions | Research complete |
 
 ## Dependency shape

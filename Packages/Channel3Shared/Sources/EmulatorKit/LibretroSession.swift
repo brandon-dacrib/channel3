@@ -253,9 +253,14 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
             // frames, which is all the software frontend can present today.
             // HLE RSP and the cached interpreter are the only choices that
             // exist in the tvOS build (no JIT, ParaLLEl compiled out).
+            // Angrylion needs an LLE RSP: asked for HLE, the core swaps the
+            // renderer back to GLideN64 and then fails for want of a GL
+            // context ("the bundled core rejected this ROM" in build 49).
+            // CXD4 is the LLE RSP compiled in (LLE=1); ParaLLEl RSP needs a
+            // JIT tvOS cannot run.
             [
                 "mupen64plus-rdp-plugin": "angrylion",
-                "mupen64plus-rsp-plugin": "hle",
+                "mupen64plus-rsp-plugin": "cxd4",
                 "mupen64plus-cpucore": "cached_interpreter",
             ]
         default:
@@ -355,6 +360,21 @@ public final class LibretroSession: ObservableObject {
         romURL: URL,
         bundle: Bundle = .main
     ) throws -> Bool {
+        try probeBundledCoreLoadFailure(core, systemDirectoryURL: systemDirectoryURL, romURL: romURL, bundle: bundle) == nil
+    }
+
+    /// As `probeBundledCoreLoad`, but returns *why* the core refused the
+    /// content (its last logged error, when it gave one), or `nil` when it
+    /// loaded. Lets a qualification test distinguish "this is not a ROM" from
+    /// "the host declined something the core needs" — Mupen64Plus-Next fails
+    /// with "libretro frontend doesn't have OpenGL support" before it ever
+    /// looks at the ROM when its renderer selection goes wrong.
+    public static func probeBundledCoreLoadFailure(
+        _ core: BundledLibretroCore,
+        systemDirectoryURL: URL,
+        romURL: URL,
+        bundle: Bundle = .main
+    ) throws -> String? {
         guard core.isAvailable(in: bundle) else {
             throw LibretroSessionError.missingBundledCore(core)
         }
@@ -364,17 +384,27 @@ public final class LibretroSession: ObservableObject {
             .appending(path: core.frameworkName, directoryHint: .notDirectory)
         var error = Array<CChar>(repeating: 0, count: 1_024)
         var loadedContent = false
-        let probed = executableURL.withUnsafeFileSystemRepresentation { corePath in
-            systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
-                romURL.withUnsafeFileSystemRepresentation { romPath in
-                    channel3_libretro_probe_load(corePath, systemPath, romPath, &loadedContent, &error, error.count)
+        // Probe with the same pinned options as a real launch: the N64 core's
+        // default renderer needs a GL context, so probing with defaults would
+        // test a configuration the app never runs.
+        let probed = withCoreOptions(core.launchCoreOptions) { options in
+            executableURL.withUnsafeFileSystemRepresentation { corePath in
+                systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
+                    romURL.withUnsafeFileSystemRepresentation { romPath in
+                        channel3_libretro_probe_load_with_options(
+                            corePath, systemPath, romPath, options.baseAddress, options.count,
+                            &loadedContent, &error, error.count
+                        )
+                    }
                 }
             }
         }
         guard probed else {
             throw LibretroSessionError.startup(errorMessage(error))
         }
-        return loadedContent
+        if loadedContent { return nil }
+        let reason = errorMessage(error)
+        return reason.isEmpty ? "the bundled core rejected this ROM" : reason
     }
 
     /// The core path is derived from the signed application bundle; callers

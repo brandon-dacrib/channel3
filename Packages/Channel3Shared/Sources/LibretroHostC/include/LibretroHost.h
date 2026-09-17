@@ -104,8 +104,9 @@ bool channel3_libretro_probe(const char *core_path,
  * Executes the core's real retro_load_game entry point using the supplied
  * disposable probe file, then tears the session down. loaded_content reports
  * whether the core accepted that intentionally minimal content; a rejection is
- * expected for many cores and is not a probe failure. A false return means the
- * host could not create or cleanly drive the core session.
+ * expected for many cores and is not a probe failure, but its reason (the
+ * core's last logged error, when it gave one) is left in `error`. A false
+ * return means the host could not create or cleanly drive the core session.
  */
 bool channel3_libretro_probe_load(const char *core_path,
                                const char *system_directory,
@@ -113,6 +114,20 @@ bool channel3_libretro_probe_load(const char *core_path,
                                bool *loaded_content,
                                char *error,
                                size_t error_length);
+/*
+ * As channel3_libretro_probe_load, with the same option pinning as
+ * channel3_libretro_create_with_options, so a probe exercises the load path
+ * the app actually uses (a core's default renderer may be one the host
+ * cannot provide).
+ */
+bool channel3_libretro_probe_load_with_options(const char *core_path,
+                                            const char *system_directory,
+                                            const char *rom_path,
+                                            const Channel3LibretroCoreOption *options,
+                                            size_t option_count,
+                                            bool *loaded_content,
+                                            char *error,
+                                            size_t error_length);
 /*
  * Pins or changes a core option on a live session. Takes effect the next time
  * the core reads the key; GET_VARIABLE_UPDATE reports the change once so a

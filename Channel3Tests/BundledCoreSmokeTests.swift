@@ -321,6 +321,32 @@ final class BundledCoreSmokeTests: XCTestCase {
         .mupen64plusNext
     ]
 
+    /// Content-free proof that Mupen64Plus-Next reaches the ROM check with its
+    /// software renderer in place. In build 49 the core, asked for Angrylion
+    /// with an HLE RSP, silently fell back to GLideN64, asked for a GL
+    /// context the host declines, and every N64 launch ended in "the bundled
+    /// core rejected this ROM". The renderer selection happens *before* the
+    /// ROM is examined, so a zero-filled file must be refused for being a bad
+    /// ROM — never for want of OpenGL.
+    @MainActor
+    func testNintendo64CoreSelectsItsSoftwareRendererBeforeReadingTheROM() throws {
+        let core = BundledLibretroCore.mupen64plusNext
+        guard core.isAvailable() else { throw XCTSkip("Mupen64Plus-Next is not embedded in this build.") }
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "n64-renderer-probe-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let probeROM = directory.appending(path: "probe.z64", directoryHint: .notDirectory)
+        try Data(repeating: 0, count: 512).write(to: probeROM, options: .atomic)
+
+        let reason = try LibretroSession.probeBundledCoreLoadFailure(core, systemDirectoryURL: directory, romURL: probeROM)
+        let message = try XCTUnwrap(reason, "a zero-filled file must not load as a Nintendo 64 game")
+        XCTAssertFalse(message.localizedCaseInsensitiveContains("OpenGL"),
+                       "the core fell back to its GL renderer instead of Angrylion: \(message)")
+        XCTAssertTrue(message.contains("failed to load ROM"),
+                      "expected the ROM check to be the reason, got: \(message)")
+    }
+
     @MainActor
     func testEveryBundledCoreLoadsAndInitializes() throws {
         let systemDirectory = FileManager.default.temporaryDirectory

@@ -25,9 +25,10 @@ there is an assumption and is called out as one.
    documents iOS and macOS, MetalANGLE (which has a tvOS sample) is
    unmaintained, and either adds a large embedded dylib with its own build,
    signing, and ledger rows. Revisit only if Apple removes OpenGL ES from tvOS.
-3. **No Vulkan, no MoltenVK.** Build the core with `HAVE_PARALLEL_RDP=0`,
-   `HAVE_PARALLEL_RSP=0`, and `LLE=0` so the ParaLLEl-RDP (Vulkan) and
-   ParaLLEl-RSP (JIT) plugins are never compiled. This removes the
+3. **No Vulkan, no MoltenVK.** Build the core with `HAVE_PARALLEL_RDP=0`
+   and `HAVE_PARALLEL_RSP=0` so the ParaLLEl-RDP (Vulkan) and ParaLLEl-RSP
+   (JIT) plugins are never compiled. Keep `LLE=1`: it adds only the CC0 CXD4
+   RSP, and Angrylion refuses to run with an HLE RSP (learned in build 49). This removes the
    `vulkan` context request, the GNU lightning LGPL dependency, and the
    `GET_HW_RENDER_INTERFACE` / context-negotiation surface from the host.
 4. **CPU: cached interpreter.** tvOS App Store apps cannot JIT. The upstream
@@ -109,6 +110,13 @@ library gate `requiresHardwareRenderer`). The core builds for device and
 simulator; all 25 cores pass the simulator smoke suite. Build findings are in
 `core-build-learnings.md` (libpng `TARGET_OS_MAC`, assembler flags, stale
 `lightning/gnulib` gitlink that broke `git submodule status --recursive`).
+**Build 49 device result:** every N64 launch failed with "the bundled core
+rejected this ROM". Cause: Angrylion + HLE RSP makes the core fall back to
+GLideN64 (no LLE RSP was compiled in), which then fails for want of a GL
+context — logged only to stderr. Build 50 compiles in CXD4 (`LLE=1`), pins
+`mupen64plus-rsp-plugin=cxd4`, carries the core's last logged error into
+the rejection message, probes with the launch options, and adds
+`testNintendo64CoreSelectsItsSoftwareRendererBeforeReadingTheROM`.
 Step 7's real-ROM run and the exit criteria below are still open. Deviation
 from the plan: at the maintainer's request build 49 offers N64 for play
 through Angrylion (only ParaLLEl N64 and PPSSPP stay behind
@@ -416,10 +424,12 @@ it from this section.
    simulator suites work unchanged. Add a fixture-core test that requests
    `SET_HW_RENDER`, clears to a colour, and asserts the read-back pixel.
 5. Flip `launchCoreOptions` for Mupen64Plus-Next to
-   `mupen64plus-rdp-plugin=gliden64`, add `mupen64plus-aspect=16:9 adjusted`
-   and a `-169screensize` of `960x540` to start, keep `-rsp-plugin=hle` and
-   `-cpucore=cached_interpreter`. Keep an Angrylion override reachable for
-   tests.
+   `mupen64plus-rdp-plugin=gliden64` **and** `-rsp-plugin=hle` (HLE is the
+   fast RSP and only Angrylion needs LLE), add `mupen64plus-aspect=16:9
+   adjusted` and a `-169screensize` of `960x540` to start, keep
+   `-cpucore=cached_interpreter`. Keep the Angrylion + CXD4 pair reachable
+   as an override for tests and bisection; the renderer-selection smoke test
+   must then assert on whichever pair the app pins.
 6. Then Phase 2 (IOSurface shared with a `CAMetalLayer`) and Phase 3
    (stop the step clock before background; no `context_reset` on
    foreground because the core asked for `cache_context=true`).

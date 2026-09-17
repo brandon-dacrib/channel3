@@ -20,6 +20,10 @@
 #define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
 #define RETRO_ENVIRONMENT_GET_VARIABLE 15
 #define RETRO_ENVIRONMENT_SET_VARIABLES 16
+#define RETRO_ENVIRONMENT_GET_LOG_INTERFACE 27
+typedef void (*retro_log_printf_t)(int level, const char *format, ...);
+struct retro_log_callback { retro_log_printf_t log; };
+static retro_log_printf_t log_cb;
 
 struct retro_variable {
     const char *key;
@@ -86,6 +90,8 @@ void retro_set_environment(retro_environment_t cb) {
         { NULL, NULL }
     };
     if (cb) cb(RETRO_ENVIRONMENT_SET_VARIABLES, (void *)variables);
+    struct retro_log_callback logging = { NULL };
+    if (cb && cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) log_cb = logging.log;
 }
 
 // Asks the host for each declared option and records what came back, so a host
@@ -156,7 +162,16 @@ void retro_run(void) {
     }
 }
 
-bool retro_load_game(const struct retro_game_info *game) { (void)game; return true; }
+// A ROM whose first byte is 0xFF is refused, with the reason given through
+// the log interface the way real cores do, so host tests can prove that
+// reason reaches the caller.
+bool retro_load_game(const struct retro_game_info *game) {
+    if (game && game->data && game->size > 0 && ((const uint8_t *)game->data)[0] == 0xFF) {
+        if (log_cb) log_cb(3, "fixture: refused ROM with magic 0xFF\n");
+        return false;
+    }
+    return true;
+}
 void retro_unload_game(void) {}
 
 size_t retro_serialize_size(void) { return 0; }

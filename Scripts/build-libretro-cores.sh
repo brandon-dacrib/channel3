@@ -44,14 +44,16 @@ readonly core_table=(
   # compiled out — tvOS has neither a Vulkan context nor JIT, and dropping them
   # removes the GNU lightning LGPL dependency from the closure. Angrylion
   # (HAVE_THR_AL, upstream default for tvOS) stays so the core can render on
-  # the CPU until the host grows an OpenGL ES context (docs/n64-support-plan.md).
+  # the CPU until the host grows an OpenGL ES context (docs/n64-support-plan.md),
+  # and LLE=1 keeps the CXD4 RSP (CC0) it needs: with no LLE RSP compiled in,
+  # the core silently swaps Angrylion for GLideN64 and then fails to load.
   # -Dfdopen=fdopen: the bundled zlib copy, as with Atari800 and VICE.
   # -D__cmath__: the bundled libpng sees Apple's TARGET_OS_MAC (set on every
   # Apple platform) and reaches for the classic Mac OS <fp.h>; its guard skips
   # that when a C++ <cmath> guard is defined, and Apple's headers never use
   # this spelling. (`-include math.h` is not an option: the same flags reach
   # the assembler for the core's .S files.)
-  'mupen64plus_next|Mupen64PlusNext|.|Makefile|6752836de8b224febfd5708444755b77712ac939|HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=0|-Dfdopen=fdopen -D__cmath__=1'
+  'mupen64plus_next|Mupen64PlusNext|.|Makefile|6752836de8b224febfd5708444755b77712ac939|HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=1|-Dfdopen=fdopen -D__cmath__=1'
 )
 
 mkdir -p "$core_output_dir/appletvsimulator" "$log_dir"

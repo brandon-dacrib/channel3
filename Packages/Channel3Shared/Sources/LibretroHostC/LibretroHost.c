@@ -158,10 +158,27 @@ struct retro_log_callback {
     retro_log_printf_t log;
 };
 
+// The most recent RETRO_LOG_ERROR line a core emitted. Cores explain a
+// rejected load only through the log interface (Mupen64Plus-Next: "libretro
+// frontend doesn't have OpenGL support"), and stderr is invisible on a
+// television, so the host keeps the last error to surface with its own.
+#define RETRO_LOG_ERROR 3
+static char last_core_error[256];
+
 static void host_log(int level, const char *format, ...) {
-    (void)level;
     va_list arguments;
     va_start(arguments, format);
+    if (level == RETRO_LOG_ERROR) {
+        va_list copy;
+        va_copy(copy, arguments);
+        vsnprintf(last_core_error, sizeof(last_core_error), format, copy);
+        va_end(copy);
+        // Log lines end in a newline the message must not carry.
+        size_t length = strlen(last_core_error);
+        while (length > 0 && (last_core_error[length - 1] == '\n' || last_core_error[length - 1] == '\r')) {
+            last_core_error[--length] = '\0';
+        }
+    }
     vfprintf(stderr, format, arguments);
     va_end(arguments);
 }
@@ -582,9 +599,24 @@ bool channel3_libretro_probe_load(const char *core_path,
                                bool *loaded_content,
                                char *error,
                                size_t error_length) {
+    return channel3_libretro_probe_load_with_options(core_path, system_directory, rom_path, NULL, 0,
+                                                     loaded_content, error, error_length);
+}
+
+bool channel3_libretro_probe_load_with_options(const char *core_path,
+                                            const char *system_directory,
+                                            const char *rom_path,
+                                            const Channel3LibretroCoreOption *options,
+                                            size_t option_count,
+                                            bool *loaded_content,
+                                            char *error,
+                                            size_t error_length) {
     if (loaded_content) *loaded_content = false;
-    Channel3LibretroSession *session = channel3_libretro_create(core_path, system_directory, error, error_length);
+    Channel3LibretroSession *session = channel3_libretro_create_with_options(core_path, system_directory, options,
+                                                                             option_count, error, error_length);
     if (!session) return false;
+    // A rejected load leaves the core's reason in `error` (the probe itself
+    // still succeeds): tests use it to tell "bad ROM" from "bad host".
     const bool loaded = channel3_libretro_load_rom(session, rom_path, error, error_length);
     if (loaded_content) *loaded_content = loaded;
     channel3_libretro_destroy(session);
@@ -619,9 +651,14 @@ bool channel3_libretro_load_rom(Channel3LibretroSession *session, const char *ro
     }
     fclose(file);
     struct retro_game_info game = {.path = rom_path, .data = data, .size = (size_t)length, .meta = NULL};
+    last_core_error[0] = '\0';
     if (!session->load_game(&game)) {
         free(data);
-        set_error(error, error_length, "the bundled core rejected this ROM");
+        if (last_core_error[0]) {
+            set_error(error, error_length, "the bundled core rejected this ROM (%s)", last_core_error);
+        } else {
+            set_error(error, error_length, "the bundled core rejected this ROM");
+        }
         return false;
     }
     session->rom_data = data;

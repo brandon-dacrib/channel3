@@ -4,6 +4,47 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## N64 launch fix: Angrylion needs an LLE RSP; core errors now reach the message — build 50 (September 17, 2026)
+
+Maintainer report from build 49 on the Apple TV: every Nintendo 64 launch
+ended in "the bundled core rejected this ROM". Asked whether zipped ROMs were
+the cause.
+
+- **Not the zip.** Mupen64Plus-Next is not in the accepts-archives set, so the
+  launch path expands the archive and hands the core a plain file; the
+  option key prefix (`mupen64plus-`) also matched. The failure was inside
+  `retro_load_game`, before the ROM is examined: asked for Angrylion with an
+  HLE RSP, the core logs "Requested Angrylion but no LLE RSP available,
+  falling back to GLideN64!", GLideN64 asks for a GL context the host
+  declines, and the load fails with "libretro frontend doesn't have OpenGL
+  support" — both lines only on stderr. Build 49 had compiled every LLE RSP
+  out (`LLE=0`).
+- **Fix.** The core is rebuilt with `LLE=1`, which adds only
+  `mupen64plus-rsp-cxd4/rsp.c` (CC0; `nm` shows the CXD4 symbols and still
+  nothing from ParaLLEl or lightning), and `launchCoreOptions` pins
+  `mupen64plus-rsp-plugin=cxd4`. Ledger, manifest, and plan updated: CXD4 is
+  now compiled in.
+- **Diagnosability.** The host keeps a core's last `RETRO_LOG_ERROR` line and
+  appends it to the rejection message ("the bundled core rejected this ROM
+  (mupen64plus: failed to load ROM)"), the fixture core exercises it
+  (`rejectedLoadCarriesTheCoresLoggedReason`), and
+  `LibretroSession.probeBundledCoreLoadFailure` returns the reason. Probes
+  now pin the same `launchCoreOptions` as a real launch
+  (`channel3_libretro_probe_load_with_options`): with core defaults a probe
+  tested a configuration the app never runs.
+- **Regression test.** `testNintendo64CoreSelectsItsSoftwareRendererBeforeReadingTheROM`
+  feeds the core a zero-filled `.z64` and asserts the refusal is "failed to
+  load ROM" and not an OpenGL complaint — content-free, and it fails on the
+  build 49 configuration.
+
+**Verification performed.** `swift test --package-path Packages/Channel3Shared`:
+38 tests, 0 failures. `bash Scripts/build-libretro-cores.sh mupen64plus_next`:
+PASS (device and simulator). tvOS simulator `BundledCoreSmokeTests`: 18 tests,
+0 failures, including the new N64 test. `test-release-readiness.py` OK (3),
+`test-core-dsym-pipeline.sh` PASS, `git diff --check` clean. **Still not run:**
+a real N64 game through the core; the maintainer's build 50 session is that
+test.
+
 ## Build 49 archive gates and internal TestFlight upload (September 17, 2026)
 
 Archived commit `db528d0` (`main`) for `generic/platform=tvOS` with automatic

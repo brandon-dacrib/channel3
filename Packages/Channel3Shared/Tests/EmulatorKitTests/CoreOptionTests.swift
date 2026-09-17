@@ -78,4 +78,25 @@ struct CoreOptionTests {
         #expect(sram[Self.resultBase] == 0, "core still received the declared default instead of the override")
         #expect(sram[Self.resultBase + 1] == 1, "an unrelated option lost its default")
     }
+
+    /// A core explains a refused load only through the log interface. Build 49
+    /// showed "the bundled core rejected this ROM" for Nintendo 64 when the
+    /// real reason, logged and never seen, was a renderer that needed a GL
+    /// context. The host now carries the core's last error into the message.
+    @Test func rejectedLoadCarriesTheCoresLoggedReason() throws {
+        let rom = FileManager.default.temporaryDirectory
+            .appending(path: "channel3-refused-\(UUID().uuidString).bin")
+        try Data([0xFF, 0x00]).write(to: rom)
+        do {
+            _ = try LibretroSession(
+                bundledCoreURL: Self.fixtureCoreURL(),
+                romURL: rom,
+                systemDirectoryURL: FileManager.default.temporaryDirectory
+            )
+            Issue.record("the fixture should refuse a ROM starting with 0xFF")
+        } catch let LibretroSessionError.loadROM(message) {
+            #expect(message.contains("fixture: refused ROM with magic 0xFF"), "got: \(message)")
+            #expect(!message.contains("\n"))
+        }
+    }
 }

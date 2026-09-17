@@ -135,6 +135,16 @@ on every launch. It is informational — its HLE BIOS is fine and PlayStation ru
 with no firmware at all — but it sat directly above the real error and nearly
 led to PS1 being wrongly classified as BIOS-blocked.
 
+**Addendum (September 17, 2026):** the app never showed the log, so on a
+television "the bundled core rejected this ROM" was the whole diagnosis. The
+host now keeps a core's last `RETRO_LOG_ERROR` line and appends it to the
+rejection message, and `probeBundledCoreLoadFailure` returns it, so a
+content-free probe can assert *why* a bad ROM was refused. That is how
+Mupen64Plus-Next's silent Angrylion-to-GLideN64 fallback (HLE RSP requested,
+no LLE RSP compiled in) became a one-line finding instead of a device
+mystery. Probes also pin the same `launchCoreOptions` as a real launch,
+because a core's default configuration can be one the host never runs.
+
 ## 8. Distinguish "needs firmware" from "broken"
 
 Three bundled cores cannot boot without files Channel 3 does not distribute:

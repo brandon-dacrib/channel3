@@ -159,6 +159,48 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(request?.httpBody, Data("{}".utf8))
     }
 
+    func testUpdateStatePutsTheSnapshotInPlace() async throws {
+        let transport = StubTransport(
+            statusCode: 200,
+            body: #"{"id":9,"rom_id":42,"file_name":"game [Auto].state","file_size_bytes":3,"updated_at":"2026-09-17T10:00:00Z","screenshot":{"download_path":"/api/raw/x.jpg"}}"#
+        )
+        let client = RomMServerClient(transport: transport)
+
+        let state = try await client.updateState(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            stateID: 9,
+            data: Data([1, 2, 3]),
+            fileName: "game [Auto].state",
+            screenshot: Data([9])
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/states/9")
+        XCTAssertEqual(request?.httpMethod, "PUT")
+        XCTAssertTrue(request?.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data") == true)
+        let body = String(decoding: request?.httpBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"stateFile\""))
+        XCTAssertTrue(body.contains("name=\"screenshotFile\""))
+        XCTAssertEqual(state.id, 9)
+        XCTAssertEqual(state.screenshotPath, "/api/raw/x.jpg")
+    }
+
+    func testSaveStateSlotsNameAndOrderStates() {
+        XCTAssertEqual(SaveStateSlots.autoFileName(romFileName: "Wolfling.d64"), "Wolfling [Auto].state")
+
+        let auto = RomMState(id: 1, romID: 1, fileName: "Wolfling [Auto].state", fileSizeBytes: 1, downloadPath: nil, emulator: "vice", createdAt: "", updatedAt: "2026-09-17T10:00:00Z")
+        let manual = RomMState(id: 2, romID: 1, fileName: "Wolfling [2026-09-17 11-00-00].state", fileSizeBytes: 1, downloadPath: nil, emulator: "vice", createdAt: "", updatedAt: "2026-09-17T11:00:00Z")
+        let other = RomMState(id: 3, romID: 1, fileName: "Wolfling [2026-09-17 12-00-00].state", fileSizeBytes: 1, downloadPath: nil, emulator: "ejs-vice", createdAt: "", updatedAt: "2026-09-17T12:00:00Z")
+
+        XCTAssertTrue(SaveStateSlots.isAuto(auto))
+        XCTAssertFalse(SaveStateSlots.isAuto(manual))
+        // This emulator first, newest first; the other core's newer state last.
+        XCTAssertEqual(SaveStateSlots.ordered([other, auto, manual], emulatorTag: "vice").map(\.id), [2, 1, 3])
+        XCTAssertEqual(SaveStateSlots.autoSlot(in: [other, manual, auto], emulatorTag: "vice")?.id, 1)
+        XCTAssertNil(SaveStateSlots.autoSlot(in: [manual], emulatorTag: "vice"))
+    }
+
     func testHasStatesFilterIsSentOnlyWhenAsked() async throws {
         let transport = StubTransport(
             statusCode: 200,

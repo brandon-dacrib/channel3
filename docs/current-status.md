@@ -4,6 +4,56 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## 1.1: auto save & resume, save slots, readable Legal screen — build 48 (September 17, 2026)
+
+Maintainer request after build 47: "rethink the save resume flow — a toggle
+to auto save/resume that is on by default, and present save slots somehow
+that is clean", plus "it is hard to read the menu items in settings".
+
+- **Auto save & resume** (`StorageKey.autoSaveResume`, on by default), on the
+  Settings page under a new *Gameplay* heading together with the bezel and
+  video-preview toggles moved out of Controller Settings. On: leaving a game
+  (Exit, or the app going to the background) serialises a state, writes the
+  local save point, and sends it to RomM as the game's `[Auto]` slot — one
+  state per game and emulator, overwritten in place through
+  `PUT /api/states/{id}` (`RomMStateSyncing.updateState`, new) rather than a
+  new record per exit. Launch resumes from the newest of the local save
+  point and RomM's states without asking; the "Resume Game?" prompt is gone.
+  Off: every launch starts fresh and nothing is written on exit; slots are
+  used by hand.
+- **Save slots** are RomM's states for the game, shown as cards
+  (`SaveSlotCard`): the screenshot RomM keeps with the state, when it was
+  written, the emulator tag, and an *Auto* badge. `RomMState` now decodes
+  `screenshot.download_path`. `SaveStateSlots` (package) names the auto
+  slot and orders slots this-emulator-first, newest-first.
+  - **Pause menu** *Save* opens the picker with *New slot* first and every
+    existing slot after it; choosing an existing slot overwrites it. *Load*
+    opens the picker with the unsynced local save point first when it is
+    newer than anything on RomM, then RomM's slots; loading downloads the
+    state and resumes.
+  - **Detail screen** "Resume from" shows the same cards: *Continue* (auto on)
+    or *Start fresh* (auto off) first, then the slots, any of which pins the
+    launch to that state.
+- **Privacy & Legal** no longer uses a stock tvOS `List`: brand background,
+  card rows with the library focus style, white section titles. The stock
+  list rendered headers and the title dark grey on dark grey.
+- **Toggles**: a tinted tvOS `Toggle` paints its "on" state solid colour and
+  its label in the same colour, so the Gameplay and privacy toggles lost
+  their text on the first try. They are untinted now, with no extra plate
+  around the toggle's own.
+
+**Verification.** Package: `updateState` request shape and `SaveStateSlots`
+naming and ordering (93 tests). App unit and UI tests pass, including the
+legal-screen UI test against the restyled screen. Simulator: the Settings
+Gameplay group and the Legal screen were screenshot-checked. **Not
+observable in the simulator:** the pause menu, the slot picker, auto-save on
+exit and on backgrounding, and auto-resume — none can be opened without a
+controller and the review server holds no states. These need the Apple TV:
+play, exit, relaunch and expect to land where you left off with a
+"Resumed from…" toast; pause → Save → New slot; pause → Load and pick it;
+send the app to the Home screen mid-game and check RomM gained or updated
+the `[Auto]` state.
+
 ## 1.1 Track 3: browse paging, sort and filter, index shelves, save-state picker — build 47 (September 17, 2026)
 
 Third 1.1 build (`release-1.1-plan.md`, Track 3). Library data flow and

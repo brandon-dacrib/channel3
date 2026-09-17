@@ -9,8 +9,6 @@ struct ControllerSettingsView: View {
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
     @EnvironmentObject private var controllerInput: ControllerInputProvider
     @ObservedObject private var analytics = Analytics.shared
-    @AppStorage(StorageKey.showBezels) private var showBezels = true
-    @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
     private let inputClock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -23,7 +21,6 @@ struct ControllerSettingsView: View {
                     rawInputSection
                     buttonMappingSection
                     shortcutsSection
-                    artworkSection
                     privacySection
                 }
                 .frame(maxWidth: 1500, alignment: .leading)
@@ -213,41 +210,6 @@ struct ControllerSettingsView: View {
                         Divider().opacity(0.22)
                     }
                 }
-            }
-        }
-    }
-
-    private var artworkSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            sectionHeading(
-                "Artwork",
-                subtitle: "Extra art RomM scrapes for a game when its scan includes bezels and videos. Titles without it look the same as before."
-            )
-
-            sectionCard(spacing: 0) {
-                Toggle(isOn: $showBezels) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Show bezels during play")
-                            .font(.title3.bold())
-                        Text("Frames the game with the system's scraped bezel instead of black bars.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .tint(BrandPalette.accent)
-                Divider().opacity(0.22)
-                Toggle(isOn: $playVideoPreviews) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Play video previews")
-                            .font(.title3.bold())
-                        Text("Plays a muted gameplay clip over a game's cover after it has been highlighted for a second.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .tint(BrandPalette.accent)
             }
         }
     }

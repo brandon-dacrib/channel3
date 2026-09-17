@@ -662,15 +662,23 @@ public struct RomMState: Identifiable, Equatable, Sendable, Decodable, RomMAsset
     public let emulator: String?
     public let createdAt: String
     public let updatedAt: String
+    /// The screenshot RomM stored beside the state, when one was uploaded;
+    /// the same `download_path` form as covers, for the artwork loader.
+    public let screenshotPath: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, emulator
+        case id, emulator, screenshot
         case romID = "rom_id"
         case fileName = "file_name"
         case fileSizeBytes = "file_size_bytes"
         case downloadPath = "download_path"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+    }
+
+    private struct Screenshot: Decodable {
+        let downloadPath: String?
+        private enum CodingKeys: String, CodingKey { case downloadPath = "download_path" }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -683,6 +691,7 @@ public struct RomMState: Identifiable, Equatable, Sendable, Decodable, RomMAsset
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator)
         createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+        screenshotPath = (try? container.decodeIfPresent(Screenshot.self, forKey: .screenshot))??.downloadPath
     }
 
     public init(
@@ -693,7 +702,8 @@ public struct RomMState: Identifiable, Equatable, Sendable, Decodable, RomMAsset
         downloadPath: String?,
         emulator: String?,
         createdAt: String,
-        updatedAt: String
+        updatedAt: String,
+        screenshotPath: String? = nil
     ) {
         self.id = id
         self.romID = romID
@@ -703,6 +713,7 @@ public struct RomMState: Identifiable, Equatable, Sendable, Decodable, RomMAsset
         self.emulator = emulator
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.screenshotPath = screenshotPath
     }
 }
 
@@ -960,6 +971,17 @@ public protocol RomMStateSyncing: Sendable {
     func listStates(origin: ServerOrigin, accessToken: String, romID: Int) async throws -> [RomMState]
     /// Downloads the raw snapshot bytes of a state via `/api/states/{id}/content`.
     func downloadState(origin: ServerOrigin, accessToken: String, stateID: Int) async throws -> Data
+    /// Replaces the snapshot (and screenshot) of an existing state in place,
+    /// via `PUT /api/states/{id}`. This is how a slot is overwritten and how
+    /// the auto-save slot stays one record instead of one per exit.
+    func updateState(
+        origin: ServerOrigin,
+        accessToken: String,
+        stateID: Int,
+        data: Data,
+        fileName: String,
+        screenshot: Data?
+    ) async throws -> RomMState
     /// Uploads a new save-state snapshot for a ROM. Unlike battery saves, states
     /// accumulate on the server (each save point is a new snapshot), so there is
     /// no overwrite flag. Returns the created state record.
@@ -2093,6 +2115,69 @@ extension RomMServerClient: RomMStateSyncing {
             throw RomMAPIError.invalidPayload
         }
         return state
+    }
+
+    public func updateState(
+        origin: ServerOrigin,
+        accessToken: String,
+        stateID: Int,
+        data: Data,
+        fileName: String,
+        screenshot: Data?
+    ) async throws -> RomMState {
+        let boundary = "channel3.\(UUID().uuidString)"
+        let parts = [
+            MultipartPart(fieldName: "stateFile", fileName: fileName, contentType: "application/octet-stream", data: data),
+            screenshot.map { MultipartPart(fieldName: "screenshotFile", fileName: "\((fileName as NSString).deletingPathExtension).jpg", contentType: "image/jpeg", data: $0) },
+        ].compactMap { $0 }
+        let (responseData, response) = try await send(
+            origin.apiURL(path: "states/\(stateID)"),
+            method: "PUT",
+            body: Self.multipartBody(boundary: boundary, parts: parts),
+            contentType: "multipart/form-data; boundary=\(boundary)",
+            accessToken: accessToken
+        )
+        guard (200..<300).contains(response.statusCode) else { throw apiError(response: response, data: responseData) }
+        guard let state = try? JSONDecoder().decode(RomMState.self, from: responseData) else {
+            throw RomMAPIError.invalidPayload
+        }
+        return state
+    }
+}
+
+/// How Channel 3 names and picks among a game's save states on RomM.
+///
+/// Every state is a "slot". One of them, named after the ROM with an `[Auto]`
+/// tag, is the auto-save slot the app overwrites on exit; the rest are the
+/// manual slots the pause menu creates and overwrites on request. Nothing is
+/// stored client-side to tell them apart — the name is the marker — so RomM's
+/// web player and other devices see plain states.
+public enum SaveStateSlots {
+    public static let autoTag = "[Auto]"
+
+    /// `<rom base name> [Auto].state`.
+    public static func autoFileName(romFileName: String) -> String {
+        "\((romFileName as NSString).deletingPathExtension) \(autoTag).state"
+    }
+
+    public static func isAuto(_ state: RomMState) -> Bool {
+        state.fileName.contains(autoTag)
+    }
+
+    /// This emulator's states first, each group newest first, so a state
+    /// another core wrote — which this one cannot load — sits at the end.
+    public static func ordered(_ states: [RomMState], emulatorTag: String) -> [RomMState] {
+        states.sorted {
+            let lhsMatches = $0.emulator == emulatorTag
+            let rhsMatches = $1.emulator == emulatorTag
+            if lhsMatches != rhsMatches { return lhsMatches }
+            return $0.updatedAt > $1.updatedAt
+        }
+    }
+
+    /// The auto-save slot for this emulator, if RomM holds one.
+    public static func autoSlot(in states: [RomMState], emulatorTag: String) -> RomMState? {
+        ordered(states, emulatorTag: emulatorTag).first { isAuto($0) && $0.emulator == emulatorTag }
     }
 }
 

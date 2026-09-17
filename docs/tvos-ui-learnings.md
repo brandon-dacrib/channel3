@@ -220,3 +220,17 @@ stopped matching in XCUITest. The same propagation holds for labels and
 hints. Put identifiers on the leaf views the test queries, and if a
 container needs one, make it an element first with
 `.accessibilityElement(children: .contain)`.
+
+## 12. Stock `List` and tinted `Toggle` are not readable on this palette
+
+A stock tvOS `List` draws its section headers and navigation title in a
+dark grey that vanishes on the app's dark background, and its focused row
+becomes a white plate. Build the screen from the same cards the library
+uses (`BrandPageBackground`, card rows with `CardFocusStyle`) — the
+Privacy & Legal screen was the one stock list left, and the least legible
+screen in the app.
+
+`Toggle(...).tint(...)` on tvOS paints the whole "on" plate in the tint
+and the label in the same colour, so the text disappears until focus
+inverts it. Leave toggles untinted, and do not wrap them in another plate:
+the toggle draws its own and inverts it under focus.

@@ -28,10 +28,14 @@ enum StorageKey {
     static let showBezels = "channel3.artwork.game-frames"
     /// Play a title's scraped gameplay clip once its card has held focus.
     static let playVideoPreviews = "channel3.artwork.video-previews"
+    /// Save a state on exit and resume from the newest one on launch, without
+    /// asking. On by default; off means every launch starts fresh and slots
+    /// are used by hand.
+    static let autoSaveResume = "channel3.saves.auto-resume"
 
     static let all = [
         serverOrigin, installIdentifier, deviceCredentials, queuedPlaySessions,
-        showBezels, playVideoPreviews,
+        showBezels, playVideoPreviews, autoSaveResume,
     ]
 }
 
@@ -1619,6 +1623,9 @@ final class ServerConnectionCoordinator: ObservableObject {
         return PreparedStateResume(data: remoteData, source: .remote)
     }
 
+    /// RomM's ISO-8601 timestamps, with or without fractional seconds.
+    static func serverDate(_ value: String) -> Date? { parseServerDate(value) }
+
     private static func parseServerDate(_ value: String) -> Date? {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -1630,13 +1637,17 @@ final class ServerConnectionCoordinator: ObservableObject {
     /// there is no overwrite). Fire-and-forget; the local save-point file already
     /// written by the caller remains the durable launch-time fallback if this
     /// fails or a relaunch races the upload.
+    /// Sends a state to RomM: as a new record, or in place of `overwriting`
+    /// when the user chose an existing slot. Fire-and-forget; the caller keeps
+    /// the local copy as the retry artifact.
     func commitState(
         _ data: Data,
         forRomID romID: Int,
         emulatorTag: String,
         gameName: String,
         fileName: String,
-        screenshot: Data?
+        screenshot: Data?,
+        overwriting stateID: Int? = nil
     ) {
         guard let session, let origin = sessionOrigin, !data.isEmpty else { return }
         guard session.scopes.contains("assets.write") else {
@@ -1648,19 +1659,64 @@ final class ServerConnectionCoordinator: ObservableObject {
         let token = session.accessToken
         Task {
             do {
-                _ = try await service.uploadState(
-                    origin: origin,
-                    accessToken: token,
-                    romID: romID,
-                    emulator: emulatorTag,
-                    fileName: fileName,
-                    data: data,
-                    screenshot: screenshot
-                )
+                if let stateID {
+                    _ = try await service.updateState(
+                        origin: origin,
+                        accessToken: token,
+                        stateID: stateID,
+                        data: data,
+                        fileName: fileName,
+                        screenshot: screenshot
+                    )
+                } else {
+                    _ = try await service.uploadState(
+                        origin: origin,
+                        accessToken: token,
+                        romID: romID,
+                        emulator: emulatorTag,
+                        fileName: fileName,
+                        data: data,
+                        screenshot: screenshot
+                    )
+                }
                 setAssetSyncStatus(.synced("\(gameName) state"))
             } catch {
                 setAssetSyncStatus(.pending("\(gameName) state", error.localizedDescription))
             }
+        }
+    }
+
+    /// The auto-save slot: one RomM state per game and emulator, overwritten
+    /// on every exit. Looks the existing slot up first so exits do not pile
+    /// up records; creates it on the first exit.
+    func commitAutoState(
+        _ data: Data,
+        forRomID romID: Int,
+        emulatorTag: String,
+        gameName: String,
+        romFileName: String,
+        screenshot: Data?
+    ) {
+        guard let session, let origin = sessionOrigin, !data.isEmpty else { return }
+        guard session.scopes.contains("assets.write") else {
+            setAssetSyncStatus(.permissionRequired("\(gameName) auto-save"))
+            return
+        }
+        let fileName = SaveStateSlots.autoFileName(romFileName: romFileName)
+        let service = stateService
+        let token = session.accessToken
+        Task {
+            let existing = (try? await service.listStates(origin: origin, accessToken: token, romID: romID)) ?? []
+            let slot = SaveStateSlots.autoSlot(in: existing, emulatorTag: emulatorTag)
+            commitState(
+                data,
+                forRomID: romID,
+                emulatorTag: emulatorTag,
+                gameName: gameName,
+                fileName: fileName,
+                screenshot: screenshot,
+                overwriting: slot?.id
+            )
         }
     }
 

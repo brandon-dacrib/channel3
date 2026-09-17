@@ -408,6 +408,9 @@ struct LibraryView: View {
     @State private var detailGame: RomMGame?
     @State private var browseSort: LibrarySort = .name
     @State private var browseFilter: LibraryFilter = .all
+    @AppStorage(StorageKey.autoSaveResume) private var autoSaveResume = true
+    @AppStorage(StorageKey.showBezels) private var showBezels = true
+    @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
 
     init() {
         _showingServerConnection = State(
@@ -1077,6 +1080,35 @@ struct LibraryView: View {
                 ) { showingLegal = true }
                 .accessibilityIdentifier("settings-privacy-legal")
 
+                Text("Gameplay")
+                    .font(.title2.bold())
+                    .padding(.top, 10)
+
+                SettingsToggleRow(
+                    icon: "arrow.clockwise.circle.fill",
+                    color: BrandPalette.accent,
+                    title: "Auto save & resume",
+                    subtitle: "Saves your place when you leave a game and picks it back up next time. Off: every launch starts fresh and save slots are used by hand.",
+                    isOn: $autoSaveResume
+                )
+                .accessibilityIdentifier("settings-auto-save-resume")
+
+                SettingsToggleRow(
+                    icon: "tv.fill",
+                    color: .orange,
+                    title: "Show bezels during play",
+                    subtitle: "Frames the game with the system's scraped bezel instead of black bars.",
+                    isOn: $showBezels
+                )
+
+                SettingsToggleRow(
+                    icon: "play.rectangle.fill",
+                    color: .pink,
+                    title: "Play video previews",
+                    subtitle: "Plays a muted gameplay clip over a game's cover after it has been highlighted for a second.",
+                    isOn: $playVideoPreviews
+                )
+
                 Text("Independent RomM client • AGPL-3.0-only")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -1520,11 +1552,6 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
 }
 
 private struct LibraryGameView: View {
-    private enum ResumeChoice: Hashable {
-        case resume
-        case fresh
-    }
-
     /// Actions offered by the in-gameplay pause overlay.
     private enum PauseAction: Hashable {
         case resume
@@ -1532,6 +1559,13 @@ private struct LibraryGameView: View {
         case load
         case reset
         case exit
+    }
+
+    /// Which way the slot picker is open: writing the current moment into a
+    /// slot, or loading one.
+    private enum SlotPickerMode {
+        case save
+        case load
     }
 
     let game: RomMGame
@@ -1552,8 +1586,6 @@ private struct LibraryGameView: View {
     @State private var errorMessage: String?
     @State private var shortcutStatus: String?
     @State private var shortcutStatusID = UUID()
-    @State private var pendingStateResume: Data?
-    @State private var pendingStateResumeSource: ServerConnectionCoordinator.PreparedStateResume.Source?
     @State private var startupPhase: GameplayStartupPhase = .preparing
     @State private var playStartedAt: Date?
     @State private var lastActiveTick: Date?
@@ -1563,8 +1595,13 @@ private struct LibraryGameView: View {
     @State private var pauseState = GameplayPauseState()
     @State private var showingResetConfirmation = false
     /// Whether a local save point exists, read when the pause menu opens so
-    /// Load Save Point is offered only when it can do something.
+    /// Load is offered only when it can do something.
     @State private var hasSavePoint = false
+    /// RomM's slots for this game, fetched when the pause menu opens.
+    @State private var remoteStates: [RomMState] = []
+    @State private var slotPicker: SlotPickerMode?
+    @State private var slotPickerBusy = false
+    @AppStorage(StorageKey.autoSaveResume) private var autoSaveResume = true
     /// RomM's scraped bezel for this title, decoded once at screen width.
     /// Nil when the server has none or the user turned bezels off.
     @State private var bezel: UIImage?
@@ -1574,7 +1611,6 @@ private struct LibraryGameView: View {
     @State private var bezelWindow: BezelWindow?
     @AppStorage(StorageKey.showBezels) private var showBezels = true
     @FocusState private var gameIsFocused: Bool
-    @FocusState private var resumeChoiceFocus: ResumeChoice?
     @FocusState private var pauseFocus: PauseAction?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
@@ -1699,11 +1735,20 @@ private struct LibraryGameView: View {
             }
         }
         .overlay(alignment: .center) {
-            if startupPhase == .awaitingResumeChoice {
-                resumeChoicePrompt
-            } else if pauseState.isPaused {
-                pauseOverlay
+            if pauseState.isPaused {
+                if slotPicker != nil {
+                    slotPickerOverlay
+                } else {
+                    pauseOverlay
+                }
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Leaving for the Home screen or another app: keep the place, the
+            // way exiting does, and stop the core until the user comes back.
+            guard phase != .active, startupPhase == .running, !pauseState.isPaused else { return }
+            autoSaveIfEnabled()
+            pauseGameplay()
         }
     }
 
@@ -1747,26 +1792,31 @@ private struct LibraryGameView: View {
                 }
                 showShortcutStatus("Couldn't fetch that save state — resuming normally")
             }
-            // Compare the durable local save point with RomM's latest state. This
-            // keeps a just-created state resumable when its fire-and-forget upload
-            // has not completed (or failed), while preserving newer cross-device
-            // states. Offer the choice before core/controller startup.
-            let localStateData = try? Data(contentsOf: savePointURL)
-            let localStateModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey])
-                .contentModificationDate
-            if let preparedState = await connection.prepareStateResume(
-                forRomID: game.id,
-                emulatorTag: emulatorTag,
-                localData: localStateData,
-                localModifiedAt: localStateModifiedAt
-            ) {
-                pendingStateResume = preparedState.data
-                pendingStateResumeSource = preparedState.source
-                batteryPlan = plan
-                startupPhase = .awaitingResumeChoice
-                await Task.yield()
-                resumeChoiceFocus = .resume
-                return
+            // Auto-resume: the newest of the durable local save point and
+            // RomM's latest state, applied without asking. The local copy wins
+            // while its upload is pending or failed; a newer RomM state wins
+            // for cross-device play. With auto-resume off every launch starts
+            // fresh and slots are reached from the pause menu or the detail
+            // screen's "Resume from" row.
+            if autoSaveResume {
+                let localStateData = try? Data(contentsOf: savePointURL)
+                let localStateModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate
+                if let preparedState = await connection.prepareStateResume(
+                    forRomID: game.id,
+                    emulatorTag: emulatorTag,
+                    localData: localStateData,
+                    localModifiedAt: localStateModifiedAt
+                ) {
+                    batteryPlan = plan
+                    startGameplay(
+                        systemDirectory: systemDirectory,
+                        batteryPlan: plan,
+                        stateData: preparedState.data,
+                        stateSource: preparedState.source
+                    )
+                    return
+                }
             }
             batteryPlan = plan
             startGameplay(systemDirectory: systemDirectory, batteryPlan: plan)
@@ -1804,8 +1854,6 @@ private struct LibraryGameView: View {
             }
         }
 
-        pendingStateResume = nil
-        pendingStateResumeSource = nil
         session = created
         startupPhase = .running
         Analytics.shared.trackCoreLaunched(core)
@@ -1823,6 +1871,7 @@ private struct LibraryGameView: View {
         guard !hasEndedSession else { return }
         hasEndedSession = true
         recordActiveTick()
+        autoSaveIfEnabled()
         if let session, let plan = batteryPlan {
             connection.commitBatterySave(
                 session.batterySave(),
@@ -1922,21 +1971,6 @@ private struct LibraryGameView: View {
         Analytics.shared.trackGameplayStarted(core)
     }
 
-    private func applyPendingStateResume() {
-        guard let plan = batteryPlan, let stateData = pendingStateResume else { return }
-        startGameplay(
-            batteryPlan: plan,
-            stateData: stateData,
-            stateSource: pendingStateResumeSource
-        )
-    }
-
-    private func skipPendingStateResume() {
-        guard let plan = batteryPlan else { return }
-        startGameplay(batteryPlan: plan)
-        showShortcutStatus("Starting fresh")
-    }
-
     /// Returns true when gameplay ended and the caller must not step another frame.
     private func handleShortcutActions(_ actions: [ControllerShortcutAction]) -> Bool {
         for action in actions {
@@ -1976,6 +2010,8 @@ private struct LibraryGameView: View {
         guard !pauseState.isPaused else { return }
         pauseState.setPaused(true)
         hasSavePoint = FileManager.default.fileExists(atPath: savePointURL.path)
+        slotPicker = nil
+        Task { remoteStates = await connection.states(forRomID: game.id) }
         recordActiveTick()
         // Hand input back to the focus engine so the overlay is navigable by the
         // remote and any connected gamepad; emulation frames stop advancing.
@@ -1989,6 +2025,7 @@ private struct LibraryGameView: View {
     private func resumeGameplay() {
         guard pauseState.isPaused else { return }
         showingResetConfirmation = false
+        slotPicker = nil
         pauseState.setPaused(false)
         // Drop any input pressed while navigating the overlay so it does not
         // leak into the first resumed frame, then reclaim direct gamepad input.
@@ -2025,16 +2062,76 @@ private struct LibraryGameView: View {
         showShortcutStatus("Game reset")
     }
 
-    /// The pause-menu versions of the two save-point shortcuts: do the thing,
-    /// then resume so the status toast is seen over a running game rather
-    /// than behind the menu.
-    private func savePointFromPause() {
-        createSavePoint()
-        hasSavePoint = FileManager.default.fileExists(atPath: savePointURL.path)
+    /// Writes the current moment into the auto-save slot: the local file the
+    /// next launch resumes from, and RomM's `[Auto]` state for other devices.
+    /// A no-op when auto save is off or nothing is running.
+    private func autoSaveIfEnabled() {
+        guard autoSaveResume, let session, startupPhase == .running else { return }
+        guard let state = try? session.saveState(), !state.isEmpty else { return }
+        writeLocalSavePoint(state)
+        connection.commitAutoState(
+            RetroArchState.container(wrappingSerializedState: state),
+            forRomID: game.id,
+            emulatorTag: emulatorTag,
+            gameName: game.displayName,
+            romFileName: game.fileName,
+            screenshot: frameScreenshotData
+        )
+    }
+
+    private func writeLocalSavePoint(_ state: Data) {
+        let directory = savePointURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? state.write(to: savePointURL, options: .atomic)
+    }
+
+    /// Save into a slot from the picker: a new RomM state, or an existing one
+    /// overwritten in place. Then resume, so the toast is seen over the game.
+    private func saveToSlot(overwriting existing: RomMState?) {
+        guard let session else { return }
+        do {
+            let state = try session.saveState()
+            writeLocalSavePoint(state)
+            connection.commitState(
+                RetroArchState.container(wrappingSerializedState: state),
+                forRomID: game.id,
+                emulatorTag: emulatorTag,
+                gameName: game.displayName,
+                fileName: existing?.fileName ?? stateFileName,
+                screenshot: frameScreenshotData,
+                overwriting: existing?.id
+            )
+            showShortcutStatus(existing == nil ? "Saved to a new slot — syncing to RomM" : "Slot overwritten — syncing to RomM")
+        } catch {
+            showShortcutStatus(error.localizedDescription)
+        }
         resumeGameplay()
     }
 
-    private func loadSavePointFromPause() {
+    /// Load a slot from the picker: RomM's bytes for that state, unwrapped
+    /// from their RASTATE container. The overlay stays up while the download
+    /// runs and the game resumes once the state is in.
+    private func loadSlot(_ state: RomMState) {
+        guard let session, !slotPickerBusy else { return }
+        slotPickerBusy = true
+        Task {
+            defer { slotPickerBusy = false }
+            guard let data = await connection.stateData(id: state.id) else {
+                showShortcutStatus("Couldn't fetch that slot from RomM")
+                return
+            }
+            do {
+                try session.loadState(RetroArchState.rawSerializedState(from: data))
+                refreshDisplay()
+                showShortcutStatus("Loaded save slot")
+            } catch {
+                showShortcutStatus(error.localizedDescription)
+            }
+            resumeGameplay()
+        }
+    }
+
+    private func loadLocalSavePoint() {
         loadSavePoint()
         resumeGameplay()
     }
@@ -2152,18 +2249,22 @@ private struct LibraryGameView: View {
                         }
                         .focused($pauseFocus, equals: .resume)
                         Button {
-                            savePointFromPause()
+                            slotPicker = .save
+                            Task { @MainActor in
+                                await Task.yield()
+                                pauseFocus = .save
+                            }
                         } label: {
-                            Label("Save Point", systemImage: "square.and.arrow.down")
+                            Label("Save", systemImage: "square.and.arrow.down")
                         }
                         .focused($pauseFocus, equals: .save)
                         .accessibilityIdentifier("gameplay-pause-save-point")
                         Button {
-                            loadSavePointFromPause()
+                            slotPicker = .load
                         } label: {
-                            Label("Load Save Point", systemImage: "square.and.arrow.up")
+                            Label("Load", systemImage: "square.and.arrow.up")
                         }
-                        .disabled(!hasSavePoint)
+                        .disabled(!hasSavePoint && remoteStates.isEmpty)
                         .focused($pauseFocus, equals: .load)
                         .accessibilityIdentifier("gameplay-pause-load-save-point")
                         Button {
@@ -2190,24 +2291,74 @@ private struct LibraryGameView: View {
         .accessibilityIdentifier("gameplay-pause-overlay")
     }
 
-    @ViewBuilder private var resumeChoicePrompt: some View {
-        VStack(spacing: 20) {
-            Text("Resume Game?")
-                .font(.title2.bold())
-            Text(pendingStateResumeSource == .local ? "You have a save point on this Apple TV" : "You have a save state from another device")
+    /// The slot picker, in place of the pause menu: a row of slot cards, with
+    /// "New slot" first when saving and the unsynced local save point first
+    /// when loading and it is newer than anything on RomM.
+    @ViewBuilder private var slotPickerOverlay: some View {
+        let slots = SaveStateSlots.ordered(remoteStates, emulatorTag: emulatorTag)
+        let localModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        let newestRemote = slots.first.flatMap { ServerConnectionCoordinator.serverDate($0.updatedAt) }
+        let offerLocal = slotPicker == .load && hasSavePoint
+            && SaveStateResumeSync.choice(localModifiedAt: localModifiedAt, remoteUpdatedAt: newestRemote) == .local
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text(slotPicker == .save ? "Save to a slot" : "Load a slot")
+                    .font(.title2.bold())
+                Spacer()
+                ProgressView().opacity(slotPickerBusy ? 1 : 0)
+            }
+            Text(slotPicker == .save
+                 ? "A slot is a save state on RomM. Choose New slot, or overwrite one."
+                 : "Slots from this Apple TV and from RomM, newest first.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                Button("Resume") { applyPendingStateResume() }
-                    .focused($resumeChoiceFocus, equals: .resume)
-                Button("Start Fresh") { skipPendingStateResume() }
-                    .focused($resumeChoiceFocus, equals: .fresh)
+            ScrollView(.horizontal) {
+                HStack(spacing: 16) {
+                    if slotPicker == .save {
+                        SaveSlotCard(kind: .newSlot, coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
+                            saveToSlot(overwriting: nil)
+                        }
+                        .focused($pauseFocus, equals: .save)
+                    }
+                    if offerLocal {
+                        SaveSlotCard(kind: .local(localModifiedAt), coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
+                            loadLocalSavePoint()
+                        }
+                        .focused($pauseFocus, equals: .load)
+                    }
+                    ForEach(slots) { state in
+                        SaveSlotCard(kind: .state(state), coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
+                            if slotPicker == .save {
+                                saveToSlot(overwriting: state)
+                            } else {
+                                loadSlot(state)
+                            }
+                        }
+                    }
+                    if slotPicker == .load, slots.isEmpty, !offerLocal {
+                        Text("No slots yet. Save one from the pause menu.")
+                            .foregroundStyle(.secondary)
+                            .frame(height: 200)
+                    }
+                }
+                .padding(.vertical, 14)
+                .padding(.horizontal, 6)
             }
-            .padding(.top, 12)
+            .scrollIndicators(.hidden)
+            Button("Back") {
+                slotPicker = nil
+                Task { @MainActor in
+                    await Task.yield()
+                    pauseFocus = .resume
+                }
+            }
+            .focused($pauseFocus, equals: .resume)
         }
         .padding(32)
-        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .frame(maxWidth: 500)
+        .frame(maxWidth: 1400)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .disabled(slotPickerBusy)
+        .accessibilityIdentifier("gameplay-slot-picker")
     }
 }
 
@@ -2253,6 +2404,7 @@ struct ROMDetailView: View {
     }
 
     @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
+    @AppStorage(StorageKey.autoSaveResume) private var autoSaveResume = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One player feeds both the crisp panel and the blurred backdrop, so the
     /// clip streams and decodes once.
@@ -2593,29 +2745,35 @@ struct ROMDetailView: View {
         .accessibilityIdentifier("rom-detail-unsupported")
     }
 
-    /// RomM's save states for this game, as chips: Newest keeps the launch
-    /// prompt, any other pins the launch to that snapshot. Shown only when
-    /// there is more than one to choose between.
+    /// RomM's save slots for this game. The first card is what Play does on
+    /// its own — continue from the newest slot with auto-resume on, or start
+    /// fresh with it off — and any other card pins the launch to that slot.
     @ViewBuilder private var statePicker: some View {
-        if states.count > 1, support.isPlayable {
+        if !states.isEmpty, support.isPlayable, case let .supported(core) = support {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Resume from").font(.headline)
                 ScrollView(.horizontal) {
-                    HStack(spacing: 14) {
-                        BrowseChip(title: "Newest", icon: "clock.arrow.circlepath", isSelected: selectedState == nil) {
-                            selectedState = nil
-                        }
-                        ForEach(states) { state in
-                            BrowseChip(
-                                title: Self.stateLabel(state),
-                                icon: "square.and.arrow.down",
+                    HStack(spacing: 16) {
+                        SaveSlotCard(
+                            kind: .default(
+                                title: autoSaveResume ? "Continue" : "Start fresh",
+                                icon: autoSaveResume ? "arrow.clockwise" : "play"
+                            ),
+                            coverPath: game.coverPath,
+                            seed: game.platformSlug,
+                            isSelected: selectedState == nil
+                        ) { selectedState = nil }
+                        ForEach(SaveStateSlots.ordered(states, emulatorTag: core.rawValue)) { state in
+                            SaveSlotCard(
+                                kind: .state(state),
+                                coverPath: game.coverPath,
+                                seed: game.platformSlug,
                                 isSelected: selectedState?.id == state.id
-                            ) {
-                                selectedState = state
-                            }
+                            ) { selectedState = state }
                         }
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 4)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -3004,6 +3162,155 @@ private struct CollectionCard: View {
         }
         .buttonStyle(CardFocusStyle(scale: 1.06))
         .raisedWhenFocused()
+    }
+}
+
+/// A settings toggle drawn like the settings rows around it, so the page
+/// reads as one list rather than cards followed by bare switches.
+private struct SettingsToggleRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let subtitle: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        // No tint and no extra plate: a tinted tvOS toggle paints its "on"
+        // state solid colour and its label in the same colour, and the
+        // toggle already draws a plate that inverts under focus.
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 24) {
+                Image(systemName: icon)
+                    .font(.system(size: 34))
+                    .frame(width: 72, height: 72)
+                    .background(color.opacity(0.25), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(color)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.title3.bold())
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .opacity(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 6)
+        }
+    }
+}
+
+/// One save slot — a RomM state, or a stand-in such as "New slot" — as a
+/// card: the screenshot RomM keeps with the state, when it was written, and
+/// which emulator wrote it. Shared by the pause menu's slot picker and the
+/// detail screen's "Resume from" row so a slot looks the same everywhere.
+struct SaveSlotCard: View {
+    enum Kind {
+        case state(RomMState)
+        case newSlot
+        case local(Date?)
+        case `default`(title: String, icon: String)
+    }
+
+    let kind: Kind
+    let coverPath: String?
+    let seed: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                ZStack(alignment: .topTrailing) {
+                    switch kind {
+                    case let .state(state):
+                        RomMArtwork(
+                            path: state.screenshotPath ?? coverPath,
+                            cornerRadius: 12,
+                            maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize,
+                            placeholderSeed: seed
+                        )
+                        if SaveStateSlots.isAuto(state) {
+                            badge("Auto")
+                        }
+                    case .local:
+                        RomMArtwork(path: coverPath, cornerRadius: 12, maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize, placeholderSeed: seed)
+                        badge("This Apple TV")
+                    case .newSlot:
+                        glyph("plus")
+                    case let .default(_, icon):
+                        glyph(icon)
+                    }
+                }
+                .frame(width: 236, height: 132)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .frame(width: 260)
+            .background(
+                isSelected ? AnyShapeStyle(BrandPalette.accentDeep.opacity(0.55)) : AnyShapeStyle(.white.opacity(0.07)),
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+            .focusRing(cornerRadius: 18)
+        }
+        .buttonStyle(CardFocusStyle(scale: 1.06))
+        .raisedWhenFocused()
+        .accessibilityLabel(Text("\(title), \(subtitle)"))
+    }
+
+    private var title: String {
+        switch kind {
+        case let .state(state): SaveStateSlots.isAuto(state) ? "Auto save" : "Save slot"
+        case .newSlot: "New slot"
+        case .local: "Unsynced save"
+        case let .default(title, _): title
+        }
+    }
+
+    private var subtitle: String {
+        switch kind {
+        case let .state(state):
+            return ROMDetailView.stateLabel(state)
+        case .newSlot:
+            return "Save here"
+        case let .local(date):
+            guard let date else { return "Not yet on RomM" }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.unitsStyle = .full
+            return formatter.localizedString(for: date, relativeTo: Date())
+        case .default:
+            return " "
+        }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(.black.opacity(0.7), in: Capsule())
+            .foregroundStyle(.white)
+            .padding(8)
+    }
+
+    private func glyph(_ name: String) -> some View {
+        ZStack {
+            Color.white.opacity(0.06)
+            Image(systemName: name)
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        }
     }
 }
 

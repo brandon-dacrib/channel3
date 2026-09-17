@@ -60,6 +60,18 @@ page scrolling. **Not yet checked on the real Apple TV:** the lift animation
 under a Siri Remote swipe and the shadow's cost on a full shelf
 (`tvos-ui-learnings.md` §6).
 
+**Release.** Build 45 (commit `ca50084`) was archived for `generic/platform=tvOS`
+under `/tmp`, passed `test-core-dsym-pipeline.sh`, `verify-core-dsyms.sh` against
+`.build/cores` (24) and against the archive (24 cores plus the app), and
+`archive-inventory.py` (bundle `games.channel3.atv` 1.0 (45), 24 signed core
+frameworks, provenance pinned to the commit). Exported with
+`.build/ExportOptions.plist` at 14:29 EDT on September 17, 2026: "Upload
+succeeded", `EXPORT SUCCEEDED`, no missing-dSYM or `Upload Symbols Failed`
+warning. Logs and the inventory are under `.build/releases/build-45/` (ignored
+by Git). Apple processing and TestFlight group assignment not yet confirmed;
+the export plist carries no `testFlightInternalTestingOnly`, so the build is
+eligible for external groups once processed.
+
 ## App Store submission staged and build 44 sent to external testers (September 16, 2026)
 
 At the maintainer's direction (legal gates set aside for now; see

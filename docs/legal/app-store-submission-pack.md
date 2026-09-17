@@ -166,6 +166,14 @@ are generated fictional homebrew titles (*Astro Courier*, *Circuit Sprint GP*, �
 no commercial game content, so there is no third-party permission to retain. Recapture
 with that script, and pass `CHANNEL3_DERIVED_DATA` outside the synced repo.
 
+**September 17, 2026 — decision: keep these for 1.0, replace them in 1.0.1.** Screenshots
+are locked while a version is "Waiting for Review" (verified on the version page and in
+Media Manager: no upload or delete controls). Changing them now would mean "remove from
+review" and resubmitting, which keeps the build and metadata but restarts the queue
+clock; after approval they can only change with a new version anyway. So the recapture
+against the real review server (`channel3-review.longhair-tet.ts.net`, 167 homebrew
+titles with ScreenScraper art) is a 1.0.1 task, not a 1.0 blocker.
+
 ---
 
 ## 3. App Privacy — nutrition labels

@@ -489,8 +489,9 @@ struct LibraryView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Text(connection.connectedHeartbeat?.origin.url.host ?? "Set up your server")
-                            .font(.system(size: 17))
-                            .lineLimit(1)
+                            .font(.system(size: 16))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1393,6 +1394,8 @@ private struct LibraryGameView: View {
     /// Actions offered by the in-gameplay pause overlay.
     private enum PauseAction: Hashable {
         case resume
+        case save
+        case load
         case reset
         case exit
     }
@@ -1422,6 +1425,9 @@ private struct LibraryGameView: View {
     @State private var hasReportedFirstFrame = false
     @State private var pauseState = GameplayPauseState()
     @State private var showingResetConfirmation = false
+    /// Whether a local save point exists, read when the pause menu opens so
+    /// Load Save Point is offered only when it can do something.
+    @State private var hasSavePoint = false
     /// RomM's scraped bezel for this title, decoded once at screen width.
     /// Nil when the server has none or the user turned bezels off.
     @State private var bezel: UIImage?
@@ -1824,6 +1830,7 @@ private struct LibraryGameView: View {
     private func pauseGameplay() {
         guard !pauseState.isPaused else { return }
         pauseState.setPaused(true)
+        hasSavePoint = FileManager.default.fileExists(atPath: savePointURL.path)
         recordActiveTick()
         // Hand input back to the focus engine so the overlay is navigable by the
         // remote and any connected gamepad; emulation frames stop advancing.
@@ -1871,6 +1878,20 @@ private struct LibraryGameView: View {
         refreshDisplay()
         resumeGameplay()
         showShortcutStatus("Game reset")
+    }
+
+    /// The pause-menu versions of the two save-point shortcuts: do the thing,
+    /// then resume so the status toast is seen over a running game rather
+    /// than behind the menu.
+    private func savePointFromPause() {
+        createSavePoint()
+        hasSavePoint = FileManager.default.fileExists(atPath: savePointURL.path)
+        resumeGameplay()
+    }
+
+    private func loadSavePointFromPause() {
+        loadSavePoint()
+        resumeGameplay()
     }
 
     private func createSavePoint() {
@@ -1941,40 +1962,86 @@ private struct LibraryGameView: View {
         }
     }
 
+    /// The pause menu: the game's cover beside its actions. Save Point and
+    /// Load Save Point live here as well as on the controller shortcuts, so a
+    /// Siri Remote can reach them.
     @ViewBuilder private var pauseOverlay: some View {
-        VStack(spacing: 20) {
-            Text(showingResetConfirmation ? "Reset Game?" : "Paused")
-                .font(.title2.bold())
-            if showingResetConfirmation {
-                Text("This restarts \(game.displayName) from the beginning. Unsaved progress is lost.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                VStack(spacing: 14) {
-                    Button("Reset", role: .destructive) { performReset() }
-                        .focused($pauseFocus, equals: .reset)
-                    Button("Cancel") { dismissResetConfirmation() }
+        HStack(alignment: .center, spacing: 30) {
+            RomMArtwork(
+                path: game.coverPath,
+                cornerRadius: 14,
+                maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                placeholderTitle: game.displayName,
+                placeholderSubtitle: game.platformName,
+                placeholderSeed: game.platformSlug
+            )
+            .frame(width: 180, height: 240)
+            .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 16) {
+                Text(showingResetConfirmation ? "Reset Game?" : "Paused")
+                    .font(.title2.bold())
+                if showingResetConfirmation {
+                    Text("This restarts \(game.displayName) from the beginning. Unsaved progress is lost.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 14) {
+                        Button("Reset", role: .destructive) { performReset() }
+                            .focused($pauseFocus, equals: .reset)
+                        Button("Cancel") { dismissResetConfirmation() }
+                            .focused($pauseFocus, equals: .resume)
+                    }
+                    .padding(.top, 8)
+                } else {
+                    Text(game.displayName)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Button {
+                            resumeGameplay()
+                        } label: {
+                            Label("Resume", systemImage: "play.fill")
+                        }
                         .focused($pauseFocus, equals: .resume)
-                }
-                .padding(.top, 8)
-            } else {
-                Text(game.displayName)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                VStack(spacing: 14) {
-                    Button("Resume") { resumeGameplay() }
-                        .focused($pauseFocus, equals: .resume)
-                    Button("Reset") { presentResetConfirmation() }
+                        Button {
+                            savePointFromPause()
+                        } label: {
+                            Label("Save Point", systemImage: "square.and.arrow.down")
+                        }
+                        .focused($pauseFocus, equals: .save)
+                        .accessibilityIdentifier("gameplay-pause-save-point")
+                        Button {
+                            loadSavePointFromPause()
+                        } label: {
+                            Label("Load Save Point", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(!hasSavePoint)
+                        .focused($pauseFocus, equals: .load)
+                        .accessibilityIdentifier("gameplay-pause-load-save-point")
+                        Button {
+                            presentResetConfirmation()
+                        } label: {
+                            Label("Reset", systemImage: "arrow.counterclockwise")
+                        }
                         .focused($pauseFocus, equals: .reset)
-                    Button("Exit", role: .destructive) { endSession() }
+                        Button(role: .destructive) {
+                            endSession()
+                        } label: {
+                            Label("Exit", systemImage: "xmark")
+                        }
                         .focused($pauseFocus, equals: .exit)
+                    }
+                    .padding(.top, 4)
                 }
-                .padding(.top, 8)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(32)
-        .frame(maxWidth: 520)
-        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: 760)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .accessibilityIdentifier("gameplay-pause-overlay")
     }
 
@@ -2037,6 +2104,11 @@ struct ROMDetailView: View {
 
     @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// One player feeds both the crisp panel and the blurred backdrop, so the
+    /// clip streams and decodes once.
+    @StateObject private var clip = ClipPlayback()
+    @State private var backdropClipReady = false
+    @State private var panelClipReady = false
 
     private var featuredMedia: FeaturedMedia {
         let still = game.media.stillPath
@@ -2054,7 +2126,9 @@ struct ROMDetailView: View {
         // screen slid the showcase off the top the moment Play took focus —
         // on the one screen whose point is the showcase. About and the
         // screens sit beside Play rather than below it for that reason.
-        ScrollView {
+        ZStack {
+            BrandPageBackground()
+            ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 showcase
                 HStack(alignment: .top, spacing: 48) {
@@ -2080,8 +2154,19 @@ struct ROMDetailView: View {
             .padding(.horizontal, 58)
             .padding(.top, 40)
             .padding(.bottom, 30)
+            }
         }
         .focusScope(detailScope)
+        .task(id: featuredMedia) {
+            backdropClipReady = false
+            panelClipReady = false
+            if case let .video(path, _) = featuredMedia, let url = connection.resourceURL(path: path) {
+                clip.start(url)
+            } else {
+                clip.stop()
+            }
+        }
+        .onDisappear { clip.stop() }
         .task {
             // Recorded once per detail view rather than once per card render:
             // a shaded card in a grid is not an attempt to play, but opening
@@ -2126,6 +2211,23 @@ struct ROMDetailView: View {
             .blur(radius: 30)
             .overlay(.black.opacity(0.42))
 
+            // The clip also drives the backdrop: the same frames, filled and
+            // blurred behind the cover and title, so the whole panel moves
+            // with the game. It fades in over the cover wash once the first
+            // frame is ready, and the wash stays for titles without a clip.
+            if let player = clip.player {
+                PlayerLayerView(player: player, gravity: .resizeAspectFill) { ready in
+                    if ready { backdropClipReady = true }
+                }
+                .scaleEffect(1.15)
+                .blur(radius: 34)
+                .overlay(.black.opacity(0.5))
+                .opacity(backdropClipReady ? 1 : 0)
+                .animation(.easeInOut(duration: 0.6), value: backdropClipReady)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+
             HStack(alignment: .center, spacing: 40) {
                 RomMArtwork(
                     path: game.coverPath,
@@ -2169,13 +2271,35 @@ struct ROMDetailView: View {
                     .foregroundStyle(.white.opacity(0.75))
             }
 
-            if let lastPlayed = Self.lastPlayedDescription(game.lastPlayed) {
-                Label(lastPlayed, systemImage: "clock")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.75))
-            }
+            chips
         }
         .foregroundStyle(.white)
+    }
+
+    /// What RomM knows about this user and this game, as small capsules:
+    /// when it was last played, the rating and status set in RomM, and the
+    /// Now Playing / Backlog flags the context menu toggles.
+    @ViewBuilder private var chips: some View {
+        let properties = game.userProperties
+        let items: [(String, String)] = [
+            Self.lastPlayedDescription(game.lastPlayed).map { ("clock", $0) },
+            (properties.rating ?? 0) > 0 ? ("star.fill", "\(properties.rating ?? 0)/10") : nil,
+            properties.status.map { ("flag.fill", $0.displayName) },
+            properties.nowPlaying == true ? ("play.rectangle", "Now Playing") : nil,
+            properties.backlogged == true ? ("text.badge.plus", "Backlog") : nil,
+        ].compactMap { $0 }
+        if !items.isEmpty {
+            HStack(spacing: 10) {
+                ForEach(items, id: \.1) { icon, text in
+                    Label(text, systemImage: icon)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.white.opacity(0.14), in: Capsule())
+                }
+            }
+            .padding(.top, 4)
+        }
     }
 
     /// The clip plays as soon as the screen opens — this is the one place a
@@ -2184,7 +2308,7 @@ struct ROMDetailView: View {
     /// not filled: a 4:3 clip cropped to a wide panel loses its HUD.
     @ViewBuilder private var featuredMediaPanel: some View {
         switch featuredMedia {
-        case let .video(path, poster):
+        case let .video(_, poster):
             ZStack {
                 Color.black.opacity(0.55)
                 if let poster {
@@ -2195,7 +2319,14 @@ struct ROMDetailView: View {
                         contentMode: .fit
                     )
                 }
-                FocusVideoPreview(path: path, cornerRadius: 18, autoplay: true, gravity: .resizeAspect)
+                if let player = clip.player {
+                    PlayerLayerView(player: player, gravity: .resizeAspect) { ready in
+                        if ready { panelClipReady = true }
+                    }
+                    .opacity(panelClipReady ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.35), value: panelClipReady)
+                    .allowsHitTesting(false)
+                }
             }
             .frame(width: 600, height: 360)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -2800,9 +2931,6 @@ private struct RomMArtwork: View {
 private struct FocusVideoPreview: View {
     let path: String?
     let cornerRadius: CGFloat
-    /// Plays without waiting for focus — for the detail screen, where the
-    /// user has already chosen this one title. The focus delay is skipped.
-    var autoplay = false
     var gravity: AVLayerVideoGravity = .resizeAspectFill
 
     /// Long enough that scanning past a card never starts a stream, short
@@ -2837,15 +2965,13 @@ private struct FocusVideoPreview: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .animation(.easeInOut(duration: 0.35), value: isPresenting)
-        .task(id: (isFocused || autoplay) && isEnabled) {
-            guard isFocused || autoplay, isEnabled, let url = connection.resourceURL(path: path) else {
+        .task(id: isFocused && isEnabled) {
+            guard isFocused, isEnabled, let url = connection.resourceURL(path: path) else {
                 stop()
                 return
             }
-            if !autoplay {
-                try? await Task.sleep(for: Self.focusDelay)
-                guard !Task.isCancelled else { return }
-            }
+            try? await Task.sleep(for: Self.focusDelay)
+            guard !Task.isCancelled else { return }
             start(url)
         }
         .onDisappear(perform: stop)
@@ -2867,6 +2993,35 @@ private struct FocusVideoPreview: View {
 
     private func stop() {
         isPresenting = false
+        player?.pause()
+        looper = nil
+        player = nil
+    }
+}
+
+/// A muted, looping clip owned by a screen rather than a card. Several
+/// `PlayerLayerView`s can show the one player — the detail screen draws it
+/// crisp in its panel and blurred across its backdrop — so the clip is
+/// fetched and decoded once however many places show it.
+@MainActor
+final class ClipPlayback: ObservableObject {
+    @Published private(set) var player: AVQueuePlayer?
+    private var looper: AVPlayerLooper?
+
+    func start(_ url: URL) {
+        stop()
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        queue.allowsExternalPlayback = false
+        queue.preventsDisplaySleepDuringVideoPlayback = false
+        let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 3
+        looper = AVPlayerLooper(player: queue, templateItem: item)
+        player = queue
+        queue.play()
+    }
+
+    func stop() {
         player?.pause()
         looper = nil
         player = nil

@@ -144,6 +144,18 @@ final class GameplayFullscreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["channel3-pairing-code"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["channel3-pairing-code"].label, "ABCD1234")
 
+        // The code replaces the form on its own screen, and Cancel takes
+        // focus. Before 1.1, Start Pairing vanishing under the remote sent
+        // focus — and the scroll position — back to the top of the form, so
+        // the QR code was off screen the moment it appeared.
+        let cancel = app.buttons["cancel-romm-pairing"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            NSPredicate(format: "hasFocus == true").evaluate(with: cancel)
+                || waitUntil(timeout: 3) { cancel.hasFocus }
+        )
+        XCTAssertFalse(app.buttons["test-romm-connection"].exists)
+
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "channel3-device-pairing"
         attachment.lifetime = .keepAlways
@@ -171,6 +183,15 @@ final class GameplayFullscreenUITests: XCTestCase {
 
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.textFields["channel3-server-address"].waitForExistence(timeout: 10))
+    }
+
+    private func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return condition()
     }
 
     private func makeApp() -> XCUIApplication {

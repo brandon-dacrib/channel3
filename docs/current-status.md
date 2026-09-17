@@ -4,6 +4,53 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## 1.1 Track 2: pairing screen, video backdrop, pause-menu save points — build 46 (September 17, 2026)
+
+Second 1.1 build (`release-1.1-plan.md`, Track 2). Presentation and one
+gameplay-menu addition; no networking, emulation, or save format changed.
+
+- **Pairing is its own screen.** While a code is live, `ServerConnectionView`
+  replaces the form with a centred layout: a 360 pt QR in a white card, the
+  code at 84 pt, the `/pair/device` URL, the countdown, and Cancel / New Code
+  underneath. Cancel takes focus once the code appears. This closes the
+  "QR code not centred" bug from a different direction than the scroll fix
+  it replaces: the old `scrollTo` lost to the focus engine because Start
+  Pairing vanished under the remote and focus fell back to the top of the
+  form. The `.starting` state shows the same screen with a spinner so the
+  layout does not flip twice.
+- **The detail clip drives its backdrop.** `ClipPlayback` owns one muted,
+  looping `AVQueuePlayer`; two `PlayerLayerView`s show it, crisp and fitted
+  in the panel and filled, blurred, and dimmed behind the cover and title.
+  The clip is fetched and decoded once. The backdrop fades in over the cover
+  wash on the layer's first-frame signal, and titles without a clip keep the
+  wash. The maintainer asked whether the clip should fill the whole banner;
+  the answer was no (clips are 4:3 and 240–480 lines, so full-bleed means
+  either a cropped slice or a five-times upscale under text), and the
+  blurred backdrop is the compromise.
+- **Detail chips and background.** The title block carries capsules for
+  last played, RomM rating, status, Now Playing, and Backlog. The screen sits
+  on `BrandPageBackground` (the library gradient) instead of flat black.
+- **Pause menu.** Shows the cover beside the actions and gains *Save Point*
+  and *Load Save Point*, which until now existed only as controller
+  shortcuts and were unreachable from a Siri Remote. Load is disabled when
+  no local save point exists (checked when the menu opens). Both resume
+  gameplay after acting so the status toast is seen over the running game.
+- **Sidebar connection pill** shows the hostname on two lines instead of
+  truncating it.
+
+**Verification.** The pairing UI test (`testDevicePairingPresentsQRCodeAndShortCode`)
+now also asserts that Cancel holds focus once the code appears and that the
+form's Test Connection button is gone. Simulator checks against the review
+server: the Elite detail with the clip playing in the panel and blurred
+behind the title, Home with the two-line hostname, and the stubbed pairing
+flow (start → centred QR, code `ABCD1234`, Cancel focused). **Not checked in
+the simulator:** the pause menu (no keyboard path opens it — see
+`tvos-ui-learnings.md`) and the save-point buttons; these need the Apple TV
+with a controller. **One trap found:** an `accessibilityIdentifier` on a
+SwiftUI stack propagates to every child and overrode the code label's own
+identifier; the first test run failed on that and the container identifier
+was removed.
+
 ## 1.1 Track 1: card focus system, placeholder covers, hero backdrop — build 45 (September 17, 2026)
 
 First build of the 1.1 polish release (`release-1.1-plan.md`). Everything in

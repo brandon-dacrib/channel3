@@ -22,13 +22,21 @@ struct ServerConnectionView: View {
             BrandPalette.background
                 .ignoresSafeArea()
 
-            ScrollViewReader { proxy in
+            // While a code is live the form gets out of the way: the QR and
+            // code are what the person across the room needs to see, centred
+            // and large, with Cancel the only thing under focus. Scrolling the
+            // form to the pairing card was tried first and lost to the focus
+            // engine — Start Pairing vanishes when pressed, focus fell back to
+            // the top of the form, and the scroll followed it.
+            if isPairingInProgress {
+                pairingScreen
+                    .transition(.opacity)
+            } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 38) {
                         header
                         serverCard
                         pairingCard
-                            .id("pairing-section")
                         securityNote
                         NavigationLink("Privacy & Legal") { LegalView() }
                             .accessibilityIdentifier("connection-privacy-legal")
@@ -36,17 +44,21 @@ struct ServerConnectionView: View {
                     .padding(.horizontal, 90)
                     .padding(.vertical, 58)
                 }
-                .onChange(of: isWaitingForApproval) { _, waiting in
-                    guard waiting else { return }
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        proxy.scrollTo("pairing-section", anchor: .top)
-                    }
-                }
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: isPairingInProgress)
         .navigationTitle("RomM Connection")
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { focusedField = initialFocus }
+        .onChange(of: isWaitingForApproval) { _, waiting in
+            guard waiting else { return }
+            // The Cancel button is created by this same update; ask for its
+            // focus once it exists.
+            Task { @MainActor in
+                await Task.yield()
+                focusedField = .cancel
+            }
+        }
         .onChange(of: connection.connectedHeartbeat != nil) { _, connected in
             if connected, !connection.isPaired { focusedField = .pair }
         }
@@ -205,35 +217,73 @@ struct ServerConnectionView: View {
         }
     }
 
-    private func pairingCode(_ authorization: RomMDeviceAuthorization, expiresAt: Date) -> some View {
-        HStack(alignment: .center, spacing: 50) {
-            QRCodeView(value: authorization.verificationURLComplete.absoluteString)
-                .frame(width: 300, height: 300)
-                .padding(18)
-                .background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Scan to approve in RomM")
-                    .font(.title2.bold())
-                Text(authorization.userCode)
-                    .font(.system(size: 58, weight: .bold, design: .monospaced))
-                    .tracking(5)
-                    .accessibilityIdentifier("channel3-pairing-code")
-                Text(authorization.verificationURL.host ?? authorization.verificationURL.absoluteString)
+    /// The full-screen pairing state: requesting a code, then showing it.
+    private var pairingScreen: some View {
+        VStack(spacing: 40) {
+            VStack(spacing: 10) {
+                Text("Approve this Apple TV")
+                    .font(.system(size: 46, weight: .bold, design: .rounded))
+                Text("Scan the code with your phone, or open RomM on any device, sign in, and enter the code.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let seconds = max(0, Int(expiresAt.timeIntervalSince(context.date)))
-                    Text("Waiting for approval • \(seconds / 60):\(String(format: "%02d", seconds % 60)) remaining")
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 980)
+            }
+
+            switch connection.pairingState {
+            case let .waiting(authorization, expiresAt):
+                pairingCode(authorization, expiresAt: expiresAt)
+            default:
+                progressRow("Requesting a secure pairing code…")
+                    .font(.title3)
+                    .frame(height: 420)
+            }
+        }
+        .padding(.horizontal, 90)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func pairingCode(_ authorization: RomMDeviceAuthorization, expiresAt: Date) -> some View {
+        VStack(spacing: 36) {
+            HStack(alignment: .center, spacing: 70) {
+                QRCodeView(value: authorization.verificationURLComplete.absoluteString)
+                    .frame(width: 360, height: 360)
+                    .padding(22)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+                    .shadow(color: .black.opacity(0.45), radius: 30, y: 16)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Your code")
                         .font(.headline)
                         .foregroundStyle(.secondary)
+                    Text(authorization.userCode)
+                        .font(.system(size: 84, weight: .bold, design: .monospaced))
+                        .tracking(8)
+                        .accessibilityIdentifier("channel3-pairing-code")
+                    Text(authorization.verificationURL.absoluteString)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let seconds = max(0, Int(expiresAt.timeIntervalSince(context.date)))
+                        Label(
+                            "Waiting for approval • \(seconds / 60):\(String(format: "%02d", seconds % 60)) left",
+                            systemImage: "hourglass"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    }
                 }
-                HStack(spacing: 18) {
-                    Button("New Code") { connection.beginPairing() }
-                        .focused($focusedField, equals: .restart)
-                    Button("Cancel", role: .cancel) { connection.cancelPairing() }
-                        .focused($focusedField, equals: .cancel)
-                }
+            }
+
+            HStack(spacing: 24) {
+                Button("Cancel", role: .cancel) { connection.cancelPairing() }
+                    .focused($focusedField, equals: .cancel)
+                    .accessibilityIdentifier("cancel-romm-pairing")
+                Button("New Code") { connection.beginPairing() }
+                    .focused($focusedField, equals: .restart)
+                    .accessibilityIdentifier("new-romm-pairing-code")
             }
         }
     }
@@ -298,6 +348,13 @@ struct ServerConnectionView: View {
     private var isWaitingForApproval: Bool {
         if case .waiting = connection.pairingState { return true }
         return false
+    }
+
+    private var isPairingInProgress: Bool {
+        switch connection.pairingState {
+        case .starting, .waiting: true
+        default: false
+        }
     }
 }
 

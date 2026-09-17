@@ -150,3 +150,21 @@ enum PlaceholderTint {
 func gameCountLabel(_ count: Int) -> String {
     count == 1 ? "1 game" : "\(count) games"
 }
+
+/// The library's page background — brand gradient with a glow in the top
+/// corner — for screens pushed on top of it, so the ROM detail is not a
+/// flat black sheet under a library that is not.
+struct BrandPageBackground: View {
+    var body: some View {
+        ZStack {
+            BrandPalette.background
+            RadialGradient(
+                colors: [BrandPalette.glow.opacity(0.25), .clear],
+                center: .topLeading,
+                startRadius: 40,
+                endRadius: 900
+            )
+        }
+        .ignoresSafeArea()
+    }
+}

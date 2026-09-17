@@ -210,3 +210,13 @@ Play row, then About and the leftover screens in a column *beside* Play
 rather than below it), and keep unfocusable prose short enough that nothing
 worth seeing lives below the fold. If content genuinely needs to scroll,
 give the top something focusable so the user can scroll back to it.
+
+## 11. Accessibility modifiers on a stack apply to every child
+
+`.accessibilityIdentifier("channel3-pairing-screen")` on the pairing
+screen's outer `VStack` did not name the screen; SwiftUI applied it to each
+child element, and the code label's own `channel3-pairing-code` identifier
+stopped matching in XCUITest. The same propagation holds for labels and
+hints. Put identifiers on the leaf views the test queries, and if a
+container needs one, make it an element first with
+`.accessibilityElement(children: .contain)`.

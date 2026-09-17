@@ -121,6 +121,21 @@ The archive contains no ROMs added by this project, signing keys, or build outpu
 - Tagged **`v1.0`** (version 1.0, build 44 — the build submitted to App Review on
   September 16). The tag marks the source state prepared for the public
   repository; it is not a statement that the binary gates above are cleared.
+- Published the GitHub release
+  [`v1.0`](https://github.com/brandon-dacrib/channel3/releases/tag/v1.0)
+  ("Channel 3 1.0 (build 44)", not a draft, marked latest) with the exact-source
+  archive `channel3-source-v1.0-build.44.tar.gz` (235,095,571 bytes, SHA-256
+  `1f0aed3cb1bbee2284172289eebf5552260c3482528bb31c42a17735fc68897d`, root
+  commit `f40e4f0`, 25 submodule pins, Aptabase 0.3.11) and its JSON manifest.
+  The download was re-hashed after upload and matched. The archive was built
+  with `SOURCE_PACKAGE_CHECKOUT` pointing at Xcode's own DerivedData checkout,
+  because the two checkouts under `.build/` still carry Git alternates to the
+  pre-rename `romm5` directory and fail `git status`. Because the repository is
+  private, the release URL is not yet reachable logged out; repeat the logged-out
+  URL check of gate 5 at publication. The build-35 draft release stays as is.
+- Owner decision, September 17: the repository stays private until the reviewer
+  password is rotated (after App Review closes) and the personal metadata in
+  history is cleaned up.
 - Removed the live App Review server password from `README.md`,
   `APPLE-TESTING.md`, and the submission pack. The authoritative copy is the
   `reviewer-password` key of the `romm-review-secrets` Kubernetes Secret. **The

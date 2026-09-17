@@ -5,7 +5,12 @@
 - **Commercial assumption:** Channel 3 supplies no games, firmware, or hosted RomM service
 - **Status:** Working recommendation; App Review and trademark questions must be cleared before promising public availability
 
-> **Pricing decision (July 31, 2026): paid up front at US $14.99.** The maintainer chose
+> **Pricing entered in App Store Connect (September 16, 2026): US $9.99, paid up front.**
+> The iOS/iPadOS target was dropped on September 14, so the universal-purchase premise
+> behind the $14.99 figure below no longer holds; the tvOS-only client took the tier this
+> document researched. The refund and pre-purchase support caveats still apply.
+>
+> **Earlier pricing decision (July 31, 2026): paid up front at US $14.99.** The maintainer chose
 > a single up-front price over the free + $9.99 unlock recommended below, on fairness
 > grounds. The trade-off the original recommendation was built around still applies and
 > is worth managing rather than forgetting: a buyer cannot verify that their server,

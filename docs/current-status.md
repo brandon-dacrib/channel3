@@ -4,6 +4,50 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## App Store submission staged and build 44 sent to external testers (September 16, 2026)
+
+At the maintainer's direction (legal gates set aside for now; see
+`legal/compliance-gap-register.md`), App Store Connect app `6812823444` was
+completed for a 1.0 submission and build 44 was pushed toward external testers:
+
+- **TestFlight.** Build 38 was removed from Beta App Review (it had sat at
+  "Waiting for Review" since the morning) and build 44 was added to both
+  `Channel 3 Internal` and `External Testers` with "What to Test" notes, then
+  submitted to Beta App Review. Only one build per version may be in Beta App
+  Review at a time, which is why 38 had to be withdrawn first. Testers get 44
+  as soon as Apple approves it; the public link stays
+  `https://testflight.apple.com/join/BJQVZdAJ`.
+- **Version 1.0 (tvOS).** Build 44 attached (the layered App Store icon and
+  Home Screen icon now show in the record header). App Review contact set to
+  the maintainer (`brandon@price.consulting`, `+1 646-215-1686`), "Sign-in
+  required" left **unchecked** for now, review notes entered from
+  `legal/app-store-submission-pack.md` §10 with a placeholder REVIEW ACCESS
+  section, and release set to **automatic after approval**.
+- **Pricing and availability.** Base price **US $9.99** (tier applied to all
+  175 storefronts), available in all countries or regions on release, no
+  pre-order. The July 31 `$14.99` decision covered a universal iOS + tvOS app;
+  the iOS target was dropped on September 14, so the tvOS-only client took the
+  tier `pricing-and-marketing.md` originally researched.
+- **App Privacy.** Published: data collected = Product Interaction and Other
+  Diagnostic Data, purpose Analytics only, not linked to identity, not used
+  for tracking. Matches `PrivacyInfo.xcprivacy` and `analytics.md`.
+- **App Information.** Content rights: "contains, shows, or accesses
+  third-party content and I have the necessary rights." License agreement:
+  Apple's standard EULA. Age rating questionnaire answered "none/no"
+  throughout (the app ships no content, no web access, no UGC, no social,
+  no chat, no ads, no gambling), calculated 4+, then **overridden to 13+**
+  (12+ in Vietnam and Korea, A14 in Brazil) because user libraries can hold
+  mature titles.
+- **Submission.** Version 1.0 is in a **draft submission**, status "Ready for
+  Review", one click from "Submit for Review". **Not submitted yet:** the
+  maintainer will supply reviewer sign-in instructions for a RomM server, and
+  the submission waits on those so App Review does not bounce it under
+  Guideline 2.1 for missing demo access.
+
+Not done: G20 counsel clearance of the name, the public source release URL
+(the description says notices are in the app), and the DSA trader
+verification, which Apple is still processing.
+
 ## BIOS platforms play when the firmware is in RomM — build 44 (September 16, 2026)
 
 The maintainer's rule for Sega Saturn, PC-FX, and ColecoVision: if the system

@@ -52,20 +52,27 @@
 >   uploaded the requested name identification documents the same day; Apple's
 >   verification of them is pending.
 >
+> **September 16, 2026, evening:** build 38 was **removed from Beta App Review**
+> (only one build per version can be in review, and it had not been picked up)
+> and **build 44** was added to `External Testers` and submitted in its place.
+> Version 1.0 is also staged in a draft App Store submission — see
+> `current-status.md` and the submission pack.
+>
 > **Still open:**
 >
 > 1. **Confirm DSA trader verification.** The documents are uploaded. Once Apple
 >    accepts them, App Information → Digital Services Act should no longer say
 >    non-trader.
-> 2. **Beta App Review for build 38.** Reviewers have no demo RomM server (see
+> 2. **Beta App Review for build 44** (38 was withdrawn). Reviewers have no demo RomM server (see
 >    [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §9);
 >    if Apple asks for access, that is the gap.
 > 3. **Re-pair the test devices.** The new bundle identifier gets its own
 >    container, so the Keychain device token and saved controller mappings from the
 >    old app are unreachable. Every tester starts from pairing again.
-> 4. **Not yet set for App Store submission:** pricing, age rating, App Privacy
->    labels, content rights, and the App Store review contact's demo access — each
->    is a **[DECISION NEEDED]** in the submission pack.
+> 4. ~~Not yet set for App Store submission: pricing, age rating, App Privacy
+>    labels, content rights~~ — all entered on the evening of September 16.
+>    Only the reviewer's demo access is still missing; the draft submission
+>    waits on it.
 >
 > This Mac has no local Apple Distribution certificate. `-exportArchive` with
 > `-allowProvisioningUpdates` signs through the logged-in Xcode account instead.

@@ -3,11 +3,14 @@
 **Prepared:** July 31, 2026<br>
 **Target:** tvOS 18+ Apple TV app, with an iOS/iPadOS shell target not yet
 feature-complete<br>
-**Model:** paid up front, **US $14.99**, universal across iPhone, iPad, and Apple TV<br>
-**Status:** **do not submit.** The release gates in
+**Model:** paid up front, **US $9.99**, tvOS only (the iOS/iPadOS target was dropped
+September 14, 2026)<br>
+**Status:** **staged in App Store Connect, September 16, 2026.** Every field below is
+entered on app `6812823444` and version 1.0 sits in a draft submission ("Ready for
+Review") waiting only on reviewer sign-in instructions. The release gates in
 [`counsel-brief.md`](counsel-brief.md) and
-[`compliance-gap-register.md`](compliance-gap-register.md) are open. This pack exists so
-that when they close, submission is a mechanical step rather than a rushed one.
+[`compliance-gap-register.md`](compliance-gap-register.md) remain open; the maintainer
+directed that submission proceed regardless.
 
 Every App Store Connect field is listed below with draft-final text or an explicit
 **[DECISION NEEDED]** marker. Nothing is silently omitted. All Apple sources were
@@ -26,9 +29,9 @@ retrieved **July 31, 2026** and must be re-verified on submission day.
 | Primary language | English (U.S.) | |
 | Primary category | Entertainment | See §1.1 |
 | Secondary category | Utilities | |
-| Price | **Tier equivalent to US $14.99** | Paid up front; no IAP, no subscription |
-| Availability | All territories where Apple distributes | **[DECISION NEEDED]** — counsel may want to exclude territories; note the French encryption declaration in §5 |
-| Family Sharing | Enable | Permitted by Apple's Minimum Terms, which carve out Family Sharing from non-transferability |
+| Price | **US $9.99** base price, comparable tiers in 174 other storefronts | **Set September 16, 2026.** Paid up front; no IAP, no subscription. The $14.99 decision of July 31 was for a universal iOS + tvOS app; with iOS dropped the tvOS-only client takes the tier `../pricing-and-marketing.md` researched |
+| Availability | All 175 countries or regions, available on release, no pre-order | **Set September 16, 2026.** No territory exclusions were made |
+| Family Sharing | Enable | Permitted by Apple's Minimum Terms, which carve out Family Sharing from non-transferability. Not surfaced as a separate control in the September 16 pricing flow; verify on the live listing |
 | Pre-orders | No | |
 | Copyright field | `© 2026 Brandon Price` | |
 
@@ -217,13 +220,11 @@ Guideline 5.1.1(ii): "Apps that collect user or usage data must secure user cons
 the collection, **even if such data is considered to be anonymous** at the time of or
 immediately following collection."
 
-Channel 3 currently **defaults sharing ON** and offers opt-out at Settings → Privacy →
-"Share anonymous usage". There is no consent prompt. That is arguably collection
-without consent, and GDPR applies to EU testers already receiving these builds.
-
-Options: (a) first-run consent prompt, opt-in; (b) default the toggle off; (c) argue
-legitimate interest under GDPR and rely on the existing opt-out. **[DECISION NEEDED —
-counsel.]** See [`counsel-brief.md`](counsel-brief.md) §5.8.
+**Resolved in code (build 35, September 12, 2026): option (b).** Sharing defaults
+**off**, upgrades do not inherit an earlier default-on state, and the toggle at
+Settings → Privacy is the only way to enable it. The App Privacy labels published on
+September 16, 2026 declare the two data types as collected, not linked, not used for
+tracking, purpose Analytics only, with Aptabase as the partner.
 
 ### 3.5 Account deletion
 
@@ -239,7 +240,7 @@ Confirm one exists before submission and state this in the review notes.
 
 | Question | Answer |
 | --- | --- |
-| Does your app contain, show, or access third-party content? | **Yes** |
+| Does your app contain, show, or access third-party content? | **Yes** — entered September 16, 2026 as "Yes, it contains, shows, or accesses third-party content, and I have the necessary rights" (the only affirmative wording Apple offers) |
 | Do you have the rights to that content? | The app accesses content supplied by the user's own server; the developer supplies none and claims no rights in it |
 
 Draft answer for the free-text field:
@@ -311,14 +312,22 @@ a user can do with it. Two defensible readings:
 
 **Recommendation:** rate conservatively (not 4+), disclose the situation in the review
 notes rather than letting a reviewer discover it, and build the 4.7.5 mechanism —
-RomM exposes per-title metadata that a declared-age gate can consume. **[DECISION
-NEEDED — counsel]** on the final rating and on whether to answer the UGC question yes.
+RomM exposes per-title metadata that a declared-age gate can consume.
+
+**Entered September 16, 2026** (Apple's seven-step questionnaire): every content
+frequency "None"; parental controls, age assurance, unrestricted web access,
+user-generated content, social media, messaging, advertising, gambling, loot boxes all
+"No". Calculated rating 4+, **overridden to 13+** ("Override to Higher Age Rating"),
+which Apple maps to 12+ in Vietnam and Korea and A14 in Brazil. The 4.7.5 declared-age
+mechanism is still not built; the review notes describe access as governed by the RomM
+server's own accounts.
 
 ---
 
 ## 7. License agreement (EULA)
 
-**[DECISION NEEDED — counsel.]** Two options:
+**Entered September 16, 2026: Apple's standard EULA** (option 1), pending counsel.
+Two options:
 
 1. **Apple's standard EULA.** Its open-source carve-out reaches only the
    reverse-engineering/modification restrictions, not the transfer and redistribution
@@ -415,6 +424,11 @@ absolute.
 **[ACTION]** Build the review server and its documented content set. This is currently
 the single largest unbuilt submission dependency after the legal gates.
 
+**September 16, 2026:** the draft submission is held at "Ready for Review" until the
+maintainer supplies reviewer sign-in instructions. "Sign-in required" is unchecked and
+the notes carry a placeholder REVIEW ACCESS section; both get the real details before
+the Submit for Review click.
+
 ---
 
 ## 10. App Review notes (draft)
@@ -484,16 +498,16 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 - [x] Original logo shipped — RomM isotipo removed September 14, 2026; name/bundle ID/domain rebrand complete
 - [ ] "Channel 3" trademark clearance search completed before the App Store Connect record is created
 - [x] `channel3.games` registered, with the committed support address and published URLs actually resolving (September 16, 2026: site, `/support/`, `/privacy/` return 200; `support@channel3.games` forwards through Cloudflare Email Routing)
-- [ ] Privacy policy published at a live URL
-- [ ] Analytics consent model resolved
-- [ ] EULA decision made
+- [x] Privacy policy published at a live URL (`https://channel3.games/privacy/`, set on the record)
+- [x] Analytics consent model resolved (default-off since build 35)
+- [x] EULA decision made (Apple's standard EULA, pending counsel)
 
 Submission mechanics:
 
 - [ ] Review server live, with documented public-domain/homebrew content
 - [x] Screenshots and preview contain no commercial game content (no preview uploaded)
 - [x] Support URL and privacy policy URL both resolve
-- [ ] Age rating answered and the 4.7.5 mechanism built or excused
-- [ ] Export compliance answer and rationale retained
+- [x] Age rating answered (13+ override); 4.7.5 mechanism still not built
+- [x] Export compliance: `ITSAppUsesNonExemptEncryption = false` in the build; no prompt appeared on submission
 - [ ] Signed archive matches the approved SBOM, notices, and source release
 - [ ] Apple's terms and guidelines re-verified and a dated copy retained

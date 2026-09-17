@@ -54,6 +54,15 @@ play, exit, relaunch and expect to land where you left off with a
 send the app to the Home screen mid-game and check RomM gained or updated
 the `[Auto]` state.
 
+**Release.** Build 48 (commit `ef34ae5`) was archived for `generic/platform=tvOS`
+under `/tmp`, passed `verify-core-dsyms.sh` against the archive (24 cores plus
+the app), and `archive-inventory.py` (bundle `games.channel3.atv` 1.0 (48), 24
+core frameworks, provenance pinned to the commit). Exported with
+`.build/ExportOptions.plist` at 17:09 EDT on September 17, 2026: "Upload
+succeeded", `EXPORT SUCCEEDED`, no missing-dSYM or `Upload Symbols Failed`
+warning. Logs and the inventory are under `.build/releases/build-48/`. Apple
+processing and TestFlight group assignment not yet confirmed for builds 45–48.
+
 ## 1.1 Track 3: browse paging, sort and filter, index shelves, save-state picker — build 47 (September 17, 2026)
 
 Third 1.1 build (`release-1.1-plan.md`, Track 3). Library data flow and

@@ -450,10 +450,23 @@ EMULATOR RULES (Guideline 4.7)
 The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered, so there is nothing for a universal-link index to address. Age handling: [DESCRIBE THE 4.7.5 DECLARED-AGE MECHANISM AS BUILT].
 
 REVIEW ACCESS
-Server: [REVIEW SERVER URL]
-Account: [USERNAME / PASSWORD]
-Pairing: [STEP-BY-STEP DEVICE-CODE INSTRUCTIONS]
-Every title on the review server is public domain or licensed homebrew. Provenance evidence is available on request.
+Channel 3 is a client for a self-hosted RomM server, so there is no in-app username/password. Pairing is a device-code flow: the Apple TV shows a code, and you approve it from any phone or computer browser after signing in to the review server. A dedicated review server is running for you:
+
+Server address:  channel3-review.longhair-tet.ts.net
+                 (https://channel3-review.longhair-tet.ts.net)
+Username:        appreview
+Password:        F3fAGufdqA6jQh9Ye9l3
+
+Pairing steps
+1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen, select the Server field and type:  channel3-review.longhair-tet.ts.net  then choose "Test Connection". ("Find Automatically" only searches the local network and will not find this server; typing the address is required.) The screen reports the server as connected.
+2. Under "Apple TV pairing", choose "Start Pairing". The Apple TV shows an 8-character pairing code, a QR code, and a 10-minute countdown.
+3. On a phone or computer, either scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device  Sign in with the username and password above. Enter the 8-character code if it is not already filled in, and choose Approve.
+4. Within a few seconds the Apple TV changes to "Paired and ready". No password is ever typed on the Apple TV; only a scoped device token is stored there.
+5. Browse the library by platform, pick a title, and select Play. A physical game controller (any MFi, PlayStation DualShock 4/DualSense, or Xbox Bluetooth controller paired to the Apple TV) is required for gameplay; the Siri Remote navigates the library and the pause menu only.
+
+The app is designed for a RomM server on the user's own local network, where downloads run at LAN speed. This internet-exposed server exists only for review, so the first download of a larger title may take longer than a user would normally see.
+
+Every title on the review server is public domain or licensed homebrew, copied from the RomM project's own public demo library. Provenance evidence is available on request. If the code expires, choose "New Code" on the Apple TV and approve again. If any part of this setup is unavailable, please contact us and we will restore it immediately.
 
 PRIVACY
 Anonymous usage analytics via Aptabase, disclosed in the privacy policy and App Privacy labels, disableable at Settings > Privacy. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings.

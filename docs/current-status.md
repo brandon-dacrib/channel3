@@ -19,6 +19,11 @@ testers only). Xcode reported "Upload succeeded" with no missing-dSYM or
 "Upload Symbols Failed" warning. Simulator `BundledCoreSmokeTests` on the
 uploaded revision: 17 tests, 0 failures.
 
+App Store Connect (7:33 PM upload, processed within ten minutes): build 49
+shows **Testing**, attached to the **Channel 3 Internal** group only; "What to
+Test" notes describe the N64 preview, the controller layout, and the four
+things to try. Not submitted to External Testers.
+
 What internal testers get: Nintendo 64 titles launch through Mupen64Plus-Next's
 Angrylion software renderer on the cached interpreter — a slow preview that
 has not been run against a real game before upload (see the entry below).

@@ -414,6 +414,16 @@ public final class ControllerInputProvider: ObservableObject {
         player.input.left = dpad.left.isPressed || stick.xAxis.value < -threshold
         player.input.right = dpad.right.isPressed || stick.xAxis.value > threshold
 
+        // Raw axes for analog systems (Nintendo 64's control stick and
+        // C-buttons); the digital synthesis above stays for every other core.
+        // The framework already applies each controller's dead zone.
+        player.input.leftStickX = stick.xAxis.value
+        player.input.leftStickY = stick.yAxis.value
+        player.input.rightStickX = gamepad.rightThumbstick.xAxis.value
+        player.input.rightStickY = gamepad.rightThumbstick.yAxis.value
+        player.input.leftTrigger = gamepad.leftTrigger.isPressed
+        player.input.rightTrigger = gamepad.rightTrigger.isPressed
+
         // Route each emulator button through the player's mapping. Defaults
         // keep the physical A, B, X, and Y controls matching the emulator's
         // on-screen labels until a player remaps them in Settings.

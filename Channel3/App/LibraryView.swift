@@ -1334,6 +1334,8 @@ public enum PlatformSupport: Equatable {
         switch self {
         case .supported:
             nil
+        case let .coreNotBundled(core) where core.requiresHardwareRenderer:
+            "\(core.displayName) supports \(platformName) in RomM's EmulatorJS catalogue, but its renderer needs graphics support Channel 3 does not have on Apple TV yet."
         case let .coreNotBundled(core):
             "\(core.displayName) supports \(platformName) in RomM's EmulatorJS catalogue, but that tvOS core is not bundled in this build yet."
         case let .requiresBIOS(core):
@@ -1355,6 +1357,9 @@ public func platformSupport(
 ) -> PlatformSupport {
     guard let core = bundledCore(forRomMPlatformSlug: platformSlug) else { return .unmappedPlatform }
     guard core.isAvailable(in: bundle) else { return .coreNotBundled(core) }
+    // A hardware-rendered core can be in the bundle for qualification before
+    // the host can drive its renderer; to the player it is still not there.
+    guard !core.requiresHardwareRenderer else { return .coreNotBundled(core) }
     // Firmware is checked after availability: "the core is missing" is the more
     // basic fact, and a core that is not in the build cannot want a BIOS.
     return core.requiresExternalBIOS ? .requiresBIOS(core) : .supported(core)

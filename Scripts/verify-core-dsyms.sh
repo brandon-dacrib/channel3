@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the 24 core dSYMs either in .build/cores or in a signed xcarchive.
+# Verifies the 25 core dSYMs either in .build/cores or in a signed xcarchive.
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,8 +56,8 @@ done
 
 if [[ "$mode" == '--archive' ]]; then
   dsym_count="$(find "$dsym_root" -maxdepth 1 -name '*.dSYM' -type d | wc -l | tr -d ' ')"
-  [[ "$dsym_count" == '25' ]] || {
-    echo "Expected exactly 25 archive dSYMs, found $dsym_count" >&2
+  [[ "$dsym_count" == '26' ]] || {
+    echo "Expected exactly 26 archive dSYMs (app + 25 cores), found $dsym_count" >&2
     exit 1
   }
 fi

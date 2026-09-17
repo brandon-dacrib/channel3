@@ -1,7 +1,7 @@
 # Nintendo 64 support plan
 
-Status: **planned, not started.** Written September 17, 2026 against `main` at
-build 48. This is the execution plan for shipping Nintendo 64 (`n64`,
+Status: **Phase 0 in progress** (started September 17, 2026, build 49). Written
+September 17, 2026 against `main` at build 48. This is the execution plan for shipping Nintendo 64 (`n64`,
 `ique-player`) on Apple TV. It supersedes the scoping notes in
 [`hardware-rendered-cores.md`](hardware-rendered-cores.md), which stay as the
 background reference for the libretro hardware-render contract.
@@ -100,6 +100,16 @@ follows. Sizes are relative: S is a day or less, M a few days, L a week or more.
 
 Goal: a real N64 ROM from RomM boots on the paired Apple TV and draws frames,
 with no GL code in the app. Speed is irrelevant here.
+
+**Progress (build 49, September 17, 2026):** steps 1–6 are done and on `main`
+(submodule pinned, build table row with the ParaLLEl plugins compiled out,
+manifest, ledger + admission record + gap register G22/G23, option overrides
+pinned at session creation, analog sticks and L2/R2 in the input contract,
+library gate `requiresHardwareRenderer`). The core builds for device and
+simulator; all 25 cores pass the simulator smoke suite. Build findings are in
+`core-build-learnings.md` (libpng `TARGET_OS_MAC`, assembler flags, stale
+`lightning/gnulib` gitlink that broke `git submodule status --recursive`).
+Step 7's real-ROM run and the exit criteria below are still open.
 
 1. Add `Vendor/Mupen64PlusNext` as a submodule pinned to
    `6752836de8b224febfd5708444755b77712ac939` (or a newer commit chosen the

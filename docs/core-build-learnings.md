@@ -36,6 +36,23 @@ core is in
   drain the pipe (`grep pattern >/dev/null`) instead of `-q`.
 - Editing a bash script **while a previous invocation is still running**
   corrupts the running instance's parse position. Don't.
+- **Mupen64Plus-Next (September 17, 2026)** needed three things on top of the
+  common recipe. Its bundled zlib has the same `fdopen` macro as Atari800 and
+  VICE (`-Dfdopen=fdopen`). Its bundled libpng 1.6.34 checks
+  `defined(TARGET_OS_MAC)`, which Apple's `TargetConditionals.h` defines on
+  *every* Apple platform, and then includes the classic Mac OS `<fp.h>`; its
+  own guard skips that when `__cmath__` is defined, and nothing in the SDK uses
+  that spelling, so `-D__cmath__=1` neutralises it. `-include math.h` looked
+  cleaner but is wrong: the same `CC` flags reach the assembler for the core's
+  `.S` files, which then choke on C typedefs. Finally, the table's "extra make
+  arguments" column was passed to `make` as one word; it is now split on
+  whitespace so `HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=0` (Vulkan RDP and
+  JIT RSP compiled out) reaches make as three variables. Upstream's tvOS block
+  sets `-mappletvos-version-min=8.0` and `-Ofast`; both only warn under our
+  `-target arm64-apple-tvos18.0`. The core links `OpenGLES.framework` for
+  GLideN64 (129 undefined `gl*` symbols) — harmless while the Angrylion
+  software RDP is selected, and the reason the library keeps N64 hidden until
+  the host provides a GL context (`n64-support-plan.md`).
 
 ## Host (EmulatorKit/LibretroHostC) requirements the new cores exposed
 

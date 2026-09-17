@@ -1,0 +1,40 @@
+{
+  "id": "mupen64plus_next",
+  "displayName": "Mupen64Plus-Next",
+  "systems": [
+    "Nintendo 64"
+  ],
+  "extensions": [
+    "n64",
+    "v64",
+    "z64",
+    "bin",
+    "u1",
+    "ndd"
+  ],
+  "license": "GPL-2.0-or-later",
+  "upstream": {
+    "repository": "https://github.com/libretro/mupen64plus-libretro-nx.git",
+    "commit": "6752836de8b224febfd5708444755b77712ac939"
+  },
+  "buildConfiguration": {
+    "make": "HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=0",
+    "excluded": [
+      "mupen64plus-video-paraLLEl (Vulkan RDP)",
+      "mupen64plus-rsp-paraLLEl and its GNU lightning JIT (LGPL)",
+      "mupen64plus-rsp-cxd4"
+    ],
+    "renderers": {
+      "angrylion": "software RDP; the only renderer the host can present until docs/n64-support-plan.md Phase 1",
+      "gliden64": "OpenGL ES 3 RDP; compiled in, shipping target, unusable until the host provides a GL context"
+    },
+    "cpu": "cached_interpreter (tvOS has no JIT; WITH_DYNAREC is empty upstream)"
+  },
+  "apple": {
+    "minimumOS": "18.0",
+    "architecture": "arm64",
+    "outputs": {
+      "tvos": "mupen64plus_next_libretro_tvos.dylib"
+    }
+  }
+}

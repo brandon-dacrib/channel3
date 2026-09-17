@@ -77,7 +77,10 @@ the license notices are summarized in
 mGBA (MPL-2.0); PUAE, Stella 2014, Atari800, ProSystem, VICE x64sc, PrBoom,
 DOSBox Pure, PCSX-ReARMed, and the Beetle/Mednafen NGP, PC-FX, PCE Fast,
 Saturn, VB, and WonderSwan cores (GPL-2.0); Virtual Jaguar, Gearcoleco, and
-melonDS, bsnes, BlastEm, and Gearsystem (GPL-3.0 family); Handy (zlib-style).
+melonDS, bsnes, BlastEm, and Gearsystem (GPL-3.0 family); Handy (zlib-style);
+Mupen64Plus-Next (GPL-2.0, with GLideN64 and its MIT/zlib/GPL sub-components,
+BSD-2-Clause xxHash, MIT libretro-common, and bundled zlib/libpng) — embedded
+for qualification only and not yet offered for play.
 
 Snes9x and Genesis Plus GX were removed from the commercial build because their
 licenses prohibit commercial use. The Opera (3DO), MAME 2003-Plus
@@ -86,7 +89,7 @@ from the bundle over the same concern; those platforms are currently
 unsupported.
 
 At build time `Scripts/embed-license-notices.sh` also places every discoverable
-`LICENSE`, `COPYING`, `NOTICE`, and `AUTHORS` file from the 24 bundled source trees,
+`LICENSE`, `COPYING`, `NOTICE`, and `AUTHORS` file from the 25 bundled source trees,
 their provenance manifests, and hashes inside `Legal/` in the app bundle. File-level
 and generated-input notice closure still requires final review.
 

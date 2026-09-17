@@ -61,6 +61,8 @@ struct retro_game_info {
 
 // A fixed, non-trivial block of battery SRAM the tests can round-trip through.
 #define TEST_CORE_SRAM_SIZE 64
+// Where retro_run records port 0's four analog axes (8 bytes).
+#define TEST_CORE_ANALOG_RESULT_BASE 32
 static uint8_t sram[TEST_CORE_SRAM_SIZE];
 
 static retro_environment_t environment_cb;
@@ -137,7 +139,20 @@ void retro_run(void) {
         if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 8)) value |= 1; // A
         if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 3)) value |= 2; // Start
         if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 4)) value |= 4; // Up
+        if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 12)) value |= 8; // L2
+        if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, 13)) value |= 16; // R2
         sram[port] = value;
+    }
+    // Port 0's analog sticks, as an N64 core reads them: RETRO_DEVICE_ANALOG
+    // (5), index 0 = left / 1 = right, id 0 = X / 1 = Y. Stored big-endian at
+    // TEST_CORE_ANALOG_RESULT_BASE so the host test can check sign and scale.
+    for (unsigned index = 0; index < 2; index++) {
+        for (unsigned id = 0; id < 2; id++) {
+            const int16_t axis = input_state_cb(0, 5, index, id);
+            const unsigned slot = TEST_CORE_ANALOG_RESULT_BASE + (index * 2 + id) * 2;
+            sram[slot] = (uint8_t)((uint16_t)axis >> 8);
+            sram[slot + 1] = (uint8_t)((uint16_t)axis & 0xFF);
+        }
     }
 }
 

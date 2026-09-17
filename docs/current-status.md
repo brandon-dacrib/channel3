@@ -4,6 +4,74 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Nintendo 64 Phase 0: Mupen64Plus-Next bundled for qualification — build 49 (September 17, 2026)
+
+Maintainer request: "let's figure out what we need to do to add n64 support and
+document a plan so we can do it", then "continue with our plan". The plan is
+[`n64-support-plan.md`](n64-support-plan.md); this build is its Phase 0.
+
+- **Mupen64Plus-Next is now the twenty-fifth bundled core**, pinned at
+  `6752836de8b224febfd5708444755b77712ac939` in `Vendor/Mupen64PlusNext` and
+  built by the table-driven script with the ParaLLEl RDP (Vulkan) and RSP
+  (GNU lightning JIT) plugins compiled out. Build quirks (bundled zlib
+  `fdopen`, bundled libpng's `TARGET_OS_MAC` check, flags reaching the
+  assembler, the make-argument column now split on whitespace) are in
+  `core-build-learnings.md`. `nm` on the device slice shows no `parallel_rdp`,
+  `jit_`, or `vk*` symbols; it links `OpenGLES.framework` for GLideN64 and
+  `AudioToolbox`.
+- **Not playable yet, on purpose.** `BundledLibretroCore.requiresHardwareRenderer`
+  (Mupen64Plus-Next, ParaLLEl N64, PPSSPP) keeps `platformSupport` at
+  `.coreNotBundled` even though the framework is present, with a new
+  explanation ("its renderer needs graphics support Channel 3 does not have
+  on Apple TV yet"). The core's shipping renderer, GLideN64, needs an OpenGL
+  ES 3 context the host does not provide; the app pins the Angrylion
+  software RDP (`launchCoreOptions`) so the core can be exercised now.
+- **Host: core options can be pinned by the app.**
+  `channel3_libretro_create_with_options` records overrides before
+  `retro_set_environment`/`retro_init`; `channel3_libretro_set_option`
+  changes one on a live session and `GET_VARIABLE_UPDATE` reports it once.
+  `LibretroSession.init(core:…coreOptions:)` merges the core's
+  `launchCoreOptions` with per-call overrides. The first draft applied
+  overrides after creation; the fixture core (which reads options in
+  `retro_init`) caught that, so they moved into creation.
+- **Host: analog input.** `Channel3LibretroInput` gains four stick axes and
+  L2/R2; `input_state` answers `RETRO_DEVICE_ANALOG` (left/right index, X/Y)
+  and joypad ids 12/13. `GameInput` carries −1…1 axes with Game Controller
+  framework orientation; `libretroAxis` scales to ±0x7FFF and flips Y.
+  `ControllerInputProvider` fills them from both thumbsticks and the
+  triggers; the stick-to-d-pad synthesis for digital cores is unchanged.
+- **Release gates and provenance.** `git submodule status --recursive` aborts
+  on a stale gitlink in the pinned tree (`mupen64plus-rsp-paraLLEl/lightning/gnulib`,
+  no `.gitmodules` mapping); `core_submodule_status_recursive` (bash) and
+  `submodule_status_recursive` (Python) walk the tree instead and name the
+  unmapped gitlink. `embed-license-notices.sh` now sources the shared helpers,
+  embeds the Mupen64Plus-Next tree's notices plus the header-only xxHash,
+  libretro-common, zlib, and libpng texts, and GlideHQ's `gpl-2.0.txt`. The
+  24-core counts in `verify-core-dsyms.sh`, `archive-inventory.py`,
+  `test-core-dsym-pipeline.sh`, and `test-release-readiness.py` are 25 (26
+  dSYMs).
+- **Licensing.** `license.md` § Nintendo 64 core admission, with a filled
+  admission record, `LibretroCores/NOTICE.md`, `THIRD_PARTY_NOTICES.md`, and
+  gap register **G22** (Angrylion subtree has no license text; upstream is
+  MIT) and **G23** (GLideN64 declares GPLv2 but carries gles2n64 under GPLv3
+  text). Both must close before a build with this core reaches external
+  testers.
+
+**Verification performed.** `swift test --package-path Packages/Channel3Shared`:
+37 tests, 0 failures, including the new `AnalogInputTests` (axis range, Y
+inversion, L2/R2 per port, idle input identical to the pre-analog contract)
+and `hostOverridesWinOverDeclaredDefaults`. `bash Scripts/build-libretro-cores.sh
+mupen64plus_next`: PASS for the device and simulator slices. tvOS simulator
+(Apple TV 4K 3rd generation, tvOS 26.5) `BundledCoreSmokeTests`: 17 tests, 0
+failures, `testEveryBundledCoreLoadsAndInitializes` covering all 25 cores and
+`testDeliberatelyUnsupportedPlatformsNameTheirCore` confirming `n64` still
+reads as not in the build. `Scripts/test-core-dsym-pipeline.sh` PASS.
+`Scripts/test-release-readiness.py`: the legal-payload test passes; the
+manifest-versus-`HEAD` pin test passes once this commit lands (it reads
+`git ls-tree HEAD:Vendor`). **Not yet run:** `ServerRomGameplayTests` with a
+real N64 ROM on the simulator and the paired Apple TV (needs `ROMM_ORIGIN` and
+`ROMM_TOKEN`); that is Phase 0's exit criterion and the next step.
+
 ## 1.1: auto save & resume, save slots, readable Legal screen — build 48 (September 17, 2026)
 
 Maintainer request after build 47: "rethink the save resume flow — a toggle

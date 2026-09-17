@@ -26,6 +26,7 @@ readonly bundled_core_entries=(
   'mednafen_saturn_libretro_tvos.dylib|MednafenSaturnCore|mednafensaturn'
   'mednafen_vb_libretro_tvos.dylib|MednafenVBCore|mednafenvb'
   'mednafen_wswan_libretro_tvos.dylib|MednafenWSwanCore|mednafenwswan'
+  'mupen64plus_next_libretro_tvos.dylib|Mupen64PlusNextCore|mupen64plusnext'
 )
 
 core_framework_for_dylib() {
@@ -110,4 +111,30 @@ finalize_core_framework_binary() {
     xcrun dwarfdump --verify "$dsym" 2>&1 | tail -60 >&2
     return 1
   fi
+}
+
+# `git submodule status --recursive` aborts on a gitlink that has no
+# .gitmodules mapping, and Mupen64Plus-Next's pinned tree carries one
+# (mupen64plus-rsp-paraLLEl/lightning/gnulib). This walks the same tree,
+# reporting every mapped submodule at every depth and listing unmapped
+# gitlinks explicitly instead of failing, so provenance still shows them.
+core_submodule_status_recursive() {
+  local repo="$1" prefix="${2:-}"
+  local line path
+  # Each pipeline is guarded: under `set -eo pipefail` a git failure on the
+  # unmapped gitlink would otherwise abort the calling script.
+  { git -C "$repo" submodule status 2>/dev/null || true; } | while IFS= read -r line; do
+    printf '%s%s\n' "$prefix" "$line"
+  done
+  { git -C "$repo" ls-files -s 2>/dev/null || true; } | awk '$1 == "160000" { print $4 }' | while IFS= read -r path; do
+    if git -C "$repo" config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null |
+      awk '{ print $2 }' | grep -Fxq "$path"; then
+      if [[ -f "$repo/$path/.git" || -d "$repo/$path/.git" ]]; then
+        core_submodule_status_recursive "$repo/$path" "$prefix  "
+      fi
+    else
+      printf '%s  (unmapped gitlink, not checked out) %s %s\n' "$prefix" \
+        "$(git -C "$repo" ls-files -s -- "$path" 2>/dev/null | awk '{ print $2 }' || true)" "$path"
+    fi
+  done
 }

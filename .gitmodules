@@ -70,3 +70,6 @@
 [submodule "Vendor/BlastEm"]
 	path = Vendor/BlastEm
 	url = https://github.com/highscore-emu/blastem-highscore.git
+[submodule "Vendor/Mupen64PlusNext"]
+	path = Vendor/Mupen64PlusNext
+	url = https://github.com/libretro/mupen64plus-libretro-nx.git

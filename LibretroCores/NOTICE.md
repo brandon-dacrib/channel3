@@ -36,6 +36,16 @@ release approval.
   `Vendor/BlastEm/COPYING`.
 - **Gearsystem** (Master System/Game Gear/SG-1000) — GPL-3.0-or-later;
   notice at `Vendor/Gearsystem/LICENSE`.
+- **Mupen64Plus-Next** (Nintendo 64; bundled for qualification, not yet
+  playable) — GPL-2.0; notices at `Vendor/Mupen64PlusNext/LICENSE`,
+  `Vendor/Mupen64PlusNext/mupen64plus-core/LICENSES`,
+  `Vendor/Mupen64PlusNext/mupen64plus-rsp-hle/LICENSES`, and
+  `Vendor/Mupen64PlusNext/GLideN64/LICENSE` with its `GLideN64/licenses/`
+  subtree (gles2n64, GlideHQ, Glow, GLSL-FXAA MIT, readerwriterqueue zlib).
+  xxHash is BSD-2-Clause and libretro-common MIT per their file headers; the
+  bundled zlib and libpng carry their own licenses in their headers. The
+  Angrylion software RDP subtree has no license file in the pinned tree; see
+  the open finding in `../docs/license.md`.
 
 Cores whose licenses restrict commercial use (Snes9x and Genesis Plus GX) were
 removed on July 17, 2026 and must not be reintroduced. See

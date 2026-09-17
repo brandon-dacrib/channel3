@@ -18,8 +18,8 @@ with (app / "Info.plist").open("rb") as source:
     info = plistlib.load(source)
 expected = set(re.findall(r"'[^'|]+\.dylib\|([^'|]+)\|[^']+'", (root / "Scripts/libretro-core-symbols.sh").read_text()))
 frameworks = sorted((app / "Frameworks").glob("*.framework"))
-if len(expected) != 24 or {p.stem for p in frameworks} != expected:
-    raise SystemExit("Archive does not match the 24-core allowlist.")
+if len(expected) != 25 or {p.stem for p in frameworks} != expected:
+    raise SystemExit("Archive does not match the 25-core allowlist.")
 subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=app / "Legal",
                stdout=subprocess.DEVNULL, check=True)

@@ -112,7 +112,7 @@ explanation names it. Each row is a decision, not an oversight.
 | 3DO | `3do` | Opera | **Licensing.** Modified LGPL with FreeDO non-commercial notes taking precedence. Removed July 16, 2026. |
 | Arcade | `arcade` | MAME 2003-Plus (also FinalBurn Neo, FBAlpha) | **Licensing.** MAME 0.78 non-commercial license, "selling not allowed". Removed July 16, 2026. FinalBurn Neo's license also forbids commercial use. |
 | Neo Geo AES / MVS | `neogeoaes`, `neogeomvs` | FinalBurn Neo | **Licensing.** FinalBurn Neo's license forbids commercial use; never evaluated for bundling. |
-| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next / ParaLLEl N64 | **Technical.** Needs OpenGL/Vulkan hardware rendering; the CGImage-based software frontend cannot host it. |
+| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next / ParaLLEl N64 | **Technical, in progress.** GLideN64 needs an OpenGL ES 3 context the software frontend does not provide. Since September 17, 2026 Mupen64Plus-Next *is* in the bundle (built with its Angrylion software RDP, no Vulkan, no JIT) so it can be qualified on device, but `requiresHardwareRenderer` keeps the platform reported as not in the build until the host grows a GL context. Plan: [`n64-support-plan.md`](n64-support-plan.md). |
 | PlayStation Portable | `psp` | PPSSPP | **Technical.** Same hardware-rendering requirement as N64. |
 
 Snes9x and Genesis Plus GX were RomM's default SNES and Sega 8/16-bit cores; both

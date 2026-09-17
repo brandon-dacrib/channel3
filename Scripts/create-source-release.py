@@ -39,6 +39,35 @@ def snapshot(repo, destination, revision):
         git(destination, "submodule", "init")
 
 
+def submodule_status_recursive(repo, prefix=""):
+    """`git submodule status --recursive` aborts on a gitlink with no .gitmodules
+    mapping, and Mupen64Plus-Next's pinned tree carries one
+    (mupen64plus-rsp-paraLLEl/lightning/gnulib). Walk the tree ourselves: report
+    every mapped submodule at every depth and name unmapped gitlinks instead of
+    failing, so the manifest still records them."""
+    lines = []
+    try:
+        lines.extend(git(repo, "submodule", "status").splitlines())
+    except subprocess.CalledProcessError:
+        pass
+    mapped = set()
+    try:
+        for entry in git(repo, "config", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$").splitlines():
+            mapped.add(entry.split(" ", 1)[1])
+    except subprocess.CalledProcessError:
+        pass
+    for entry in git(repo, "ls-files", "-s").splitlines():
+        mode, sha, _stage, path = entry.replace("\t", " ").split(" ", 3)
+        if mode != "160000":
+            continue
+        if path in mapped:
+            if (repo / path / ".git").exists():
+                lines.extend(submodule_status_recursive(repo / path, prefix + "  "))
+        else:
+            lines.append(f"{prefix}  (unmapped gitlink, not checked out) {sha} {path}")
+    return [prefix + line if not line.startswith(prefix) else line for line in lines]
+
+
 def main():
     root = Path.cwd()
     revision = git(root, "rev-parse", sys.argv[1] if len(sys.argv) > 1 else "HEAD")
@@ -49,7 +78,7 @@ def main():
         raise SystemExit("Check out the requested revision before packaging.")
     if git(root, "status", "--porcelain", "--untracked-files=all"):
         raise SystemExit("Refusing to package a dirty working tree.")
-    if any(line[:1] in "-+U" for line in git(root, "submodule", "status", "--recursive").splitlines()):
+    if any(line.lstrip(" ")[:1] in "-+U" for line in submodule_status_recursive(root)):
         raise SystemExit("Initialize matching submodules before packaging.")
     resolved = json.loads((root / "Channel3.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
     sdk = Path(os.environ.get("SOURCE_PACKAGE_CHECKOUT", str(root / ".build/DerivedData/SourcePackages/checkouts/aptabase-swift")))
@@ -80,7 +109,7 @@ def main():
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     manifest.write_text(json.dumps({"archive": archive.name, "sha256": digest.hexdigest(),
-        "commit": revision, "submodules": git(root, "submodule", "status", "--recursive").splitlines(),
+        "commit": revision, "submodules": submodule_status_recursive(root),
         "swiftPackages": pins, "gitMetadata": "single-commit shallow snapshots; no local configuration"}, indent=2) + "\n")
     print(archive)
     print(manifest)

@@ -314,7 +314,10 @@ final class BundledCoreSmokeTests: XCTestCase {
         .stella2014, .atari800, .prosystem, .virtualJaguar, .handy,
         .viceX64sc, .gearColeco, .prboom, .dosboxPure, .mednafenNgp,
         .melonds, .mednafenPcfx, .pcsxRearmed, .blastem, .gearsystem,
-        .mednafenPceFast, .mednafenSaturn, .mednafenVb, .mednafenWswan
+        .mednafenPceFast, .mednafenSaturn, .mednafenVb, .mednafenWswan,
+        // Bundled for qualification through its software renderer; the
+        // library still reports it as not in the build (requiresHardwareRenderer).
+        .mupen64plusNext
     ]
 
     @MainActor

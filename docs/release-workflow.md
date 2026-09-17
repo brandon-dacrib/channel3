@@ -183,8 +183,14 @@ packfiles:
 4. Repeat steps 2–3 inside `Vendor/PCSXReARMed` for its nested
    `frontend/libpicofe`.
 5. Prove equivalence before trusting the tree: `diff` the worktree's
-   `git submodule status --recursive` against the main checkout's — they must be
-   SHA-identical — and confirm `git status` is clean.
+   submodule listing against the main checkout's — they must be
+   SHA-identical — and confirm `git status` is clean. Since September 17, 2026
+   use `bash -c 'source Scripts/libretro-core-symbols.sh;
+   core_submodule_status_recursive "$PWD"'` rather than
+   `git submodule status --recursive`: Mupen64Plus-Next's pinned tree carries a
+   gitlink with no `.gitmodules` mapping
+   (`mupen64plus-rsp-paraLLEl/lightning/gnulib`), on which git's own
+   recursion aborts.
 6. Stage `.build/cores` and `.build/ExportOptions.plist` into the worktree, and
    archive with `-clonedSourcePackagesDirPath` pointing at an existing
    `SourcePackages` directory, since network package resolution hangs here too.

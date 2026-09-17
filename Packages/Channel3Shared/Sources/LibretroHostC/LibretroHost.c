@@ -8,6 +8,13 @@
 
 #define RETRO_API_VERSION 1
 #define RETRO_DEVICE_JOYPAD 1
+#define RETRO_DEVICE_ANALOG 5
+#define RETRO_DEVICE_INDEX_ANALOG_LEFT 0
+#define RETRO_DEVICE_INDEX_ANALOG_RIGHT 1
+#define RETRO_DEVICE_ID_ANALOG_X 0
+#define RETRO_DEVICE_ID_ANALOG_Y 1
+#define RETRO_DEVICE_ID_JOYPAD_L2 12
+#define RETRO_DEVICE_ID_JOYPAD_R2 13
 #define RETRO_ENVIRONMENT_GET_CAN_DUPE 3
 #define RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY 9
 #define RETRO_ENVIRONMENT_SET_PIXEL_FORMAT 10
@@ -133,6 +140,12 @@ struct Channel3LibretroSession {
     char system_directory[1024];
     Channel3CoreOption *options;
     size_t option_count;
+    // Host-pinned option values (channel3_libretro_set_option). Consulted
+    // before the declared defaults so the app can select, for example, a
+    // core's software renderer without patching the core.
+    Channel3CoreOption *option_overrides;
+    size_t option_override_count;
+    bool options_changed;
 };
 
 static Channel3LibretroSession *active_session;
@@ -214,8 +227,24 @@ static void record_core_options(Channel3LibretroSession *session, const struct r
     }
 }
 
+static void release_option_overrides(Channel3LibretroSession *session) {
+    if (!session || !session->option_overrides) return;
+    for (size_t index = 0; index < session->option_override_count; index++) {
+        free(session->option_overrides[index].key);
+        free(session->option_overrides[index].value);
+    }
+    free(session->option_overrides);
+    session->option_overrides = NULL;
+    session->option_override_count = 0;
+}
+
 static const char *lookup_core_option(const Channel3LibretroSession *session, const char *key) {
     if (!session || !key) return NULL;
+    for (size_t index = 0; index < session->option_override_count; index++) {
+        if (strcmp(session->option_overrides[index].key, key) == 0) {
+            return session->option_overrides[index].value;
+        }
+    }
     for (size_t index = 0; index < session->option_count; index++) {
         if (strcmp(session->options[index].key, key) == 0) {
             return session->options[index].value;
@@ -266,9 +295,10 @@ static bool environment(unsigned command, void *data) {
             return true;
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            // The host never changes an option after startup, so nothing is
-            // ever stale. Cores re-read everything on the first `retro_run`.
-            if (data) *(bool *)data = false;
+            // Options only change through channel3_libretro_set_option; report
+            // that once so a core that caches its options re-reads them.
+            if (data) *(bool *)data = active_session->options_changed;
+            active_session->options_changed = false;
             return true;
         case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
             if (!data) return false;
@@ -375,9 +405,19 @@ static void audio_sample(int16_t left, int16_t right) {
 static void input_poll(void) {}
 
 static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
-    (void)index;
-    if (!active_session || port >= 4 || device != RETRO_DEVICE_JOYPAD) return 0;
+    if (!active_session || port >= 4) return 0;
     const Channel3LibretroInput *input = &active_session->inputs[port];
+    if (device == RETRO_DEVICE_ANALOG) {
+        if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
+            if (id == RETRO_DEVICE_ID_ANALOG_X) return input->left_stick_x;
+            if (id == RETRO_DEVICE_ID_ANALOG_Y) return input->left_stick_y;
+        } else if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+            if (id == RETRO_DEVICE_ID_ANALOG_X) return input->right_stick_x;
+            if (id == RETRO_DEVICE_ID_ANALOG_Y) return input->right_stick_y;
+        }
+        return 0;
+    }
+    if (device != RETRO_DEVICE_JOYPAD) return 0;
     switch (id) {
         case 0: return input->secondary; // Game Boy B
         case 1: return input->tertiary; // SNES Y
@@ -391,6 +431,8 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
         case 9: return input->quaternary; // SNES X
         case 10: return input->left_shoulder;
         case 11: return input->right_shoulder;
+        case RETRO_DEVICE_ID_JOYPAD_L2: return input->left_trigger;
+        case RETRO_DEVICE_ID_JOYPAD_R2: return input->right_trigger;
         default: return 0;
     }
 }
@@ -409,6 +451,45 @@ Channel3LibretroSession *channel3_libretro_create(const char *core_path,
                                             const char *system_directory,
                                             char *error,
                                             size_t error_length) {
+    return channel3_libretro_create_with_options(core_path, system_directory, NULL, 0, error, error_length);
+}
+
+// Records an override on a session that is not yet active (creation), so it
+// is in place before the core's environment callback ever fires.
+static bool store_option_override(Channel3LibretroSession *session, const char *key, const char *value) {
+    if (!key || !value || *key == '\0') return false;
+    for (size_t index = 0; index < session->option_override_count; index++) {
+        if (strcmp(session->option_overrides[index].key, key) == 0) {
+            char *replacement = strdup(value);
+            if (!replacement) return false;
+            free(session->option_overrides[index].value);
+            session->option_overrides[index].value = replacement;
+            return true;
+        }
+    }
+    Channel3CoreOption *grown = realloc(session->option_overrides,
+                                        (session->option_override_count + 1) * sizeof(*grown));
+    if (!grown) return false;
+    session->option_overrides = grown;
+    char *key_copy = strdup(key);
+    char *value_copy = strdup(value);
+    if (!key_copy || !value_copy) {
+        free(key_copy);
+        free(value_copy);
+        return false;
+    }
+    session->option_overrides[session->option_override_count].key = key_copy;
+    session->option_overrides[session->option_override_count].value = value_copy;
+    session->option_override_count++;
+    return true;
+}
+
+Channel3LibretroSession *channel3_libretro_create_with_options(const char *core_path,
+                                                         const char *system_directory,
+                                                         const Channel3LibretroCoreOption *options,
+                                                         size_t option_count,
+                                                         char *error,
+                                                         size_t error_length) {
     if (active_session) {
         set_error(error, error_length, "only one libretro session may run at a time");
         return NULL;
@@ -423,6 +504,15 @@ Channel3LibretroSession *channel3_libretro_create(const char *core_path,
         return NULL;
     }
     snprintf(session->system_directory, sizeof(session->system_directory), "%s", system_directory);
+    for (size_t index = 0; index < option_count; index++) {
+        if (!store_option_override(session, options[index].key, options[index].value)) {
+            set_error(error, error_length, "unable to record core option %s",
+                      options[index].key ? options[index].key : "(null)");
+            release_option_overrides(session);
+            free(session);
+            return NULL;
+        }
+    }
     session->module = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
     if (!session->module) {
         set_error(error, error_length, "unable to load bundled libretro module: %s", dlerror());
@@ -471,6 +561,7 @@ Channel3LibretroSession *channel3_libretro_create(const char *core_path,
 
 failed:
     dlclose(session->module);
+    release_option_overrides(session);
     free(session);
     return NULL;
 }
@@ -497,6 +588,13 @@ bool channel3_libretro_probe_load(const char *core_path,
     const bool loaded = channel3_libretro_load_rom(session, rom_path, error, error_length);
     if (loaded_content) *loaded_content = loaded;
     channel3_libretro_destroy(session);
+    return true;
+}
+
+bool channel3_libretro_set_option(Channel3LibretroSession *session, const char *key, const char *value) {
+    if (!session || active_session != session) return false;
+    if (!store_option_override(session, key, value)) return false;
+    session->options_changed = true;
     return true;
 }
 
@@ -629,6 +727,7 @@ void channel3_libretro_destroy(Channel3LibretroSession *session) {
         active_session = NULL;
     }
     release_core_options(session);
+    release_option_overrides(session);
     free(session->rom_data);
     free(session->frame);
     free(session->audio);

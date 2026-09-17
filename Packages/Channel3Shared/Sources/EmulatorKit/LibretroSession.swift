@@ -15,8 +15,24 @@ public struct GameInput: Sendable {
     public var rightShoulder = false
     public var start = false
     public var select = false
+    /// Analog sticks as -1…1 (positive Y is up, matching Game Controller
+    /// framework axes) and the second shoulder pair. Only cores for analog
+    /// systems (Nintendo 64) read them; digital cores ignore them.
+    public var leftStickX: Float = 0
+    public var leftStickY: Float = 0
+    public var rightStickX: Float = 0
+    public var rightStickY: Float = 0
+    public var leftTrigger = false
+    public var rightTrigger = false
 
     public init() {}
+
+    /// libretro's analog range is -0x7FFF…0x7FFF with positive Y pointing
+    /// down; the controller framework reports -1…1 with positive Y up.
+    static func libretroAxis(_ value: Float, invert: Bool = false) -> Int16 {
+        let clamped = max(-1, min(1, invert ? -value : value))
+        return Int16((clamped * 0x7FFF).rounded())
+    }
 }
 
 public enum BundledLibretroCore: String, CaseIterable, Sendable {
@@ -215,6 +231,37 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         !requiredBIOSFileNames.isEmpty
     }
 
+    /// Cores whose shipping renderer draws through an OpenGL ES / Vulkan
+    /// context the host does not provide yet (docs/n64-support-plan.md). They
+    /// are bundled so the core can be built, licensed, and qualified through
+    /// a software renderer, but the library must not offer them for play
+    /// until the hardware-render host lands.
+    public var requiresHardwareRenderer: Bool {
+        switch self {
+        case .mupen64plusNext, .parallelN64, .ppsspp: true
+        default: false
+        }
+    }
+
+    /// Core options the app pins before every load of this core, on top of
+    /// the core's own declared defaults. Keys are the core's option names.
+    public var launchCoreOptions: [String: String] {
+        switch self {
+        case .mupen64plusNext:
+            // Angrylion is the CPU-side RDP: it hands the host ordinary pixel
+            // frames, which is all the software frontend can present today.
+            // HLE RSP and the cached interpreter are the only choices that
+            // exist in the tvOS build (no JIT, ParaLLEl compiled out).
+            [
+                "mupen64plus-rdp-plugin": "angrylion",
+                "mupen64plus-rsp-plugin": "hle",
+                "mupen64plus-cpucore": "cached_interpreter",
+            ]
+        default:
+            [:]
+        }
+    }
+
     public func isAvailable(in bundle: Bundle = .main) -> Bool {
         let executableURL = bundle.bundleURL
             .appending(path: "Frameworks", directoryHint: .isDirectory)
@@ -331,7 +378,17 @@ public final class LibretroSession: ObservableObject {
 
     /// The core path is derived from the signed application bundle; callers
     /// cannot select a module from a ROM, Documents, or network location.
-    public convenience init(core: BundledLibretroCore, romURL: URL, systemDirectoryURL: URL, bundle: Bundle = .main) throws {
+    ///
+    /// `coreOptions` are pinned on top of the core's `launchCoreOptions`
+    /// before the ROM loads, so a caller can override a single option (a test
+    /// selecting a renderer) without restating the core's defaults.
+    public convenience init(
+        core: BundledLibretroCore,
+        romURL: URL,
+        systemDirectoryURL: URL,
+        coreOptions: [String: String] = [:],
+        bundle: Bundle = .main
+    ) throws {
         guard core.isAvailable(in: bundle) else {
             throw LibretroSessionError.missingBundledCore(core)
         }
@@ -339,17 +396,29 @@ public final class LibretroSession: ObservableObject {
             .appending(path: "Frameworks", directoryHint: .isDirectory)
             .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
             .appending(path: core.frameworkName, directoryHint: .notDirectory)
-        try self.init(bundledCoreURL: executableURL, romURL: romURL, systemDirectoryURL: systemDirectoryURL)
+        try self.init(
+            bundledCoreURL: executableURL,
+            romURL: romURL,
+            systemDirectoryURL: systemDirectoryURL,
+            coreOptions: core.launchCoreOptions.merging(coreOptions) { _, override in override }
+        )
     }
 
     /// Opens a libretro module directly from a filesystem path. `init(core:…)`
     /// derives that path from the signed app bundle; this seam also lets tests
     /// drive a purpose-built fixture core that the app never ships.
-    init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL) throws {
+    init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL, coreOptions: [String: String] = [:]) throws {
         var error = Array<CChar>(repeating: 0, count: 1_024)
-        let created = coreURL.withUnsafeFileSystemRepresentation { corePath in
-            systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
-                channel3_libretro_create(corePath, systemPath, &error, error.count)
+        // Options are pinned at creation: cores read them anywhere from
+        // retro_init to the first retro_run, and the host must already have
+        // the answer whenever they ask.
+        let created = Self.withCoreOptions(coreOptions) { options in
+            coreURL.withUnsafeFileSystemRepresentation { corePath in
+                systemDirectoryURL.withUnsafeFileSystemRepresentation { systemPath in
+                    channel3_libretro_create_with_options(
+                        corePath, systemPath, options.baseAddress, options.count, &error, error.count
+                    )
+                }
             }
         }
         guard let created else {
@@ -372,6 +441,26 @@ public final class LibretroSession: ObservableObject {
         } catch {
             audioOutputError = error.localizedDescription
         }
+    }
+
+    /// Marshals `[key: value]` into C option records whose strings stay
+    /// alive for the duration of `body`; the host copies them.
+    private static func withCoreOptions<Result>(
+        _ options: [String: String],
+        _ body: (UnsafeBufferPointer<Channel3LibretroCoreOption>) -> Result
+    ) -> Result {
+        let pairs = options.sorted { $0.key < $1.key }
+        var cStrings: [UnsafeMutablePointer<CChar>] = []
+        defer { cStrings.forEach { free($0) } }
+        var records: [Channel3LibretroCoreOption] = []
+        for (key, value) in pairs {
+            let keyCopy = strdup(key)!
+            let valueCopy = strdup(value)!
+            cStrings.append(keyCopy)
+            cStrings.append(valueCopy)
+            records.append(Channel3LibretroCoreOption(key: keyCopy, value: valueCopy))
+        }
+        return records.withUnsafeBufferPointer(body)
     }
 
     deinit {
@@ -449,7 +538,12 @@ public final class LibretroSession: ObservableObject {
                 primary: input.primary, secondary: input.secondary,
                 tertiary: input.tertiary, quaternary: input.quaternary,
                 left_shoulder: input.leftShoulder, right_shoulder: input.rightShoulder,
-                start: input.start, select: input.select
+                start: input.start, select: input.select,
+                left_stick_x: GameInput.libretroAxis(input.leftStickX),
+                left_stick_y: GameInput.libretroAxis(input.leftStickY, invert: true),
+                right_stick_x: GameInput.libretroAxis(input.rightStickX),
+                right_stick_y: GameInput.libretroAxis(input.rightStickY, invert: true),
+                left_trigger: input.leftTrigger, right_trigger: input.rightTrigger
             )
         }
         let didRun = coreInputs.withUnsafeBufferPointer { buffer in

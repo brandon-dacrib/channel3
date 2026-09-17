@@ -5,9 +5,9 @@ set -euo pipefail
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$project_root/Scripts/libretro-core-symbols.sh"
 
-[[ ${#bundled_core_entries[@]} -eq 24 ]]
-[[ "$(printf '%s\n' "${bundled_core_entries[@]}" | cut -d'|' -f1 | sort -u | wc -l | tr -d ' ')" == '24' ]]
-[[ "$(printf '%s\n' "${bundled_core_entries[@]}" | cut -d'|' -f2 | sort -u | wc -l | tr -d ' ')" == '24' ]]
+[[ ${#bundled_core_entries[@]} -eq 25 ]]
+[[ "$(printf '%s\n' "${bundled_core_entries[@]}" | cut -d'|' -f1 | sort -u | wc -l | tr -d ' ')" == '25' ]]
+[[ "$(printf '%s\n' "${bundled_core_entries[@]}" | cut -d'|' -f2 | sort -u | wc -l | tr -d ' ')" == '25' ]]
 
 test_dir="$(mktemp -d)"
 trap 'rm -rf "$test_dir"' EXIT

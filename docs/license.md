@@ -1,8 +1,8 @@
 # Third-party licensing ledger
 
-**Status:** living compliance record; current 24-core bundle is **STOP SHIP** for
+**Status:** living compliance record; current 25-core bundle (24 playable plus Mupen64Plus-Next, bundled for qualification only) is **STOP SHIP** for
 commercial App Store and external TestFlight distribution\
-**Last reviewed:** July 17, 2026 (ledger rows); July 31, 2026 (status)
+**Last reviewed:** September 17, 2026 (Mupen64Plus-Next rows); July 31, 2026 (status)
 
 > **Current legal package:** [`legal/`](legal/README.md). This ledger remains the file to
 > update whenever a third-party dependency changes. The current gap list, the App Store
@@ -92,6 +92,47 @@ For paid or otherwise commercial distribution (see `pricing-and-marketing.md`), 
 Snes9x and Genesis Plus GX removal is complete in source. Their GPLv3 replacements
 allow charging but do not themselves resolve
 the separate App Store distribution conflict.
+
+## Nintendo 64 core admission (September 17, 2026)
+
+Mupen64Plus-Next was added as the twenty-fifth pinned `Vendor/` submodule to start
+[`n64-support-plan.md`](n64-support-plan.md) Phase 0. It is **bundled but not
+offered for play**: `BundledLibretroCore.requiresHardwareRenderer` keeps the library
+reporting "Core not in this build" for `n64` / `ique-player` until the host can drive
+its OpenGL ES renderer. The build compiles out the ParaLLEl RDP (Vulkan) and ParaLLEl
+RSP (GNU lightning JIT) plugins (`HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=0`),
+which removes the only LGPL component and the Vulkan surface from the closure;
+`nm` on the built dylib confirms no `parallel_rdp`, `jit_`, or `vk*` symbols.
+
+| Project / artifact | Planned use | Candidate revision | License finding | Status | Required action before release |
+| --- | --- | --- | --- | --- | --- |
+| [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx) | Nintendo 64 core | `6752836de8b224febfd5708444755b77712ac939` (September 12, 2026) | Top-level `LICENSE` GPL-2.0 (SHA-256 `8177f97513213526…`); `mupen64plus-core/LICENSES` and `mupen64plus-rsp-hle/LICENSES` state GPL-2.0 (`9965cd2096de0bf9…`, `d159cdbd6f440146…`); `mupen64plus-rsp-cxd4` CC0-1.0 (`a2010f343487d3f7…`, compiled out with `LLE=0`); `xxHash` BSD-2-Clause per file headers; `libretro-common` MIT per file headers; bundled zlib 1.2.8 (zlib) and libpng 1.6.34 (libpng) under `custom/dependencies` | Shipping candidate, **two open findings below** | Complete the admission record; resolve the Angrylion and gles2n64 findings; GPL-2.0/App Store review shared with the other GPL cores. |
+| GLideN64 (subtree of the above) | OpenGL ES RDP plugin (compiled in; unusable until Phase 1 of the plan) | Same commit | `GLideN64/LICENSE` says GPL-2.0 (`7cbdf16d66376d39…`). Sub-licenses under `GLideN64/licenses`: `gles2n64/LICENSE` is the **GPL-3.0** text; `GlideHQ/gpl-2.0.txt` GPL-2.0; `Glow/LICENSE` copyright Nathaniel Meyer (permissive, verify wording); `GLSL-FXAA/LICENSE.md` MIT; `readerwriterqueue/LICENSE.md` zlib | **Open finding** | GLideN64 declares GPLv2 while carrying gles2n64 under GPLv3 text; confirm whether GLideN64 is GPL-2.0-or-later (which would make the combination GPL-3.0) and record the answer. This is the same GPLv3/App Store question already open for bsnes, BlastEm, Gearsystem, Virtual Jaguar, Gearcoleco, and melonDS. |
+| Angrylion RDP Plus (subtree `mupen64plus-video-angrylion`) | Software RDP; the only renderer the current host can present | Same commit | **No license text anywhere in the vendored directory** (no file-level headers either). Upstream [angrylion-rdp-plus](https://github.com/ata4/angrylion-rdp-plus) is MIT, but that notice is not reproduced in this tree | **Open finding** | Before any build that ships this core to testers: either reproduce upstream's MIT notice and copyright line in `LibretroCores/NOTICE.md` with the upstream commit it was taken from, or build with `HAVE_THR_AL=0` (which removes the software renderer and with it the Phase 0 proof path). |
+
+### Admission record: Mupen64Plus-Next
+
+| Field | Value |
+| --- | --- |
+| Core ID / systems | `mupen64plus_next` / Nintendo 64 (`n64`, `ique-player`) |
+| Owner / legal reviewer / review date | Maintainer / counsel review pending / September 17, 2026 |
+| Upstream repository / tag / full commit | `https://github.com/libretro/mupen64plus-libretro-nx.git` / no tag / `6752836de8b224febfd5708444755b77712ac939` |
+| Official iOS artifact URL / zip / Mach-O SHA-256 | Not used; source-built |
+| Official tvOS artifact URL / zip / Mach-O SHA-256 | Not used; source-built. Local device slice SHA-256 recorded by `Scripts/build-libretro-cores.sh` at build time |
+| `libretro-super` recipe commit / files / hashes | Not used; upstream `Makefile` `tvos-arm64` target with the overrides in the build table |
+| Source closure and file-list hash | Pending: generate from the pinned submodule at release time |
+| Dependency and generated-asset closure | mupen64plus-core, rsp-hle, GLideN64 (+ gles2n64, GlideHQ, Glow, GLSL-FXAA, readerwriterqueue), angrylion, xxHash, libretro-common, bundled zlib 1.2.8 and libpng 1.6.34, `custom/ios/compat.c`. Compiled out: rsp-cxd4, rsp-paraLLEl (+ GNU lightning), video-paraLLEl (+ parallel-rdp) |
+| License(s), exceptions, and license-file hashes | See table above; hashes are SHA-256 prefixes of the files at the pinned commit |
+| Commercial distribution conclusion | No non-commercial clause in any component; same GPL/App Store gate as the other GPL cores |
+| Dynamic/static linking and copyleft conclusion | Built as a dynamic framework loaded by the AGPL-3.0 host, as every other core |
+| Required copyright/notices | Every `LICENSE`/`LICENSES`/`COPYING` file above is embedded by `Scripts/embed-license-notices.sh`; Angrylion's is missing (open finding) |
+| Corresponding-source/source-offer plan | Same as the other cores: pinned submodule in the public repository |
+| Local modifications and patch hashes | None. Build-time flags only: `-Dfdopen=fdopen -D__cmath__=1`, make variables above |
+| Firmware/BIOS/keys/fonts/data policy | None required; the core uses HLE for the PIF/RSP. No 64DD IPL is shipped |
+| Patent/trademark/name restrictions | "Nintendo 64" is a Nintendo trademark and is used only as a platform name, as elsewhere in the app |
+| App Store/TestFlight compatibility sign-off | Pending. Note the core links `OpenGLES.framework` (deprecated since tvOS 12, still shipping in tvOS 26.5) |
+| In-app notice and SBOM evidence | `LibretroCores/mupen64plus-next-core.json`, `LibretroCores/NOTICE.md`, `THIRD_PARTY_NOTICES.md` |
+| Final status and approval signature | Not approved. Bundled for qualification only; hidden from the library |
 
 ## Aptabase analytics SDK (July 21, 2026)
 

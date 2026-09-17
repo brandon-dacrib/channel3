@@ -46,6 +46,18 @@ typedef struct {
     bool right_shoulder;
     bool start;
     bool select;
+    /*
+     * Analog sticks in libretro's RETRO_DEVICE_ANALOG range (-0x7FFF…0x7FFF,
+     * positive Y is down) and the second shoulder pair (L2/R2). Added for
+     * Nintendo 64 — the control stick and Z trigger have no digital stand-in.
+     * Digital cores never read these, so leaving them zero changes nothing.
+     */
+    int16_t left_stick_x;
+    int16_t left_stick_y;
+    int16_t right_stick_x;
+    int16_t right_stick_y;
+    bool left_trigger;
+    bool right_trigger;
 } Channel3LibretroInput;
 
 /*
@@ -57,6 +69,26 @@ Channel3LibretroSession *channel3_libretro_create(const char *core_path,
                                             const char *system_directory,
                                             char *error,
                                             size_t error_length);
+
+/* A core option the host pins: `key` is the core's option name. */
+typedef struct {
+    const char *key;
+    const char *value;
+} Channel3LibretroCoreOption;
+
+/*
+ * As channel3_libretro_create, with `options` pinned before the core's
+ * retro_set_environment / retro_init run, so a core that reads its options
+ * during init (rather than during load) still sees them. Overrides answer
+ * GET_VARIABLE ahead of the core's declared defaults, whether or not the core
+ * declared the key.
+ */
+Channel3LibretroSession *channel3_libretro_create_with_options(const char *core_path,
+                                                         const char *system_directory,
+                                                         const Channel3LibretroCoreOption *options,
+                                                         size_t option_count,
+                                                         char *error,
+                                                         size_t error_length);
 /*
  * Loads a bundled core, registers the host callbacks, runs
  * `retro_init`/`retro_deinit`, and unloads it again without any ROM content.
@@ -81,6 +113,14 @@ bool channel3_libretro_probe_load(const char *core_path,
                                bool *loaded_content,
                                char *error,
                                size_t error_length);
+/*
+ * Pins or changes a core option on a live session. Takes effect the next time
+ * the core reads the key; GET_VARIABLE_UPDATE reports the change once so a
+ * core that caches its options re-reads them. Options a core reads during
+ * retro_init must instead be passed to channel3_libretro_create_with_options.
+ * Returns false when the session is not active or memory is exhausted.
+ */
+bool channel3_libretro_set_option(Channel3LibretroSession *session, const char *key, const char *value);
 bool channel3_libretro_load_rom(Channel3LibretroSession *session,
                              const char *rom_path,
                              char *error,

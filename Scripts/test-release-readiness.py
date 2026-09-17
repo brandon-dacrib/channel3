@@ -46,8 +46,8 @@ class ReleaseReadinessTests(unittest.TestCase):
         ).splitlines()
         pins = {line.split()[3]: line.split()[2] for line in entries}
         manifests = [json.loads(p.read_text()) for p in (ROOT / "LibretroCores").glob("*-core.json")]
-        self.assertEqual(len(manifests), 24)
-        self.assertEqual(len({m["id"] for m in manifests}), 24)
+        self.assertEqual(len(manifests), 25)
+        self.assertEqual(len({m["id"] for m in manifests}), 25)
         self.assertCountEqual([m["upstream"]["commit"] for m in manifests], pins.values())
         for manifest in manifests:
             self.assertTrue(manifest["upstream"]["repository"].startswith("https://github.com/"))
@@ -65,7 +65,7 @@ class ReleaseReadinessTests(unittest.TestCase):
                          "ThirdPartyLicenses/Gearsystem/miniz-MIT.txt",
                          "ThirdPartyLicenses/Gearcoleco/miniz-MIT.txt"]:
                 self.assertTrue((legal / name).is_file(), name)
-            self.assertEqual(len(list((legal / "CoreManifests").glob("*.json"))), 24)
+            self.assertEqual(len(list((legal / "CoreManifests").glob("*.json"))), 25)
             self.assertIn("libco - C cooperative threading library",
                           (legal / "ThirdPartyLicenses/Bsnes/LICENSE.txt").read_text())
             for line in (legal / "SHA256SUMS").read_text().splitlines():

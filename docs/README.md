@@ -35,7 +35,7 @@ build-11 evidence records are [`app-store-license-review.md`](app-store-license-
 (per-component matrix and pinned license links),
 [`compiled-license-closure.md`](compiled-license-closure.md) (observed nested
 compiler inputs), and [`app-store-release-gates.md`](app-store-release-gates.md)
-(superseded gate register). The current 24-core tvOS bundle is stop-ship for App Store
+(superseded gate register). The current 25-core tvOS bundle is stop-ship for App Store
 distribution, and external TestFlight distribution is occurring against those gates.
 Update the ledger and the gap register in the same change as any dependency,
 distribution-model, or core decision.

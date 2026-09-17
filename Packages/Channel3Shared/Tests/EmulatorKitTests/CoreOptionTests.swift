@@ -61,4 +61,21 @@ struct CoreOptionTests {
         // string: a successful call reads to a core as "the user chose this".
         #expect(sram[Self.resultBase + 2] == 1, "host answered an option it was never given")
     }
+
+    /// An override pinned by the app (Mupen64Plus-Next's renderer choice)
+    /// must win over the declared default, and must already be in place when
+    /// the core first asks. The fixture asks during `retro_init`, which is
+    /// the earliest point any core can; this failed when overrides were
+    /// applied after creation, which is why they are now part of it.
+    @Test func hostOverridesWinOverDeclaredDefaults() throws {
+        let session = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: Self.makeROM(),
+            systemDirectoryURL: FileManager.default.temporaryDirectory,
+            coreOptions: ["channel3_test_colour": "dark"]
+        )
+        let sram = try #require(session.batterySave())
+        #expect(sram[Self.resultBase] == 0, "core still received the declared default instead of the override")
+        #expect(sram[Self.resultBase + 1] == 1, "an unrelated option lost its default")
+    }
 }

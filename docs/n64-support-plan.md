@@ -109,7 +109,12 @@ library gate `requiresHardwareRenderer`). The core builds for device and
 simulator; all 25 cores pass the simulator smoke suite. Build findings are in
 `core-build-learnings.md` (libpng `TARGET_OS_MAC`, assembler flags, stale
 `lightning/gnulib` gitlink that broke `git submodule status --recursive`).
-Step 7's real-ROM run and the exit criteria below are still open.
+Step 7's real-ROM run and the exit criteria below are still open. Deviation
+from the plan: at the maintainer's request build 49 offers N64 for play
+through Angrylion (only ParaLLEl N64 and PPSSPP stay behind
+`requiresHardwareRenderer`), so internal testers can try it before the GL
+host exists. Treat every result from that build as Phase 0 qualification
+data, not as the shipping experience.
 
 1. Add `Vendor/Mupen64PlusNext` as a submodule pinned to
    `6752836de8b224febfd5708444755b77712ac939` (or a newer commit chosen the

@@ -231,14 +231,15 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         !requiredBIOSFileNames.isEmpty
     }
 
-    /// Cores whose shipping renderer draws through an OpenGL ES / Vulkan
-    /// context the host does not provide yet (docs/n64-support-plan.md). They
-    /// are bundled so the core can be built, licensed, and qualified through
-    /// a software renderer, but the library must not offer them for play
-    /// until the hardware-render host lands.
+    /// Cores that can only draw through an OpenGL ES / Vulkan context the
+    /// host does not provide yet (docs/n64-support-plan.md); the library must
+    /// not offer them for play until the hardware-render host lands.
+    /// Mupen64Plus-Next is not listed: its Angrylion software RDP (pinned in
+    /// `launchCoreOptions`) renders on the CPU, so it is playable now as a
+    /// slow preview while GLideN64 waits for a GL context.
     public var requiresHardwareRenderer: Bool {
         switch self {
-        case .mupen64plusNext, .parallelN64, .ppsspp: true
+        case .parallelN64, .ppsspp: true
         default: false
         }
     }

@@ -102,6 +102,9 @@ final class BundledCoreSmokeTests: XCTestCase {
             ("jaguar", .virtualJaguar),
             ("lynx", .handy),
             ("virtualboy", .mednafenVb),
+            // Build 49: Mupen64Plus-Next through its software renderer.
+            ("n64", .mupen64plusNext),
+            ("ique-player", .mupen64plusNext),
         ] {
             XCTAssertEqual(platformSupport(forRomMPlatformSlug: slug), .supported(core), slug)
         }
@@ -117,7 +120,6 @@ final class BundledCoreSmokeTests: XCTestCase {
             ("3do", .opera),
             ("arcade", .mame2003Plus),
             ("neogeoaes", .fbneo),
-            ("n64", .mupen64plusNext),
             ("psp", .ppsspp),
         ] {
             XCTAssertEqual(platformSupport(forRomMPlatformSlug: slug), .coreNotBundled(core), slug)
@@ -315,8 +317,7 @@ final class BundledCoreSmokeTests: XCTestCase {
         .viceX64sc, .gearColeco, .prboom, .dosboxPure, .mednafenNgp,
         .melonds, .mednafenPcfx, .pcsxRearmed, .blastem, .gearsystem,
         .mednafenPceFast, .mednafenSaturn, .mednafenVb, .mednafenWswan,
-        // Bundled for qualification through its software renderer; the
-        // library still reports it as not in the build (requiresHardwareRenderer).
+        // Playable through its Angrylion software renderer (slow preview).
         .mupen64plusNext
     ]
 

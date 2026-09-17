@@ -50,6 +50,7 @@ Tier 2 means the core loads and initialises on device but no real game has been 
 
 | Platform | RomM slug(s) | Core | License | Verified |
 | --- | --- | --- | --- | --- |
+| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next — **preview**: Angrylion software RDP on the cached interpreter (no JIT on tvOS), so expect well under full speed; GLideN64 waits for the OpenGL ES host in [`n64-support-plan.md`](n64-support-plan.md). Needs an extended gamepad (analog stick; Z on the left trigger; C-buttons on the right stick). | GPL-2.0 (see ledger findings G22/G23) | Tier 2 (build 49; no real game run before upload) |
 | Game Boy / Game Boy Color | `gb`, `gbc`, `game-boy-pocket`, `game-boy-light` | Gambatte | GPL-2.0-only | Tier 1 |
 | Game Boy Advance | `gba`, `game-boy-adavance-sp` (RomM's spelling), `game-boy-micro` | mGBA | MPL-2.0 | Tier 1 |
 | Nintendo DS | `nds`, `nintendo-ds-lite` | melonDS (bundled FreeBIOS) | GPL-3.0-or-later | Tier 2 |
@@ -112,7 +113,6 @@ explanation names it. Each row is a decision, not an oversight.
 | 3DO | `3do` | Opera | **Licensing.** Modified LGPL with FreeDO non-commercial notes taking precedence. Removed July 16, 2026. |
 | Arcade | `arcade` | MAME 2003-Plus (also FinalBurn Neo, FBAlpha) | **Licensing.** MAME 0.78 non-commercial license, "selling not allowed". Removed July 16, 2026. FinalBurn Neo's license also forbids commercial use. |
 | Neo Geo AES / MVS | `neogeoaes`, `neogeomvs` | FinalBurn Neo | **Licensing.** FinalBurn Neo's license forbids commercial use; never evaluated for bundling. |
-| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next / ParaLLEl N64 | **Technical, in progress.** GLideN64 needs an OpenGL ES 3 context the software frontend does not provide. Since September 17, 2026 Mupen64Plus-Next *is* in the bundle (built with its Angrylion software RDP, no Vulkan, no JIT) so it can be qualified on device, but `requiresHardwareRenderer` keeps the platform reported as not in the build until the host grows a GL context. Plan: [`n64-support-plan.md`](n64-support-plan.md). |
 | PlayStation Portable | `psp` | PPSSPP | **Technical.** Same hardware-rendering requirement as N64. |
 
 Snes9x and Genesis Plus GX were RomM's default SNES and Sega 8/16-bit cores; both

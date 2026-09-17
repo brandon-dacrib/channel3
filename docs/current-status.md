@@ -57,6 +57,15 @@ document a plan so we can do it", then "continue with our plan". The plan is
   text). Both must close before a build with this core reaches external
   testers.
 
+**Amendment before upload (same day).** The maintainer asked for the build so
+he could try it, so `requiresHardwareRenderer` now lists only ParaLLEl N64 and
+PPSSPP: Mupen64Plus-Next **is offered for play** in build 49, through the
+Angrylion software RDP on the cached interpreter. It is a slow preview, not
+the shipping renderer, and it went to internal TestFlight **without** a real
+game having been run against it; `platform-support.md` carries the row as
+Tier 2 with that caveat. `n64`/`ique-player` moved from the
+"deliberately unsupported" smoke test to the playable list.
+
 **Verification performed.** `swift test --package-path Packages/Channel3Shared`:
 37 tests, 0 failures, including the new `AnalogInputTests` (axis range, Y
 inversion, L2/R2 per port, idle input identical to the pre-analog contract)

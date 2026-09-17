@@ -434,50 +434,48 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (draft)
+## 10. App Review notes (as entered in App Store Connect, September 17, 2026)
+
+The reviewer-facing block leads, because that is the only part a reviewer needs to
+act on; the guideline explanations follow. 3,699 of the 4,000-character limit. The
+same credentials are in the Sign-In Information fields with "Sign-in required" checked.
+The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
+change both together.
 
 ```text
+HOW TO SIGN IN AND TEST (please read first)
+Channel 3 has no in-app username/password. It pairs with a RomM server by device code: the Apple TV shows a code and you approve it in a web browser. A review server is running for you:
+
+Server address: channel3-review.longhair-tet.ts.net
+Username: appreview
+Password: F3fAGufdqA6jQh9Ye9l3
+(Same credentials as the Sign-In Information fields.)
+
+1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
+2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
+3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with the password above, enter the 8-character code if it is not prefilled, and choose Approve.
+4. Within a few seconds the Apple TV shows "Paired and ready". No password is ever typed on the Apple TV; only a scoped device token is stored there.
+5. Browse by platform, pick a title, and select Play. A physical game controller (MFi, DualShock 4/DualSense, or Xbox Bluetooth) is required for gameplay; the Siri Remote navigates the library and pause menu only.
+
+If the code expires, choose "New Code" and approve again. Small NES, Game Boy, or Atari 2600 titles load in seconds and are the best first test; this internet-exposed server exists only for review and is slower than the home-network setup the app is designed for. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library; provenance evidence is available on request. If anything is unavailable, contact support@channel3.games and we will restore it.
+
 WHAT THIS APP IS
 Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles on Apple TV with a controller.
 
 WHAT IT DOES NOT CONTAIN
-No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot access any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.
+No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.
 
 EXECUTABLE CODE (Guideline 2.5.2)
-Every emulator core is compiled from pinned open-source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is restricted to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
+Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is restricted to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
 
 EMULATOR RULES (Guideline 4.7)
-The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered, so there is nothing for a universal-link index to address. Age handling: [DESCRIBE THE 4.7.5 DECLARED-AGE MECHANISM AS BUILT].
-
-REVIEW ACCESS
-Channel 3 is a client for a self-hosted RomM server, so there is no in-app username/password. Pairing is a device-code flow: the Apple TV shows a code, and you approve it from any phone or computer browser after signing in to the review server. A dedicated review server is running for you:
-
-Server address:  channel3-review.longhair-tet.ts.net
-                 (https://channel3-review.longhair-tet.ts.net)
-Username:        appreview
-Password:        F3fAGufdqA6jQh9Ye9l3
-
-Pairing steps
-1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen, select the Server field and type:  channel3-review.longhair-tet.ts.net  then choose "Test Connection". ("Find Automatically" only searches the local network and will not find this server; typing the address is required.) The screen reports the server as connected.
-2. Under "Apple TV pairing", choose "Start Pairing". The Apple TV shows an 8-character pairing code, a QR code, and a 10-minute countdown.
-3. On a phone or computer, either scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device  Sign in with the username and password above. Enter the 8-character code if it is not already filled in, and choose Approve.
-4. Within a few seconds the Apple TV changes to "Paired and ready". No password is ever typed on the Apple TV; only a scoped device token is stored there.
-5. Browse the library by platform, pick a title, and select Play. A physical game controller (any MFi, PlayStation DualShock 4/DualSense, or Xbox Bluetooth controller paired to the Apple TV) is required for gameplay; the Siri Remote navigates the library and the pause menu only.
-
-The app is designed for a RomM server on the user's own local network, where downloads run at LAN speed. This internet-exposed server exists only for review, so the first download of a larger title may take longer than a user would normally see.
-
-Every title on the review server is public domain or licensed homebrew, copied from the RomM project's own public demo library. Provenance evidence is available on request. If the code expires, choose "New Code" on the Apple TV and approve again. If any part of this setup is unavailable, please contact us and we will restore it immediately.
+The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered. Access to content is governed by the RomM server's own user accounts and permissions, which the server operator controls.
 
 PRIVACY
-Anonymous usage analytics via Aptabase, disclosed in the privacy policy and App Privacy labels, disableable at Settings > Privacy. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings.
+Anonymous usage analytics (Aptabase) are OFF by default and can be enabled at Settings > Privacy; disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings. Licenses, notices, and the privacy policy are readable in the app under Privacy & Legal.
 
 BUSINESS MODEL
-Paid up front, US $14.99. No in-app purchases or subscriptions. The purchase is for client software only; it does not sell games, content, or third-party emulator cores.
-
-OPEN SOURCE
-Channel 3 is AGPL-3.0-only and bundles emulator cores under GPL, MPL, and permissive licenses. Exact source, build instructions, core list, and complete notices for build [NUMBER]: [IMMUTABLE PUBLIC RELEASE URL]
-
-A controller is required for gameplay. Please contact us if any part of the review setup is unavailable.
+Paid up front; no in-app purchases or subscriptions. The purchase is for client software only. Channel 3 is AGPL-3.0-only; complete notices and source provenance ship in the app under Privacy & Legal.
 ```
 
 ---

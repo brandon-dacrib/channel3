@@ -334,6 +334,99 @@ Open questions to settle during Phase 0:
   well, or is the per-button path fine? (Either is legal; test both.)
 - Which render resolution is the tvOS default: 960×540 (2× N64) or 1280×720?
 
+## Session learnings and Phase 1 hand-off (September 17, 2026)
+
+Phase 0 landed in build 49 (commits 6bb1f3a, db528d0, 2717520, 37ee5b8). The
+OpenGL ES work (Phases 1–3) is deliberately deferred to a fresh session; start
+it from this section.
+
+### What is true now
+
+- Mupen64Plus-Next is bundled, pinned at `6752836`, with ParaLLEl RDP/RSP and
+  the lightning JIT compiled out. Build quirks are in
+  [`core-build-learnings.md`](core-build-learnings.md) (bundled zlib `fdopen`,
+  libpng's `TARGET_OS_MAC`, flags reaching the assembler, make-argument
+  splitting, the stale `lightning/gnulib` gitlink).
+- The app **offers N64 for play** through Angrylion (deviation from the plan,
+  at the maintainer's request), so build 49 is the first real-hardware
+  qualification of the core. No real game had run against it at upload time;
+  the maintainer's TestFlight session is that test. Whatever it shows goes in
+  `current-status.md` before Phase 1 starts.
+- `requiresHardwareRenderer` now means "has no software renderer" and lists
+  only ParaLLEl N64 and PPSSPP. When GLideN64 becomes the default, keep
+  Angrylion selectable rather than deleting it: it is the only renderer that
+  works without a GL context and the only way to bisect "GL bug" from "core
+  bug".
+- Host: `channel3_libretro_create_with_options` pins options **before**
+  `retro_set_environment`/`retro_init`. Applying them after creation was
+  wrong; the fixture core, which reads options in `retro_init`, caught it.
+  `channel3_libretro_set_option` on a live session sets a one-shot
+  `GET_VARIABLE_UPDATE`. Analog sticks and L2/R2 are in
+  `Channel3LibretroInput`, answered for `RETRO_DEVICE_ANALOG` and joypad ids
+  12/13; digital cores see nothing new (`AnalogInputTests`).
+- Provenance scripts walk submodules with `core_submodule_status_recursive`
+  (bash) / `submodule_status_recursive` (Python), never
+  `git submodule status --recursive`. Notice embedding covers header-only
+  licenses (xxHash, libretro-common, zlib, libpng) and GlideHQ's
+  `gpl-2.0.txt`. All release gates expect 25 cores / 26 dSYMs.
+- Ledger findings G22 (Angrylion has no license text in the tree; upstream is
+  MIT) and G23 (gles2n64 GPLv3 text inside GPLv2-declared GLideN64) block
+  external distribution of this core, not internal testing.
+- The simulator app is paired to the review server
+  (`channel3-review.longhair-tet.ts.net`), and its bearer token lives in the
+  app's Keychain (`KeychainCredentialStore`, service `games.channel3.atv`,
+  account `StorageKey.deviceCredentials`, JSON `{origin, session.accessToken}`).
+  `ServerRomGameplayTests` reads only env / `UserDefaults` / Info.plist. A
+  simulator-only fallback that reads that Keychain item would let the
+  server-ROM suite run without pasting a token; it was started and not
+  finished. On device it cannot work (different bundle id, separate Keychain).
+
+### Strategy learnings (from the maintainer's questions)
+
+- Charging for the app is not the licensing problem; every N64 component is
+  GPL/MIT/BSD/CC0 and the GPL permits sale. The open question is Apple's
+  terms versus GPL (counsel brief §5.1/§5.2, Tier 1), price or not.
+- Downloading cores at runtime was considered and rejected: tvOS refuses
+  unsigned native code at `dlopen`, tvOS has no WebKit, Guideline 2.5.2
+  forbids it, and it would not cure a non-commercial clause anyway.
+- A paid **streaming client** with emulation on the user's own server is the
+  only route with no copyleft in the app; RomM 5.1's Emulator Streaming is
+  browser-only and has no N64 container today. ares (ISC) is the only
+  permissively licensed N64 engine, needs Vulkan (MoltenVK) and a JIT it
+  cannot have on tvOS, so it is a spike, not a plan.
+
+### Phase 1 starting checklist
+
+1. Read `current-status.md` for the build 49 device result. If the core never
+   drew a frame on the Apple TV, fix that first: the GL work is pointless on
+   a core that does not boot.
+2. Branch from `main`; bump the build number only when a build ships.
+3. Implement the C-side contract from **Phase 1** above in a new
+   `LibretroGLHostC` target (or a `TARGET_OS_TV`-guarded file in
+   `LibretroHostC`): accept `SET_HW_RENDER` for `OPENGLES3`/`OPENGLES2`,
+   create an `EAGLContext`, an FBO with colour texture + depth renderbuffer
+   sized from `max_width`/`max_height`, answer `get_current_framebuffer` and
+   `get_proc_address` (`dlsym(RTLD_DEFAULT, …)`), call `context_reset` after
+   `retro_load_game`, `context_destroy` before `retro_unload_game`, make the
+   context current on the stepping thread, and handle
+   `RETRO_HW_FRAME_BUFFER_VALID` / `NULL` in `video_refresh`. Answer
+   `GET_PREFERRED_HW_RENDER` with `OPENGLES3`.
+4. First slice: `glReadPixels` into the existing CPU frame with a vertical
+   flip (`bottom_left_origin=true`), so `FrameContentInspector` and the
+   simulator suites work unchanged. Add a fixture-core test that requests
+   `SET_HW_RENDER`, clears to a colour, and asserts the read-back pixel.
+5. Flip `launchCoreOptions` for Mupen64Plus-Next to
+   `mupen64plus-rdp-plugin=gliden64`, add `mupen64plus-aspect=16:9 adjusted`
+   and a `-169screensize` of `960x540` to start, keep `-rsp-plugin=hle` and
+   `-cpucore=cached_interpreter`. Keep an Angrylion override reachable for
+   tests.
+6. Then Phase 2 (IOSurface shared with a `CAMetalLayer`) and Phase 3
+   (stop the step clock before background; no `context_reset` on
+   foreground because the core asked for `cache_context=true`).
+7. Open questions still open: `GET_INPUT_BITMASKS` grant or decline (test
+   both); whether to ship Angrylion as a user-selectable renderer; default
+   render resolution.
+
 ## Files this plan touches
 
 - `Vendor/Mupen64PlusNext` (new submodule), `.gitmodules`

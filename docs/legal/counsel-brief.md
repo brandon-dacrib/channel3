@@ -372,6 +372,17 @@ needs to be converted into a signed declaration. This changes nothing about the 
 | **B. Permissive-only** | **Handy (Atari Lynx) and mGBA (Game Boy Advance) only**, after their nested-dependency audits | Two projects, both cooperative licenses | Loses 22 of 24 platforms — Game Boy, NES, SNES, Genesis, PlayStation, DS, and all the rest. Guts the product |
 | **C. Off-App-Store distribution** | All 24 cores | None beyond ordinary compliance | No App Store, no paid Apple purchase flow; the tvOS product effectively disappears, since tvOS has no sideloading |
 | **D. Split** | Permissive cores on the App Store; full build elsewhere | Two projects for the store build | Two products to maintain; the store build is the weak one |
+| **E. Streaming client** (added September 17, 2026) | A paid tvOS client with **no emulator in it**; emulation runs on the user's own server (RomM 5.1 "Emulator Streaming" containers or equivalent) and is streamed over WebRTC | None in the app; the server software is the user's own AGPL/GPL deployment | Depends on RomM (or our own containers) exposing the stream to non-browser clients — today it is browser-only with PS2/GameCube/Wii/Xbox and no N64; moves GPU/CPU load to the server; adds latency. The only option under which the Tier 1 questions do not arise for the app |
+
+**Considered and rejected (September 17, 2026):** distributing non-commercial or
+copyleft cores separately (hosted on a CDN, downloaded on demand, cached in
+iCloud, source on GitHub) so that "the user pays for the app but not the cores".
+It fails independently of licensing: tvOS refuses to `dlopen` code not signed
+under the app's team, tvOS has no WebKit for a script-based alternative, and
+Guideline 2.5.2 forbids downloading executable code that adds features (the
+submission pack already declares that no such downloader exists). It would also
+not cure a non-commercial clause, since the core would still be distributed by
+us for use in a paid product. Recorded so it is not re-proposed.
 
 The developer's preference is A, accepts that B may be the only lawful App Store route,
 and needs counsel's read before spending further on either.

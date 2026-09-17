@@ -179,3 +179,36 @@ out to be a feature. A synthesized empty D64 (683 blocks of zeroes — a formatt
 floppy's structure, no content) reproduced the entire C64 fault, and synthetic
 2352-byte sector headers cover the cue logic. Reach for a generated probe before
 reaching for a real game.
+
+## 12. Options must be answerable before `retro_init`
+
+Cores read their options at different points: Mupen64Plus-Next in
+`retro_load_game`, the fixture core in `retro_init`, others on the first
+`retro_run`. A host-side override that is applied after
+`channel3_libretro_create` therefore works for some cores and silently does
+nothing for others. The host now takes overrides at creation
+(`channel3_libretro_create_with_options`), before `retro_set_environment`
+runs, and `channel3_libretro_set_option` on a live session flags a one-shot
+`GET_VARIABLE_UPDATE`. The regression test is
+`CoreOptionTests.hostOverridesWinOverDeclaredDefaults`, which only passes
+because the fixture asks at the earliest possible moment.
+
+## 13. Analog input is part of the shared contract now
+
+`Channel3LibretroInput` carries both sticks (libretro range ±0x7FFF, positive
+Y down) and L2/R2. `GameInput` keeps controller-framework orientation
+(positive Y up) and `GameInput.libretroAxis` does the scaling and flip, so
+the two conventions never meet outside one function. Cores that only read
+joypad ids are unaffected, and `AnalogInputTests` pins that an idle
+`GameInput` is byte-identical to the pre-analog contract from the core's
+point of view. When a core "ignores the stick", check the device index and
+id it asks for before touching the controller code: Mupen64Plus-Next reads
+index 0 for the control stick and index 1 for the C-buttons.
+
+## 14. A software renderer is the bisection tool for hardware-rendered cores
+
+Mupen64Plus-Next carries a CPU RDP (Angrylion) beside its OpenGL ES one.
+Pinning `mupen64plus-rdp-plugin=angrylion` let the core be built, licensed,
+input-tested, and shipped to internal testers before a single line of GL
+existed, and once the GL host lands it stays the way to tell a GL-context
+fault from an emulation fault. Keep it selectable.

@@ -54,6 +54,15 @@ from it, so the first screenshots were of the previous build (check the
 installed binary, not the built one); and the chip labels truncated at
 1080p until shortened.
 
+**Release.** Build 47 (commit `7702bab`) was archived for `generic/platform=tvOS`
+under `/tmp`, passed `verify-core-dsyms.sh` against the archive (24 cores plus
+the app), and `archive-inventory.py` (bundle `games.channel3.atv` 1.0 (47), 24
+core frameworks, provenance pinned to the commit). Exported with
+`.build/ExportOptions.plist` at 16:24 EDT on September 17, 2026: "Upload
+succeeded", `EXPORT SUCCEEDED`, no missing-dSYM or `Upload Symbols Failed`
+warning. Logs and the inventory are under `.build/releases/build-47/`. Apple
+processing and TestFlight group assignment not yet confirmed for builds 45–47.
+
 ## 1.1 Track 2: pairing screen, video backdrop, pause-menu save points — build 46 (September 17, 2026)
 
 Second 1.1 build (`release-1.1-plan.md`, Track 2). Presentation and one

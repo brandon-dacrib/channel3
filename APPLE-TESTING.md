@@ -96,9 +96,15 @@ or `Aardvark` on Atari 2600.
   Review notes all need the new value.
 - **Verified 2026-09-16:** the `appreview` login returns 200, the `/pair/device`
   page serves, and a device-code request returns a code with a 600-second
-  lifetime and the `/pair/device?user_code=` approval path. End-to-end pairing
-  on a real Apple TV against this server has not yet been done; do that before
-  clicking Submit for Review.
+  lifetime and the `/pair/device?user_code=` approval path.
+- **Verified 2026-09-16 (simulator):** end-to-end pairing against this server
+  completed in the Apple TV 4K (3rd generation) simulator with the `appreview`
+  account: Test Connection reported RomM 5.2.0, Start Pairing produced a code,
+  approving it at `/pair/device?user_code=` flipped the Apple TV to "Paired and
+  ready" with 11 permissions, and the library, search, and game launch
+  (FCEUmm and BlastEm cores) all worked. End-to-end pairing on a real Apple TV
+  against this server has still not been done; do that before clicking Submit
+  for Review.
 
 ## Where the same information lives
 

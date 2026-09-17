@@ -4,6 +4,25 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 49 archive gates and internal TestFlight upload (September 17, 2026)
+
+Archived commit `db528d0` (`main`) for `generic/platform=tvOS` with automatic
+signing, archive and derived data under the session scratch directory outside
+the iCloud-synced tree. `Scripts/bump-build-number.sh --check`: version 1.0,
+build 49. `Scripts/verify-core-dsyms.sh --archive`: PASS, 25 matching core
+dSYMs plus the app (26 total). `Scripts/archive-inventory.py`: 25 frameworks,
+signature check clean, inventory kept with the release artifacts. Exported with
+`.build/ExportOptions.plist` (`app-store-connect`, `destination=upload`,
+automatic signing, `manageAppVersionAndBuildNumber=false`,
+**`testFlightInternalTestingOnly=true`** at the maintainer's request: internal
+testers only). Xcode reported "Upload succeeded" with no missing-dSYM or
+"Upload Symbols Failed" warning. Simulator `BundledCoreSmokeTests` on the
+uploaded revision: 17 tests, 0 failures.
+
+What internal testers get: Nintendo 64 titles launch through Mupen64Plus-Next's
+Angrylion software renderer on the cached interpreter — a slow preview that
+has not been run against a real game before upload (see the entry below).
+
 ## Nintendo 64 Phase 0: Mupen64Plus-Next bundled for qualification — build 49 (September 17, 2026)
 
 Maintainer request: "let's figure out what we need to do to add n64 support and

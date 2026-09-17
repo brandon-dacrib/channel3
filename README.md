@@ -29,7 +29,7 @@ Connect (the notes are still a **[DECISION NEEDED]** in
 
 | | |
 | --- | --- |
-| Status | **Up** since 2026-09-16 (no ROMs uploaded yet) |
+| Status | **Up** since 2026-09-16, library loaded (167 homebrew titles, 13 platforms) |
 | Server URL | `https://channel3-review.longhair-tet.ts.net` |
 | Reviewer username | `appreview` |
 | Reviewer password | `F3fAGufdqA6jQh9Ye9l3` |
@@ -41,6 +41,9 @@ Channel 3; the Apple TV shows a short code (and QR). In a browser, open
 and approve the code. Codes expire after 10 minutes. Device authorization was
 verified against this server on 2026-09-16; full pairing on a real Apple TV has not
 been done yet.
+
+Reviewer-facing sign-in and pairing steps, written to be pasted into the App
+Review notes, are in [`APPLE-TESTING.md`](APPLE-TESTING.md).
 
 Stand-up, account bootstrap, and tear-down steps are maintained in
 `my-infra/talos-clusters/dacrib0/apps/channel3-review/romm/README.md`. If the

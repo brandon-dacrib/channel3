@@ -1,0 +1,107 @@
+# Testing Channel 3 against the App Review server
+
+Everything an Apple App Review tester needs to sign in and play. The
+"Review access" block below is written to be pasted verbatim into the App
+Review notes in App Store Connect. The rest is background for us.
+
+## Review access
+
+```text
+REVIEW ACCESS
+
+Channel 3 is a client for a self-hosted RomM server, so there is no in-app
+username/password. Pairing is a device-code flow: the Apple TV shows a code,
+and you approve it from any phone or computer browser after signing in to the
+review server. A dedicated review server is running for you:
+
+Server address:  channel3-review.longhair-tet.ts.net
+                 (https://channel3-review.longhair-tet.ts.net)
+Username:        appreview
+Password:        F3fAGufdqA6jQh9Ye9l3
+
+Pairing steps
+1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen,
+   select the Server field and type:  channel3-review.longhair-tet.ts.net
+   then choose "Test Connection". ("Find Automatically" only searches the
+   local network and will not find this server; typing the address is
+   required.) The screen reports the server as connected.
+2. Under "Apple TV pairing", choose "Start Pairing". The Apple TV shows an
+   8-character pairing code, a QR code, and a 10-minute countdown.
+3. On a phone or computer, either scan the QR code or open
+   https://channel3-review.longhair-tet.ts.net/pair/device
+   Sign in with the username and password above. Enter the 8-character code
+   if it is not already filled in, and choose Approve.
+4. Within a few seconds the Apple TV changes to "Paired and ready". No
+   password is ever typed on the Apple TV; only a scoped device token is
+   stored there.
+5. Browse the library by platform, pick a title, and select Play. A physical
+   game controller (any MFi, PlayStation DualShock 4/DualSense, or Xbox
+   Bluetooth controller paired to the Apple TV) is required for gameplay;
+   the Siri Remote navigates the library and the pause menu only.
+
+Every title on the review server is public-domain or licensed homebrew,
+copied from the RomM project's own public demo library. Provenance evidence
+is available on request. If the code expires, choose "New Code" on the Apple
+TV and approve again. If any part of this setup is unavailable, please
+contact us and we will restore it immediately.
+```
+
+## What the tester will see on the server
+
+| Platform (RomM slug) | Titles | Plays in Channel 3? |
+| --- | --- | --- |
+| Atari 2600 (`atari2600`) | 31 | Yes |
+| Atari 7800 (`atari7800`) | 21 | Yes |
+| Commodore 64 (`c64`) | 8 | Yes |
+| MS-DOS (`dos`) | 1 | Yes |
+| Game Boy (`gb`) | 10 | Yes |
+| Game Boy Color (`gbc`) | 7 | Yes |
+| Game Boy Advance (`gba`) | 15 | Yes |
+| NES (`nes`) | 18 | Yes |
+| SNES (`snes`) | 8 | Yes |
+| Sega Genesis / Mega Drive (`genesis`) | 20 | Yes |
+| Sega Master System (`sms`) | 12 | Yes |
+| Sega Game Gear (`gamegear`) | 8 | Yes |
+| ScummVM (`scummvm`) | 8 | **No.** Channel 3 bundles no ScummVM core, so the app hides this platform. It exists on the server only because the source library had it. |
+
+167 titles in total. Covers, screenshots and other media come from
+ScreenScraper, using the same account and scan configuration as the
+production RomM instance. Every title's origin is recorded in
+`my-infra/talos-clusters/dacrib0/apps/channel3-review/romm/CONTENT-PROVENANCE.md`.
+
+Known defect carried over from the source: `Flight of the Amazon Queen` on
+ScummVM is a Git LFS pointer, not game data. It is on the hidden platform, so a
+tester never sees it.
+
+Suggested first titles, all small and quick to load: any NES or Game Boy entry,
+or `Aardvark` on Atari 2600.
+
+## Details that matter
+
+- **The reviewer account is a non-admin RomM user.** It can browse, download and
+  play; it cannot change the server. Do not promote it.
+- **Pairing codes last 10 minutes** and the Apple TV polls for approval every
+  5 seconds. "Cancel" on the Apple TV discards the code; "Disconnect Device"
+  after pairing removes the stored token so pairing can be demonstrated again.
+- **The approval page prefills the code when reached by QR.** The QR encodes
+  `https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX`.
+  The typed-URL route lands on the same page without the code filled in.
+- **The address is public over the internet** (Tailscale Funnel), so the tester
+  needs no VPN and no network on our side. The certificate is publicly trusted.
+- **Do not tear the server down while a review is open**, including a rejection
+  awaiting our reply. Apple often re-tests days later. Stand-up, rebuild and
+  tear-down procedures are in
+  `my-infra/talos-clusters/dacrib0/apps/channel3-review/romm/README.md`; a
+  rebuild generates a new password, and this file, `README.md` and the App
+  Review notes all need the new value.
+- **Verified 2026-09-16:** the `appreview` login returns 200, the `/pair/device`
+  page serves, and a device-code request returns a code with a 600-second
+  lifetime and the `/pair/device?user_code=` approval path. End-to-end pairing
+  on a real Apple TV against this server has not yet been done; do that before
+  clicking Submit for Review.
+
+## Where the same information lives
+
+- `README.md`, "App Review server": the status table and password.
+- `docs/legal/app-store-submission-pack.md` §9–10: the requirement and the
+  review-notes draft whose `REVIEW ACCESS` placeholder the block above fills.

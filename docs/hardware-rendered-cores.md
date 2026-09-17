@@ -1,8 +1,25 @@
 # Hardware-rendered cores (N64, PSP, and friends)
 
-Status: **design / not implemented.** This document scopes what it would take to
-host libretro cores that render through a GPU context instead of a CPU
-framebuffer. It is the reference for the `feat/hardware-rendered-cores` branch.
+Status: **design reference / not implemented.** This document scopes what it
+would take to host libretro cores that render through a GPU context instead of
+a CPU framebuffer. The executable plan for Nintendo 64 is
+[`n64-support-plan.md`](n64-support-plan.md) (September 17, 2026); where the two
+disagree, the plan wins. Corrections found while writing it:
+
+- The host has implemented `SET_VARIABLES` / `GET_VARIABLE` since the C64 fix,
+  so core options are no longer part of the gap; what is missing is a way for
+  Swift to override an option before load.
+- tvOS does not lose GL contexts on background. The real constraint is that
+  issuing GL commands while backgrounded terminates the process, so the step
+  clock must stop first. Mupen64Plus-Next requests `cache_context=true` and
+  must not receive a spurious `context_reset` on foreground.
+- Mupen64Plus-Next's Angrylion RDP renders on the CPU and hands
+  `video_refresh` a pixel buffer, so the core can be built, licensed, and
+  proven on the existing software host before any GL work.
+- Vulkan is avoidable entirely by building with `HAVE_PARALLEL_RDP=0
+  HAVE_PARALLEL_RSP=0 LLE=0`; ParaLLEl-N64 is not pursued.
+- tvOS App Store apps cannot JIT; the upstream `tvos-arm64` target already
+  builds without a dynarec and defaults to the cached interpreter.
 
 ## Why we don't support them today
 

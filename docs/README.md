@@ -11,6 +11,11 @@ algorithm, TLS/SNI findings, fallbacks, verification evidence, and troubleshooti
 [`core-build-learnings.md`](core-build-learnings.md) records the non-obvious build,
 host, simulator, and licensing findings from the July 2026 EmulatorJS core expansion.
 
+[`n64-support-plan.md`](n64-support-plan.md) is the phased plan for shipping Nintendo 64
+(Mupen64Plus-Next on OpenGL ES 3 through `EAGLContext`, no JIT, no Vulkan); the
+libretro hardware-render contract it builds on is in
+[`hardware-rendered-cores.md`](hardware-rendered-cores.md).
+
 [`release-workflow.md`](release-workflow.md) is the required fix-completion loop:
 document, test, bump, commit, push, and upload an internal TestFlight build.
 

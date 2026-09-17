@@ -1,0 +1,334 @@
+# Nintendo 64 support plan
+
+Status: **planned, not started.** Written September 17, 2026 against `main` at
+build 48. This is the execution plan for shipping Nintendo 64 (`n64`,
+`ique-player`) on Apple TV. It supersedes the scoping notes in
+[`hardware-rendered-cores.md`](hardware-rendered-cores.md), which stay as the
+background reference for the libretro hardware-render contract.
+
+Everything in "What we verified" was checked on this date against the repo, the
+tvOS 26.5 SDK, and the upstream core at the named commit. Anything not listed
+there is an assumption and is called out as one.
+
+## Decisions
+
+1. **Core: Mupen64Plus-Next only** (`libretro/mupen64plus-libretro-nx`). It is
+   the core RomM's EmulatorJS catalogue names for `n64`, so saves and states
+   made in RomM's web player use the same memory layout. ParaLLEl-N64 is not
+   pursued: its only accelerated path on Apple is Vulkan, which would need
+   MoltenVK, and its GL plugins are the legacy ones GLideN64 replaced.
+2. **Graphics: OpenGL ES 3 through `EAGLContext`, presented through Metal.**
+   The tvOS 26.5 SDK still ships `OpenGLES.framework`; `EAGLContext` is marked
+   deprecated since tvOS 12, not unavailable. RetroArch on the tvOS App Store
+   runs this exact core as "Mupen64Plus-Next 2.6-GLES3" through GL, so there is
+   App Review precedent. ANGLE is **deferred**: the official ANGLE Metal backend
+   documents iOS and macOS, MetalANGLE (which has a tvOS sample) is
+   unmaintained, and either adds a large embedded dylib with its own build,
+   signing, and ledger rows. Revisit only if Apple removes OpenGL ES from tvOS.
+3. **No Vulkan, no MoltenVK.** Build the core with `HAVE_PARALLEL_RDP=0`,
+   `HAVE_PARALLEL_RSP=0`, and `LLE=0` so the ParaLLEl-RDP (Vulkan) and
+   ParaLLEl-RSP (JIT) plugins are never compiled. This removes the
+   `vulkan` context request, the GNU lightning LGPL dependency, and the
+   `GET_HW_RENDER_INTERFACE` / context-negotiation surface from the host.
+4. **CPU: cached interpreter.** tvOS App Store apps cannot JIT. The upstream
+   `tvos-arm64` target already builds with `WITH_DYNAREC` empty, and the core's
+   `cpucore` option defaults to `cached_interpreter` when no dynarec is
+   compiled. Full-speed play is therefore a qualification result, not a given;
+   the plan has an explicit gate for it.
+5. **Input: extend the shared input contract with analog axes and the L2/R2
+   triggers.** N64 is the first platform whose control stick is analog. The
+   Siri Remote cannot drive it; N64 titles require a paired extended gamepad
+   and the library must say so before launch.
+6. **Ship order: prove the core with the software RDP first, then add GL.**
+   Mupen64Plus-Next's Angrylion RDP plugin renders on the CPU and hands the
+   frame to `video_refresh` as a pixel buffer, which the current host already
+   handles. That gives a build, licensing, input, save, and state proof on real
+   hardware before any graphics code exists. Angrylion is far too slow to ship
+   as the default; GLideN64 is the shipping renderer.
+
+## What we verified
+
+### Our side (repo at build 48)
+
+| Fact | Where |
+| --- | --- |
+| The host answers exactly these environment commands: `GET_CAN_DUPE`, `GET_SYSTEM_DIRECTORY`, `SET_PIXEL_FORMAT` (0RGB1555/RGB565/XRGB8888 only), `SET_VARIABLES`, `GET_VARIABLE`, `GET_VARIABLE_UPDATE`, `GET_LOG_INTERFACE`, `SET_GEOMETRY`, `SET_SUPPORT_ACHIEVEMENTS`. Everything else, including `SET_HW_RENDER`, returns `false`. | `Packages/Channel3Shared/Sources/LibretroHostC/LibretroHost.c`, `environment()` |
+| `video_refresh` treats `data` as CPU pixels and copies rows; a `RETRO_HW_FRAME_BUFFER_VALID` sentinel would be dereferenced. | same file, `video_refresh()` |
+| Core options are recorded from the legacy `SET_VARIABLES` list with the first choice as the value. There is no way for Swift to override an option. | same file, `record_core_options()` |
+| Input is a fixed 12-button digital struct; `input_state` ignores any device other than `RETRO_DEVICE_JOYPAD`. | `LibretroHost.h` `Channel3LibretroInput`; `input_state()` |
+| Gameplay steps the core on the main actor from a 60 Hz `Timer` and presents a `CGImage`. | `LibretroSession.step`, `publishFrame`; `Channel3/App/LibraryView.swift` (`clock`) |
+| `BundledLibretroCore.mupen64plusNext` already exists with framework name `Mupen64PlusNextCore`, and the slug resolver maps `nintendo-64`, `n64`, `ique-player` to it. Because the framework is absent the card reads "Core not in this build". | `LibretroSession.swift`; `LibraryView.swift` `bundledCore(forRomMPlatformSlug:)` |
+| The controller layer already reads the left thumbstick, but only to synthesize d-pad presses at a 0.35 threshold; mappings persist per `GameButton` in `UserDefaults`. | `ControllerInputProvider.swift` `read(_:into:handlesShortcuts:)` |
+| Cores are added by a row in `core_table` (`id|Vendor dir|makedir|makefile|pinned SHA|extra make args|extra CFLAGS`), built with `platform=tvos-arm64` and an overriding `CC`/`CXX` target triple, plus a `LibretroCores/<id>-core.json` manifest. | `Scripts/build-libretro-cores.sh`, `LibretroCores/pcsx-rearmed-core.json` |
+| PCSX-ReARMed is the precedent for a no-JIT core on tvOS: its Makefile forces `DYNAREC = 0` for `tvos-arm64`. | `Vendor/PCSXReARMed/Makefile.libretro` |
+| `OpenGLES.framework` is present in the tvOS 26.5 SDK; `EAGL.h` carries `OPENGLES_DEPRECATED(tvos(9.0, 12.0))`, not `API_UNAVAILABLE`. | `xcrun --sdk appletvos --show-sdk-path` |
+| The `feat/hardware-rendered-cores` branch holds nothing beyond `main`. | `git log main..feat/hardware-rendered-cores` |
+
+### Upstream (mupen64plus-libretro-nx at `6752836de8b224febfd5708444755b77712ac939`, September 12, 2026)
+
+| Fact | Where |
+| --- | --- |
+| The Makefile has a `tvos-arm64` target producing `mupen64plus_next_libretro_tvos.dylib`: `GLES3=1 FORCE_GLES3=1`, `-framework OpenGLES`, `WITH_DYNAREC=` (empty), `HAVE_PARALLEL_RDP=1`, `HAVE_PARALLEL_RSP=1`, `HAVE_THR_AL=1`, `LLE=1`, `-Ofast -ffast-math`, and it sets `CC`/`CXX` itself (our command-line `CC=` override wins). | `Makefile` tvOS block |
+| GLideN64 requests its context through glsm: `RETRO_HW_CONTEXT_OPENGLES3`, `depth=true`, `stencil=false`, `bottom_left_origin=true`, `cache_context=true`. If `SET_HW_RENDER` fails, `retro_load_game` returns `false` with "libretro frontend doesn't have OpenGL support". | `libretro-common/glsm/glsm.c` `glsm_state_ctx_init`; `libretro/libretro.c` `retro_load_game` |
+| With the Angrylion RDP selected the core never calls `SET_HW_RENDER` and emits CPU frames via `video_cb(prescale, w, h, pitch)`. | `libretro/libretro.c` around line 2081 |
+| Environment commands the core issues: `GET_VARIABLE`, `GET_VARIABLE_UPDATE`, `GET_SYSTEM_DIRECTORY`, `GET_LOG_INTERFACE`, `SET_PIXEL_FORMAT`, `SET_HW_RENDER`, `SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE`, `GET_HW_RENDER_INTERFACE`, `SET_CONTROLLER_INFO`, `SET_SUBSYSTEM_INFO`, `SET_CORE_OPTIONS_DISPLAY`, `SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK`, `POLL_TYPE_OVERRIDE`, `GET_RUMBLE_INTERFACE`, `GET_PERF_INTERFACE`, `GET_JIT_CAPABLE`, `GET_CLEAR_ALL_THREAD_WAITS_CB`, `SET_SAVE_STATE_IN_BACKGROUND`, plus `GET_INPUT_BITMASKS` from the input plugin and `GET_CORE_OPTIONS_VERSION` / `SET_CORE_OPTIONS_V2` / `SET_VARIABLES` from the options header. | `grep RETRO_ENVIRONMENT_ libretro/libretro.c`, `custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c`, `libretro/libretro_core_options.h` |
+| Options fall back to `SET_VARIABLES` when `GET_CORE_OPTIONS_VERSION` is declined, and the legacy value string lists the default first, which matches our host's "first choice" rule. | `libretro_core_options.h` `libretro_set_core_options` |
+| Option defaults: `mupen64plus-rdp-plugin=gliden64`, `mupen64plus-rsp-plugin=hle`, `mupen64plus-cpucore=cached_interpreter` (no `DYNAREC`). Other keys we will set: `-43screensize`, `-169screensize`, `-aspect`, `-EnableFBEmulation`, `-pak1`. | `libretro_core_options.h` |
+| Under `#ifdef IOS` the core asks `GET_JIT_CAPABLE`; declining it makes the core fall back from ParaLLEl-RSP to CXD4 or HLE. With `HAVE_PARALLEL_RSP=0` this branch is moot. | `libretro/libretro.c` around line 1003 |
+| Input: control stick = `RETRO_DEVICE_ANALOG`, left index, X/Y; C-buttons = right analog stick X/Y (options can move them to face buttons); Z trigger = `JOYPAD_L2`; the plugin prefers `GET_INPUT_BITMASKS` and reads `RETRO_DEVICE_ID_JOYPAD_MASK` when granted. | `emulate_game_controller_via_libretro.c` |
+| Battery save is one `saved_memory` struct (SRAM + EEPROM + FlashRAM + 4 mempaks) returned for `RETRO_MEMORY_SAVE_RAM`; `retro_get_memory_size` is `sizeof(saved_memory)`. | `libretro/libretro.c` `retro_get_memory_data/size` |
+| The core runs the emulator on a libco coroutine created in `retro_load_game` (`co_create(65536 * sizeof(void*) * 16, …)`), the same mechanism bsnes already uses in our bundle. | `libretro/libretro.c` `retro_load_game` |
+| License closure in the tree: top-level GPL-2.0; GLideN64 GPL-2.0 (with gles2n64, GlideHQ, Glow, GLSL-FXAA, readerwriterqueue sub-licenses under `GLideN64/licenses`); mupen64plus-core and rsp-hle `LICENSES` (GPL-2.0-or-later); rsp-cxd4 CC0; rsp-paraLLEl MIT + GNU lightning LGPL; video-paraLLEl MIT; xxHash BSD-2; libretro-common MIT. **The vendored `mupen64plus-video-angrylion` directory carries no license file** (upstream angrylion-rdp-plus is MIT); this must be resolved in the ledger before shipping. | `find … -iname LICENSE*` |
+| ParaLLEl-N64 (`2f3bf60d`) also has a `tvos-arm64` target with `HAVE_PARALLEL=0`, but its only hardware context request in `libretro.c` is Vulkan. Not pursued. | `Vendor`-free clone, `Makefile`, `libretro/libretro.c` |
+
+### External
+
+- RetroArch on the tvOS App Store runs Mupen64Plus-Next through GL on tvOS 17.2;
+  the Metal driver is force-switched to GL for this core ([issue #512](https://github.com/libretro/mupen64plus-libretro-nx/issues/512), January 2024, still open). That is our App Review precedent for shipping GLES on Apple TV.
+- The test RomM server's N64 coverage is unknown; `ROMM_TOKEN` was not available
+  in this session to query `/api/platforms`. Phase 0 starts by confirming at
+  least one N64 ROM exists there (see
+  [`on-device-testing.md`](on-device-testing.md)).
+
+## Phases
+
+Each phase ends with something runnable and a commit. Phases 1 through 3 are the
+new work; everything else is the standard core-admission path this repo already
+follows. Sizes are relative: S is a day or less, M a few days, L a week or more.
+
+### Phase 0 — Build, admit, and prove the core with the software RDP (M)
+
+Goal: a real N64 ROM from RomM boots on the paired Apple TV and draws frames,
+with no GL code in the app. Speed is irrelevant here.
+
+1. Add `Vendor/Mupen64PlusNext` as a submodule pinned to
+   `6752836de8b224febfd5708444755b77712ac939` (or a newer commit chosen the
+   same day, recorded in the manifest).
+2. Add the `core_table` row in `Scripts/build-libretro-cores.sh`:
+   `mupen64plus_next|Mupen64PlusNext|.|Makefile|<sha>|HAVE_PARALLEL_RDP=0 HAVE_PARALLEL_RSP=0 LLE=0|`.
+   Expect quirks (`docs/core-build-learnings.md` §Building): the tvOS block
+   passes `-mappletvos-version-min=8.0` while our triple says 18.0, and
+   `-Ofast` is upstream's choice. Confirm the make-line overrides actually
+   disable the ParaLLEl plugins by checking `nm` for `parallel_` symbols.
+   Keep `HAVE_THR_AL=1` for this phase so Angrylion is selectable.
+3. Add `LibretroCores/mupen64plus-next-core.json` (extensions `n64`, `z64`,
+   `v64`, `zip`; license `GPL-2.0-or-later`; upstream repo and commit).
+4. Licensing, in the same change: a "New-core admission record" subsection in
+   `docs/license.md` covering every component above, and the user-facing
+   notice in `THIRD_PARTY_NOTICES.md`. Resolve the missing Angrylion license
+   file (cite upstream angrylion-rdp-plus and its MIT text, or drop
+   `HAVE_THR_AL` before shipping). Note that GLideN64's GPL-2.0 has no
+   non-commercial clause, unlike the cores removed in July.
+5. Host additions needed even for the software path:
+   - A Swift-settable option override (`channel3_libretro_set_option(key,
+     value)`) applied before `retro_load_game`, so gameplay can pin
+     `mupen64plus-rdp-plugin`, `-rsp-plugin`, `-cpucore`, `-aspect`,
+     `-43screensize`/`-169screensize`, `-EnableFBEmulation`, `-pak1`.
+     Persisted core options need a unit test in `Packages/Channel3Shared`.
+   - Answer `GET_INPUT_BITMASKS` (return `true`, and handle
+     `RETRO_DEVICE_ID_JOYPAD_MASK` in `input_state`) or leave it declined; both
+     are valid, pick one and test it.
+   - Decline cleanly (return `false`, no side effects) everything else the
+     core asks for that we do not implement: `SET_CONTROLLER_INFO`,
+     `SET_SUBSYSTEM_INFO`, `SET_CORE_OPTIONS_DISPLAY`,
+     `SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK`, `POLL_TYPE_OVERRIDE`,
+     `GET_RUMBLE_INTERFACE`, `GET_PERF_INTERFACE`, `GET_JIT_CAPABLE`,
+     `GET_CLEAR_ALL_THREAD_WAITS_CB`, `SET_SAVE_STATE_IN_BACKGROUND`. The
+     current `default: return false` already does this; the task is to
+     confirm none of them is load-fatal with Angrylion selected.
+6. Input (the part of Phase 5 that the core needs to boot at all): extend
+   `Channel3LibretroInput` with `int16_t left_x, left_y, right_x, right_y` and
+   `bool l2, r2`, and teach `input_state` to answer `RETRO_DEVICE_ANALOG`
+   (device 5) for left/right index, X/Y ids. Fill the axes from the
+   thumbsticks in `ControllerInputProvider` (libretro range is −0x7FFF…0x7FFF,
+   Y positive is down). Existing cores ignore the new fields, so no behavior
+   changes for them; add a unit test asserting that.
+7. Wire a smoke test into `Channel3Tests/BundledCoreSmokeTests.swift` and the
+   on-device `ServerRomGameplayTests` selection (`TVOS_CORE_TEST_SELECTION`),
+   with the option override forcing `angrylion`. Run
+   `Scripts/test-tvos-device-cores.sh` on the paired Apple TV.
+
+Exit: frames render (Angrylion, slow), the battery save round-trips against a
+`.srm` downloaded from RomM (byte size equal to `sizeof(saved_memory)`), and a
+RomM save state loads through the existing RASTATE unwrap. Do **not** ship
+this build; keep `n64` hidden in the library (the resolver can gate on a
+"software-only" flag until Phase 3).
+
+### Phase 1 — Hardware-render negotiation in the C host (M)
+
+Goal: the host accepts `SET_HW_RENDER` for `OPENGLES3` and gives the core a
+framebuffer to draw into. Keep all GL calls in C/Objective-C; Swift never
+imports OpenGLES.
+
+1. New target `LibretroGLHostC` (or a file inside `LibretroHostC` guarded by
+   `TARGET_OS_TV`) owning: `EAGLContext` (`kEAGLRenderingAPIOpenGLES3`), an FBO
+   with a color texture and a depth attachment sized to
+   `retro_get_system_av_info().geometry.max_width/height`, resize on
+   `SET_GEOMETRY` / `SET_SYSTEM_AV_INFO`.
+2. In `environment()`: handle `SET_HW_RENDER` (accept only `OPENGLES3` and
+   `OPENGLES2`; reject `VULKAN`, `OPENGL`, `OPENGL_CORE`), store the core's
+   `context_reset` / `context_destroy`, and fill in
+   `get_current_framebuffer` (returns our FBO id) and `get_proc_address`
+   (`dlsym(RTLD_DEFAULT, name)` against the linked OpenGLES framework).
+   `GET_PREFERRED_HW_RENDER` should answer `OPENGLES3`.
+3. Call `context_reset` once the context is current and the FBO exists, after
+   `retro_load_game` returns. Call `context_destroy` before `retro_unload_game`
+   in `channel3_libretro_destroy`.
+4. `video_refresh`: when `data == RETRO_HW_FRAME_BUFFER_VALID`, record
+   width/height, mark the frame as GPU-resident, and bump `frame_count`; when
+   `data == NULL` keep the last frame (dupe); otherwise the existing CPU path.
+5. Make the context current on the thread calling `retro_run` (see Phase 4)
+   and `glFlush` after the core returns.
+6. Unit tests: a fake core (already the pattern in `FrameRenderingTests`) that
+   issues `SET_HW_RENDER` and draws a solid color; read the FBO back and assert
+   the pixel. Runs on the simulator, which has a working GLES implementation.
+
+Exit: GLideN64 initializes (`retro_load_game` succeeds with
+`rdp-plugin=gliden64`) on the simulator and the device, and `glReadPixels`
+from our FBO after one `retro_run` is not black.
+
+### Phase 2 — Presentation (M)
+
+Goal: the GPU frame reaches the screen without a per-frame CPU copy, inside the
+existing SwiftUI gameplay view.
+
+1. First slice, for correctness: `glReadPixels` the FBO into the host's
+   `frame` buffer with a vertical flip (`bottom_left_origin=true`) and let
+   `LibretroSession.publishFrame` build the `CGImage` as today. This is enough
+   to compare Angrylion and GLideN64 output and to run the frame-content
+   inspector tests. It will not hit 60 fps at 720p+.
+2. Real path: back the FBO's color texture with an `IOSurface`
+   (`EAGLContext texImageIOSurface:…`, available on tvOS 11+), wrap the same
+   surface as an `MTLTexture`, and present it through a `CAMetalLayer` hosted in
+   a `UIViewRepresentable` that replaces the `Image(cgImage)` for HW cores.
+   The session exposes a `frameSource` enum (`.cpu(CGImage)` /
+   `.surface(IOSurface)`) so the view picks the renderer; the CPU cores keep
+   the current path untouched.
+3. Aspect and letterboxing: reuse `displayAspectRatio`; GLideN64 honors
+   `mupen64plus-aspect` (`16:9 adjusted` is the right tvOS default) and
+   `-169screensize` for the render resolution. Start at 960×540 and qualify
+   upward.
+
+Exit: GLideN64 frames display in gameplay on the device with no `glReadPixels`
+in the steady-state path.
+
+### Phase 3 — Threading and lifecycle (M)
+
+Goal: the GL context is current on the thread that runs `retro_run`, and
+backgrounding cannot crash the process.
+
+1. Today `step()` runs on the main actor from a `Timer`. For the first
+   integration keep that and make the EAGL context current on the main thread
+   at session start. Measure. If main-thread stepping cannot hold 60 fps with
+   the cached interpreter, move stepping to a dedicated emulation thread with
+   the context current there and publish frames back to the main actor. That
+   change benefits every core and should be its own commit.
+2. tvOS does not lose GL contexts on background, but issuing GL commands while
+   backgrounded terminates the app. Stop the step clock in
+   `willResignActive`, `glFinish`, and resume in `didBecomeActive`. Because
+   the core requests `cache_context=true`, do **not** issue `context_reset` on
+   foreground; only on genuine teardown/recreate.
+3. Run the existing 20-launch teardown gate with a GL core and check with
+   Instruments that EAGL objects and IOSurfaces are released.
+
+Exit: 20 consecutive launch/quit cycles and 10 background/foreground cycles on
+the device without leak growth or a crash.
+
+### Phase 4 — Input model and controller settings (M)
+
+Goal: a player with an extended gamepad can play every N64 control, and one
+without is told why they cannot.
+
+1. Add `GameButton` cases for the Z trigger (`l2`) and the second right
+   shoulder (`r2`), with remapping in `ControllerSettingsView` and defaults
+   that match the core's descriptors (Z → left trigger, R → right shoulder,
+   C-buttons → right stick). Consider a "C-buttons on face buttons" preset
+   using the core's `mupen64plus-c-button-*` options for controllers without a
+   comfortable right stick.
+2. Analog dead zone and range mapping (`GCControllerAxisInput.value` is
+   −1…1 → −0x7FFF…0x7FFF). Keep the existing stick-to-d-pad synthesis for
+   digital cores; for N64 the d-pad must stay the d-pad.
+3. Capability gate: `BundledLibretroCore.requiresAnalogController` (true only
+   for `mupen64plusNext`). The library card and launch path check for a
+   connected `GCExtendedGamepad`; with only the Siri Remote, show a "Connect a
+   game controller" state instead of launching. Reuse the pattern that gates
+   BIOS-dependent cores (`requiresBIOS`).
+4. Rumble (`GET_RUMBLE_INTERFACE` → `GCDeviceHaptics`) is optional; leave it
+   declined unless it is cheap once the rest works.
+
+Exit: on-device playthrough of a controller-heavy title (a public-domain or
+homebrew N64 ROM from the review library, per
+`review-library-marketing-safe-titles`) with every control verified.
+
+### Phase 5 — Library, docs, and release (S)
+
+1. Flip `n64` / `ique-player` from "Core not in this build" to supported in
+   `docs/platform-support.md`, the resolver in `LibraryView.swift`, and the
+   slug test (all three together, per `CLAUDE.md`). Add the
+   controller-required copy.
+2. Update `docs/current-status.md` with what was verified and on which
+   device/OS, `docs/core-build-learnings.md` with the Makefile quirks found, and
+   `docs/core-verification-learnings.md` with the N64 frame budget (the
+   interpreter's first frame is slow; budget generously and exit early on the
+   first picture, as that doc already advises).
+3. Run the full `docs/release-workflow.md` checklist: tests, build-number
+   bump, commit, push, archive, internal TestFlight upload, merge to `main`.
+   External TestFlight remains behind the release gates.
+
+### Phase 6 — Qualification on Apple TV 4K (3rd gen) (L, overlaps 2–5)
+
+This is where the plan can still fail. Record every result in
+`docs/current-status.md`.
+
+- **Speed:** sustained frame rate with the cached interpreter across at least
+  three titles of different CPU load, at 960×540 and 1280×720 render sizes.
+  If a title cannot hold speed, the fallbacks are (in order) lower render
+  resolution, `pure_interpreter` is *slower* so never that, and finally
+  documenting the title as unsupported. There is no dynarec option on tvOS.
+- **Thermal:** 30 minutes continuous play; watch for throttling.
+- **Audio:** the core's sample rate is set by the game (typically 32–44.1 kHz)
+  and can change; confirm `LibretroAudioPlayer` handles a rate change
+  mid-session.
+- **Saves:** RomM `.srm` download → play → upload → load in RomM's web player;
+  RomM save state (RASTATE) both directions.
+- **Lifecycle:** the 20-cycle teardown gate and the background/foreground gate
+  from Phase 3.
+- **Simulator caveat:** the simulator's GLES works and is fine for the host
+  unit tests, but timing, thermal, and context lifecycle are device-only
+  results (`docs/on-device-testing.md`).
+
+## Risks and open questions
+
+| Risk | Mitigation |
+| --- | --- |
+| Cached interpreter is not fast enough on the A15 for popular titles. | Phase 0 measures it before any GL work is spent; the decision to continue is made on that number. RetroArch tvOS users run the same configuration, so the expectation is "most titles playable, not all". |
+| Apple removes OpenGL ES from a future tvOS. | Precedent is that deprecated-but-shipping frameworks stay for years; the ANGLE route stays documented as the escape hatch. Keep all GL code in one C/Objective-C target so a swap is contained. |
+| App Review objects to deprecated API usage. | Not a rejection reason in Apple's guidelines; RetroArch ships this. Note it in the submission material in `docs/legal/`. |
+| GLideN64 needs a GLES3 feature Apple's implementation lacks (e.g. specific texture formats, `glDrawBuffers`, buffer storage). | Apple's GLES3 is complete for 3.0; GLideN64 already runs on tvOS RetroArch. If a feature is missing, GLideN64 has fallbacks driven by core options (`EnableFBEmulation`, `EnableCopyColorToRDRAM`, `EnableHWLighting`). |
+| The `-Ofast -ffast-math` upstream flags cause differences from the reference build. | Accept upstream's flags; they are what every other tvOS build of this core uses. |
+| Missing Angrylion license file in the vendored tree. | Resolve in the ledger in the Phase 0 change, or build with `HAVE_THR_AL=0` and use GLideN64 for the proof instead (costs the no-GL proof step). |
+| Analog input changes the shared `Channel3LibretroInput` struct and every caller. | Additive fields with zero defaults; a unit test pins that digital cores see identical input before and after. |
+| The test RomM server may have no N64 ROMs. | First task of Phase 0: add at least one marketing-safe N64 title (homebrew or public-domain) to the server before starting. |
+
+Open questions to settle during Phase 0:
+
+- Keep Angrylion in the shipped binary as a user-selectable "accuracy" renderer,
+  or strip it (`HAVE_THR_AL=0`) once GLideN64 works? Stripping shrinks the
+  binary and the license closure.
+- Does `GET_INPUT_BITMASKS` need to be granted for the input plugin to behave
+  well, or is the per-button path fine? (Either is legal; test both.)
+- Which render resolution is the tvOS default: 960×540 (2× N64) or 1280×720?
+
+## Files this plan touches
+
+- `Vendor/Mupen64PlusNext` (new submodule), `.gitmodules`
+- `Scripts/build-libretro-cores.sh` (table row, any patch under the patch dir)
+- `LibretroCores/mupen64plus-next-core.json` (new)
+- `docs/license.md`, `THIRD_PARTY_NOTICES.md`
+- `Packages/Channel3Shared/Sources/LibretroHostC/LibretroHost.c`, `include/LibretroHost.h`
+- `Packages/Channel3Shared/Sources/LibretroGLHostC/` (new: EAGL context, FBO, IOSurface)
+- `Packages/Channel3Shared/Sources/EmulatorKit/LibretroSession.swift`, `ControllerInputProvider.swift`, `LibretroAudioPlayer.swift`
+- `Packages/Channel3Shared/Tests/` (host GL tests, input contract tests, option override tests)
+- `Channel3/App/LibraryView.swift` (resolver, gameplay surface, controller gate), `ControllerSettingsView.swift`
+- `Channel3Tests/BundledCoreSmokeTests.swift`, `ServerRomGameplayTests`
+- `docs/platform-support.md`, `docs/current-status.md`, `docs/core-build-learnings.md`, `docs/core-verification-learnings.md`, `docs/hardware-rendered-cores.md`

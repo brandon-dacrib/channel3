@@ -23,6 +23,74 @@ public func libraryBrowsePresentation(
     }
 }
 
+/// How a platform or collection grid is ordered. Each case maps to a RomM
+/// `order_by`; the choice is per browse and resets when a new one opens.
+public enum LibrarySort: String, CaseIterable, Identifiable, Sendable {
+    case name
+    case newest
+    case lastPlayed
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .name: "A–Z"
+        case .newest: "Newest"
+        case .lastPlayed: "Last Played"
+        }
+    }
+
+    public var orderBy: String {
+        switch self {
+        case .name: "name"
+        case .newest: "id"
+        case .lastPlayed: "last_played"
+        }
+    }
+
+    public var orderDirection: String {
+        self == .name ? "asc" : "desc"
+    }
+}
+
+/// Server-side narrowing of a browse. Only filters RomM's ROM endpoint can
+/// answer are offered, so paging and filtering never disagree.
+public enum LibraryFilter: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case favorites
+    case played
+    case hasSaveStates
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .all: "All"
+        case .favorites: "Favorites"
+        case .played: "Played"
+        case .hasSaveStates: "With Saves"
+        }
+    }
+}
+
+/// When a browse should ask for another page.
+public enum BrowsePaging {
+    /// Whether more results may exist after a page. A short page is the
+    /// authoritative end; a reported total is a second opinion, and is absent
+    /// on servers asked to skip the count.
+    public static func hasMore(received: Int, limit: Int, offset: Int, total: Int?) -> Bool {
+        if received < limit { return false }
+        if let total { return offset + received < total }
+        return true
+    }
+
+    /// Whether the card at `index` of `count` is close enough to the end to
+    /// fetch the next page, so the spinner is rarely seen.
+    public static func shouldPrefetch(index: Int, count: Int, threshold: Int = 12) -> Bool {
+        count > 0 && index >= count - threshold
+    }
+}
+
 /// Pure bookkeeping for the library's Search screen.
 ///
 /// The Apple TV keyboard reports one text change per key, so a naive screen
@@ -303,6 +371,9 @@ struct LibraryView: View {
         let game: RomMGame
         let core: BundledLibretroCore
         let romURL: URL
+        /// A RomM save state the user picked on the detail screen, or nil for
+        /// the usual newest-state prompt.
+        let resumeState: RomMState?
     }
 
     private enum Destination: String, CaseIterable, Identifiable {
@@ -335,6 +406,8 @@ struct LibraryView: View {
     @State private var selectedCollection: RomMCollection?
     @State private var activeGame: GameLaunch?
     @State private var detailGame: RomMGame?
+    @State private var browseSort: LibrarySort = .name
+    @State private var browseFilter: LibraryFilter = .all
 
     init() {
         _showingServerConnection = State(
@@ -370,8 +443,8 @@ struct LibraryView: View {
                     ROMDetailView(
                         game: game,
                         support: support(for: game)
-                    ) { core, romURL in
-                        activeGame = GameLaunch(game: game, core: core, romURL: romURL)
+                    ) { core, romURL, resumeState in
+                        activeGame = GameLaunch(game: game, core: core, romURL: romURL, resumeState: resumeState)
                     }
                 }
             }
@@ -385,6 +458,7 @@ struct LibraryView: View {
                     game: launch.game,
                     core: launch.core,
                     romURL: launch.romURL,
+                    resumeState: launch.resumeState,
                     onDismiss: { activeGame = nil }
                 )
                 .zIndex(1)
@@ -540,6 +614,8 @@ struct LibraryView: View {
                     gameShelf("Continue Playing", games: playable(connection.continuePlaying))
                     gameShelf("Recently Added", games: playable(connection.recentlyAdded))
                     gameShelf("Favorites", games: playable(connection.favorites))
+                    gameShelf("Now Playing", games: playable(connection.nowPlaying))
+                    gameShelf("Backlog", games: playable(connection.backlog))
                     platformShelf
                     collectionShelf
                 }
@@ -791,8 +867,7 @@ struct LibraryView: View {
                                 support: platformSupport(for: platform)
                             ) {
                                 destination = .platforms
-                                selectedPlatform = platform
-                                connection.browse(platform: platform)
+                                openPlatform(platform)
                             }
                             .frame(width: 280)
                         }
@@ -814,8 +889,7 @@ struct LibraryView: View {
                         ForEach(connection.collections.prefix(12)) { collection in
                             CollectionCard(collection: collection) {
                                 destination = .collections
-                                selectedCollection = collection
-                                connection.browse(collection: collection)
+                                openCollection(collection)
                             }
                             .frame(width: 300)
                         }
@@ -835,9 +909,10 @@ struct LibraryView: View {
                         selectedPlatform = nil
                         connection.clearBrowse()
                     }
+                    browseControls { connection.browse(platform: platform, sort: browseSort, filter: browseFilter) }
                     browseContent(
                         hero: connection.browseHero,
-                        retry: { connection.browse(platform: platform) }
+                        retry: { connection.browse(platform: platform, sort: browseSort, filter: browseFilter) }
                     )
                 } else {
                     sectionHeader("Platforms", subtitle: "Browse your library by system")
@@ -850,8 +925,7 @@ struct LibraryView: View {
                                     platform: platform,
                                     support: platformSupport(for: platform)
                                 ) {
-                                    selectedPlatform = platform
-                                    connection.browse(platform: platform)
+                                    openPlatform(platform)
                                 }
                             }
                         }
@@ -871,7 +945,8 @@ struct LibraryView: View {
                         selectedCollection = nil
                         connection.clearBrowse()
                     }
-                    browseContent(retry: { connection.browse(collection: collection) })
+                    browseControls { connection.browse(collection: collection, sort: browseSort, filter: browseFilter) }
+                    browseContent(retry: { connection.browse(collection: collection, sort: browseSort, filter: browseFilter) })
                 } else {
                     sectionHeader("Collections", subtitle: "Your hand-picked groups and playlists")
                     if connection.collections.isEmpty {
@@ -880,8 +955,7 @@ struct LibraryView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 26)], spacing: 26) {
                             ForEach(connection.collections) { collection in
                                 CollectionCard(collection: collection) {
-                                    selectedCollection = collection
-                                    connection.browse(collection: collection)
+                                    openCollection(collection)
                                 }
                             }
                         }
@@ -1038,13 +1112,64 @@ struct LibraryView: View {
         }
     }
 
-    private func gameGrid(_ games: [RomMGame]) -> some View {
+    private func openPlatform(_ platform: RomMPlatform) {
+        browseSort = .name
+        browseFilter = .all
+        selectedPlatform = platform
+        connection.browse(platform: platform)
+    }
+
+    private func openCollection(_ collection: RomMCollection) {
+        browseSort = .name
+        browseFilter = .all
+        selectedCollection = collection
+        connection.browse(collection: collection)
+    }
+
+    /// Sort and filter chips for a platform or collection. The row is always
+    /// present at a fixed height, so changing a chip never moves the grid —
+    /// or the chip under focus.
+    private func browseControls(reload: @escaping () -> Void) -> some View {
+        HStack(spacing: 14) {
+            ForEach(LibrarySort.allCases) { sort in
+                BrowseChip(title: sort.title, icon: nil, isSelected: browseSort == sort) {
+                    guard browseSort != sort else { return }
+                    browseSort = sort
+                    reload()
+                }
+                .accessibilityIdentifier("browse-sort-\(sort.rawValue)")
+            }
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+            ForEach(LibraryFilter.allCases) { filter in
+                BrowseChip(title: filter.title, icon: nil, isSelected: browseFilter == filter) {
+                    guard browseFilter != filter else { return }
+                    browseFilter = filter
+                    reload()
+                }
+                .accessibilityIdentifier("browse-filter-\(filter.rawValue)")
+            }
+            Spacer()
+        }
+        .frame(height: 64)
+    }
+
+    private func gameGrid(_ games: [RomMGame], pagesBrowse: Bool = false) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 26)], spacing: 32) {
-            ForEach(games) { game in
+            ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
                 GameCard(
                     game: game,
                     support: support(for: game)
                 ) { detailGame = game }
+                .onAppear {
+                    // Ask for the next page a screen or so before the end,
+                    // so a long platform scrolls without a visible stop.
+                    if pagesBrowse, BrowsePaging.shouldPrefetch(index: index, count: games.count) {
+                        connection.loadMoreBrowseResults()
+                    }
+                }
             }
         }
     }
@@ -1067,7 +1192,16 @@ struct LibraryView: View {
             if let hero {
                 featuredHero(hero)
             }
-            gameGrid(results)
+            gameGrid(results, pagesBrowse: true)
+            // Reserved rather than inserted, so the last row never shifts
+            // under focus when a page arrives.
+            HStack(spacing: 14) {
+                ProgressView()
+                Text("Loading more…").foregroundStyle(.secondary)
+            }
+            .opacity(connection.browseIsLoadingMore ? 1 : 0)
+            .frame(height: 40)
+            .accessibilityIdentifier("browse-loading-more")
         case .empty:
             ContentUnavailableView(
                 "No games found",
@@ -1403,6 +1537,9 @@ private struct LibraryGameView: View {
     let game: RomMGame
     let core: BundledLibretroCore
     let romURL: URL
+    /// A state chosen on the detail screen. When set, the launch resumes
+    /// from it without the newest-state prompt.
+    var resumeState: RomMState?
     let onDismiss: () -> Void
 
     @EnvironmentObject private var controllerRouting: ControllerRoutingCoordinator
@@ -1602,6 +1739,14 @@ private struct LibraryGameView: View {
             }
             connection.recordLaunch(of: game)
             let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
+            if let resumeState {
+                if let data = await connection.stateData(id: resumeState.id) {
+                    batteryPlan = plan
+                    startGameplay(systemDirectory: systemDirectory, batteryPlan: plan, stateData: data, stateSource: .remote)
+                    return
+                }
+                showShortcutStatus("Couldn't fetch that save state — resuming normally")
+            }
             // Compare the durable local save point with RomM's latest state. This
             // keeps a just-created state resumable when its fire-and-forget upload
             // has not completed (or failed), while preserving newer cross-device
@@ -2077,11 +2222,16 @@ private struct LibraryGameView: View {
 struct ROMDetailView: View {
     let game: RomMGame
     let support: PlatformSupport
-    let onReady: (BundledLibretroCore, URL) -> Void
+    let onReady: (BundledLibretroCore, URL, RomMState?) -> Void
 
     @EnvironmentObject private var connection: ServerConnectionCoordinator
     @StateObject private var acquisition = ROMAcquisition()
     @State private var selectedFile: RomMGameFile?
+    /// RomM's save states for this game, newest first, once fetched.
+    @State private var states: [RomMState] = []
+    /// A state the user pinned the launch to; nil means the usual prompt for
+    /// the newest one.
+    @State private var selectedState: RomMState?
     @Namespace private var detailScope
 
     /// Files worth offering, best guess first. Falls back to the raw list when
@@ -2137,6 +2287,7 @@ struct ROMDetailView: View {
                             playArea
                             actions
                         }
+                        statePicker
                         filePicker
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2157,6 +2308,9 @@ struct ROMDetailView: View {
             }
         }
         .focusScope(detailScope)
+        .task {
+            if support.isPlayable { states = await connection.states(forRomID: game.id) }
+        }
         .task(id: featuredMedia) {
             backdropClipReady = false
             panelClipReady = false
@@ -2361,7 +2515,7 @@ struct ROMDetailView: View {
                         core: core,
                         connection: connection
                     ) { romURL in
-                        onReady(core, romURL)
+                        onReady(core, romURL, selectedState)
                     }
                 } label: {
                     Label("Play", systemImage: "play.fill")
@@ -2407,7 +2561,7 @@ struct ROMDetailView: View {
                             core: core,
                             connection: connection
                         ) { romURL in
-                            onReady(core, romURL)
+                            onReady(core, romURL, selectedState)
                         }
                     } label: {
                         Label("Try Again", systemImage: "arrow.clockwise")
@@ -2437,6 +2591,49 @@ struct ROMDetailView: View {
         .frame(maxWidth: 660, alignment: .leading)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("rom-detail-unsupported")
+    }
+
+    /// RomM's save states for this game, as chips: Newest keeps the launch
+    /// prompt, any other pins the launch to that snapshot. Shown only when
+    /// there is more than one to choose between.
+    @ViewBuilder private var statePicker: some View {
+        if states.count > 1, support.isPlayable {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Resume from").font(.headline)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 14) {
+                        BrowseChip(title: "Newest", icon: "clock.arrow.circlepath", isSelected: selectedState == nil) {
+                            selectedState = nil
+                        }
+                        ForEach(states) { state in
+                            BrowseChip(
+                                title: Self.stateLabel(state),
+                                icon: "square.and.arrow.down",
+                                isSelected: selectedState?.id == state.id
+                            ) {
+                                selectedState = state
+                            }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .disabled(acquisition.phase.isBusy)
+            .accessibilityIdentifier("rom-detail-states")
+        }
+    }
+
+    /// "2 hours ago · gambatte": when the snapshot was taken and which
+    /// emulator RomM recorded for it, since a state from another core will
+    /// not load in this one.
+    static func stateLabel(_ state: RomMState, now: Date = Date()) -> String {
+        let when = lastPlayedDescription(state.updatedAt.isEmpty ? state.createdAt : state.updatedAt, now: now)?
+            .replacingOccurrences(of: "Last played ", with: "") ?? state.fileName
+        if let emulator = state.emulator?.trimmingCharacters(in: .whitespacesAndNewlines), !emulator.isEmpty {
+            return "\(when) · \(emulator)"
+        }
+        return when
     }
 
     @ViewBuilder private var filePicker: some View {
@@ -2804,6 +3001,32 @@ private struct CollectionCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .focusRing(cornerRadius: 24)
+        }
+        .buttonStyle(CardFocusStyle(scale: 1.06))
+        .raisedWhenFocused()
+    }
+}
+
+/// A selectable capsule for sort, filter, and save-state rows.
+private struct BrowseChip: View {
+    let title: String
+    let icon: String?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon { Image(systemName: icon).font(.subheadline) }
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            .background(
+                isSelected ? AnyShapeStyle(BrandPalette.accentDeep.opacity(0.85)) : AnyShapeStyle(.white.opacity(0.08)),
+                in: Capsule()
+            )
+            .focusRing(cornerRadius: 22)
         }
         .buttonStyle(CardFocusStyle(scale: 1.06))
         .raisedWhenFocused()

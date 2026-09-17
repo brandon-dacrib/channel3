@@ -70,15 +70,18 @@ Everything later depends on how cards look, so this goes first.
   (`browse(platform:)` / `browse(collection:)` in
   `ServerConnectionCoordinator.swift`) with no paging. A 300-game NES library
   silently shows 80. Load further pages as the grid scrolls.
-- **Sort and filter inside a platform:** name, recently added, last played,
-  unplayed.
+- **Sort and filter inside a platform:** name, recently added, last played;
+  favorites, played, with saves. (Unplayed was dropped: RomM's ROM endpoint
+  has no such filter, and a client-side filter would fight paging.)
 - **Home shelves for Now Playing and Backlog.** The context menu already sets
   these flags on RomM; nothing displays them.
 - **Save-state picker on the detail screen.** RomM can hold several states
   per game; the launch path offers only the newest.
 - **Top Shelf extension** showing Continue Playing on the tvOS home screen.
   Deferred in the 1.0 plan (`channel3-Plan.md` §3.3) but the most visible
-  polish an Apple TV app can ship.
+  polish an Apple TV app can ship. Ships as its own build after the rest of
+  Track 3: it needs an extension target, an App Group entitlement, and
+  changes to the dSYM/inventory gates.
 - **Recapture App Store screenshots** against the review server — already
   logged as a 1.0.1 task in `legal/app-store-submission-pack.md`.
 

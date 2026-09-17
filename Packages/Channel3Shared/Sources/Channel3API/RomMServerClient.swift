@@ -712,6 +712,8 @@ public struct RomMGameQuery: Equatable, Sendable {
     public var collectionID: Int?
     public var favorite: Bool?
     public var lastPlayed: Bool?
+    /// Only games RomM holds at least one save state for (`has_states`).
+    public var hasStates: Bool?
     public var orderBy: String
     public var orderDirection: String
     public var limit: Int
@@ -731,6 +733,7 @@ public struct RomMGameQuery: Equatable, Sendable {
         collectionID: Int? = nil,
         favorite: Bool? = nil,
         lastPlayed: Bool? = nil,
+        hasStates: Bool? = nil,
         orderBy: String = "name",
         orderDirection: String = "asc",
         limit: Int = 40,
@@ -742,6 +745,7 @@ public struct RomMGameQuery: Equatable, Sendable {
         self.collectionID = collectionID
         self.favorite = favorite
         self.lastPlayed = lastPlayed
+        self.hasStates = hasStates
         self.orderBy = orderBy
         self.orderDirection = orderDirection
         self.limit = limit
@@ -1626,6 +1630,9 @@ extension RomMServerClient: RomMLibraryServing {
         }
         if let value = query.lastPlayed {
             queryItems.append(URLQueryItem(name: "last_played", value: String(value)))
+        }
+        if let value = query.hasStates {
+            queryItems.append(URLQueryItem(name: "has_states", value: String(value)))
         }
         // Only sent when skipping the count. RomM defaults to `true`, so
         // omitting the parameter keeps pre-5.2 servers on a request shape they

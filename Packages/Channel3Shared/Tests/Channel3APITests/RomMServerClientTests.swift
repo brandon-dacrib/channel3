@@ -159,6 +159,34 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(request?.httpBody, Data("{}".utf8))
     }
 
+    func testHasStatesFilterIsSentOnlyWhenAsked() async throws {
+        let transport = StubTransport(
+            statusCode: 200,
+            body: #"{"items":[],"total":0,"limit":60,"offset":0}"#
+        )
+        let client = RomMServerClient(transport: transport)
+
+        _ = try await client.games(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            query: RomMGameQuery(platformIDs: [7], limit: 60)
+        )
+        var request = await transport.lastRequest
+        var items = URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertNil(items?.first(where: { $0.name == "has_states" }))
+
+        _ = try await client.games(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "secret",
+            query: RomMGameQuery(platformIDs: [7], hasStates: true, orderBy: "id", orderDirection: "desc", limit: 60, offset: 120)
+        )
+        request = await transport.lastRequest
+        items = URLComponents(url: try XCTUnwrap(request?.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(items?.first(where: { $0.name == "has_states" })?.value, "true")
+        XCTAssertEqual(items?.first(where: { $0.name == "offset" })?.value, "120")
+        XCTAssertEqual(items?.first(where: { $0.name == "order_by" })?.value, "id")
+    }
+
     func testGetsMostRecentlyPlayedGameForOnePlatform() async throws {
         let transport = StubTransport(
             statusCode: 200,

@@ -111,10 +111,24 @@ final class ServerConnectionCoordinator: ObservableObject {
     @Published private(set) var recentlyAdded: [RomMGame] = []
     @Published private(set) var continuePlaying: [RomMGame] = []
     @Published private(set) var favorites: [RomMGame] = []
+    /// The Now Playing and Backlog flags are per-user properties RomM's ROM
+    /// endpoint cannot filter on, so these shelves come from the library
+    /// index the search screen already pulls down, and refresh with it.
+    @Published private(set) var nowPlaying: [RomMGame] = []
+    @Published private(set) var backlog: [RomMGame] = []
     @Published private(set) var searchResults: [RomMGame] = []
     @Published private(set) var browseResults: [RomMGame] = []
     @Published private(set) var browseHero: RomMGame?
     @Published private(set) var browseTitle = ""
+    /// Whether the server may hold more results past what `browseResults`
+    /// shows; `loadMoreBrowseResults()` fetches the next page.
+    @Published private(set) var browseHasMore = false
+    @Published private(set) var browseIsLoadingMore = false
+    private var browseQuery: RomMGameQuery?
+    private var browseLoadMoreTask: Task<Void, Never>?
+    /// Grid pages: enough for several screens, small enough that the first
+    /// page of a big platform lands quickly.
+    static let browsePageSize = 60
     @Published private(set) var randomPickState: RandomPickState = .idle
 
     private let validator: any RomMServerValidating
@@ -363,6 +377,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         recentlyAdded = []
         continuePlaying = []
         favorites = []
+        nowPlaying = []
+        backlog = []
         searchResults = []
         searchPlanner.reset()
         searchIndexTask?.cancel()
@@ -517,6 +533,8 @@ final class ServerConnectionCoordinator: ObservableObject {
             }.value
             guard !Task.isCancelled, let self else { return }
             searchIndex = built
+            nowPlaying = Self.shelf(from: games, where: { $0.userProperties.nowPlaying == true })
+            backlog = Self.shelf(from: games, where: { $0.userProperties.backlogged == true })
             // Anything already on screen was answered by the server or by a
             // narrowed prefix; re-run it now that the better answer exists.
             if !activeSearchKey.isEmpty {
@@ -525,10 +543,21 @@ final class ServerConnectionCoordinator: ObservableObject {
         }
     }
 
-    func browse(platform: RomMPlatform) {
+    /// A shelf of at most 18 titles, by name, from the library index.
+    private static func shelf(from games: [RomMGame], where include: (RomMGame) -> Bool) -> [RomMGame] {
+        Array(
+            games.filter(include)
+                .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+                .prefix(18)
+        )
+    }
+
+    func browse(platform: RomMPlatform, sort: LibrarySort = .name, filter: LibraryFilter = .all) {
+        var query = RomMGameQuery(platformIDs: [platform.id], limit: Self.browsePageSize)
+        Self.apply(sort: sort, filter: filter, to: &query)
         browse(
             title: platform.displayName,
-            query: RomMGameQuery(platformIDs: [platform.id], limit: 80),
+            query: query,
             heroQuery: RomMGameQuery(
                 platformIDs: [platform.id],
                 lastPlayed: true,
@@ -539,16 +568,85 @@ final class ServerConnectionCoordinator: ObservableObject {
         )
     }
 
-    func browse(collection: RomMCollection) {
-        browse(title: collection.name, query: RomMGameQuery(collectionID: collection.id, limit: 80))
+    func browse(collection: RomMCollection, sort: LibrarySort = .name, filter: LibraryFilter = .all) {
+        var query = RomMGameQuery(collectionID: collection.id, limit: Self.browsePageSize)
+        Self.apply(sort: sort, filter: filter, to: &query)
+        browse(title: collection.name, query: query)
+    }
+
+    private static func apply(sort: LibrarySort, filter: LibraryFilter, to query: inout RomMGameQuery) {
+        query.orderBy = sort.orderBy
+        query.orderDirection = sort.orderDirection
+        switch filter {
+        case .all: break
+        case .favorites: query.favorite = true
+        case .played: query.lastPlayed = true
+        case .hasSaveStates: query.hasStates = true
+        }
+    }
+
+    /// Appends the next page of the current browse. A no-op while the first
+    /// page is still loading, when a page is already in flight, or once the
+    /// server has been exhausted.
+    func loadMoreBrowseResults() {
+        guard browseState == .loaded, browseHasMore, !browseIsLoadingMore,
+              var query = browseQuery, let session, let origin = sessionOrigin else { return }
+        let generation = browseQuery
+        query.offset = browseResults.count
+        browseIsLoadingMore = true
+        browseLoadMoreTask = Task { [weak self] in
+            guard let self else { return }
+            defer { browseIsLoadingMore = false }
+            do {
+                let page = try await libraryService.games(
+                    origin: origin,
+                    accessToken: session.accessToken,
+                    query: query
+                )
+                // A different platform or sort may have replaced this browse
+                // while the page was in flight; its results belong to it.
+                guard !Task.isCancelled, browseQuery == generation else { return }
+                let known = Set(browseResults.map(\.id))
+                browseResults.append(contentsOf: page.items.filter { !known.contains($0.id) })
+                browseHasMore = BrowsePaging.hasMore(
+                    received: page.items.count,
+                    limit: query.limit,
+                    offset: query.offset,
+                    total: page.total
+                )
+            } catch {
+                // Leave what is on screen; the next scroll to the end retries.
+            }
+        }
     }
 
     func clearBrowse() {
         browseTask?.cancel()
+        browseLoadMoreTask?.cancel()
         browseTitle = ""
         browseResults = []
         browseHero = nil
         browseState = .idle
+        browseHasMore = false
+        browseIsLoadingMore = false
+        browseQuery = nil
+    }
+
+    /// The save states RomM holds for a game, newest first.
+    func states(forRomID romID: Int) async -> [RomMState] {
+        guard let session, let origin = sessionOrigin else { return [] }
+        let states = (try? await stateService.listStates(
+            origin: origin,
+            accessToken: session.accessToken,
+            romID: romID
+        )) ?? []
+        return states.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// The bytes of one state, for a launch the user pinned to it.
+    func stateData(id: Int) async -> Data? {
+        guard let session, let origin = sessionOrigin else { return nil }
+        return try? await stateService.downloadState(origin: origin, accessToken: session.accessToken, stateID: id)
     }
 
     /// Records a successful emulator launch in RomM and immediately promotes
@@ -1761,9 +1859,13 @@ final class ServerConnectionCoordinator: ObservableObject {
 
     private func browse(title: String, query: RomMGameQuery, heroQuery: RomMGameQuery? = nil) {
         browseTask?.cancel()
+        browseLoadMoreTask?.cancel()
         browseTitle = title
         browseResults = []
         browseHero = nil
+        browseQuery = query
+        browseHasMore = false
+        browseIsLoadingMore = false
         guard let session, let origin = sessionOrigin else {
             browseState = .failed("Pair this Apple TV to browse your library.")
             return
@@ -1791,6 +1893,12 @@ final class ServerConnectionCoordinator: ObservableObject {
                 guard !Task.isCancelled else { return }
                 browseResults = page.items
                 browseHero = hero
+                browseHasMore = BrowsePaging.hasMore(
+                    received: page.items.count,
+                    limit: query.limit,
+                    offset: query.offset,
+                    total: page.total
+                )
                 browseState = .loaded
             } catch is CancellationError {
                 return

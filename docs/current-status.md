@@ -4,6 +4,56 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## 1.1 Track 3: browse paging, sort and filter, index shelves, save-state picker — build 47 (September 17, 2026)
+
+Third 1.1 build (`release-1.1-plan.md`, Track 3). Library data flow and
+detail-screen additions; no emulation or save format changed.
+
+- **Browse paging.** Platform and collection grids were capped at 80 games
+  with no way past. `browse(...)` now asks for 60 at a time and keeps the
+  query; `loadMoreBrowseResults()` appends the next page when a card within
+  twelve of the end appears (`BrowsePaging.shouldPrefetch`), and stops on a
+  short page or a reached total (`BrowsePaging.hasMore`). A page that lands
+  after the user has opened a different browse is dropped. The "Loading
+  more…" row under the grid is reserved and toggled by opacity so the last
+  row never moves under focus.
+- **Sort and filter chips** above each platform or collection grid: A–Z,
+  Newest (`order_by=id desc`), Last Played, and All / Favorites / Played /
+  With Saves. Only filters RomM's ROM endpoint answers server-side are
+  offered, so paging and filtering never disagree; RomM has no "unplayed"
+  filter, so that one from the plan is not there. `RomMGameQuery` gained
+  `hasStates` (`has_states`). Choices reset when a new browse opens.
+- **Now Playing and Backlog shelves** on Home. RomM's ROM endpoint has no
+  filter for these per-user flags (checked against the review server's
+  OpenAPI), so the shelves are derived from the library index the search
+  screen already pulls down, and refresh with it — which `updateProperties`
+  already triggers after a flag changes.
+- **Save-state picker** on the detail screen. When RomM holds more than one
+  state for a game, a "Resume from" row offers Newest (the existing prompt)
+  or any state by age and emulator tag. A chosen state is downloaded at
+  launch and applied without the prompt; if the download fails the launch
+  falls back to the usual path with a toast.
+- **Not in this build: Top Shelf.** It needs a new extension target, an App
+  Group entitlement on an App ID that so far has none, and changes to the
+  dSYM and inventory gates that expect exactly the app plus 24 cores. That is
+  a build of its own, not a rider on this one.
+
+**Verification.** `LibraryPresentationTests` gained paging, prefetch, sort
+mapping, and state-label tests (9 tests in the class); the shared package
+gained a query-encoding test for `has_states` and `offset` (91 tests). App
+unit and UI tests pass on the second simulator. Simulator against the review
+server: the chip row renders and takes focus from the hero, choosing Newest
+re-sorts the Atari 2600 grid, and Played narrows it. **Not observable on the
+review server:** paging (no platform there exceeds 60 games), the Now
+Playing / Backlog shelves (no title carries either flag), and the state
+picker (no title has two states) — all three exercise code paths whose pure
+parts are unit-tested, and want a real library to confirm. **Two traps this
+session:** a concurrent `xcodebuild test` on the second simulator rebuilt the
+shared product directory while the paired simulator was being installed
+from it, so the first screenshots were of the previous build (check the
+installed binary, not the built one); and the chip labels truncated at
+1080p until shortened.
+
 ## 1.1 Track 2: pairing screen, video backdrop, pause-menu save points — build 46 (September 17, 2026)
 
 Second 1.1 build (`release-1.1-plan.md`, Track 2). Presentation and one

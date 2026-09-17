@@ -51,6 +51,15 @@ SwiftUI stack propagates to every child and overrode the code label's own
 identifier; the first test run failed on that and the container identifier
 was removed.
 
+**Release.** Build 46 (commit `3317422`) was archived for `generic/platform=tvOS`
+under `/tmp`, passed `verify-core-dsyms.sh` against the archive (24 cores plus
+the app), and `archive-inventory.py` (bundle `games.channel3.atv` 1.0 (46), 24
+core frameworks, provenance pinned to the commit). Exported with
+`.build/ExportOptions.plist` at 15:06 EDT on September 17, 2026: "Upload
+succeeded", `EXPORT SUCCEEDED`, no missing-dSYM or `Upload Symbols Failed`
+warning. Logs and the inventory are under `.build/releases/build-46/`. Apple
+processing and TestFlight group assignment not yet confirmed.
+
 ## 1.1 Track 1: card focus system, placeholder covers, hero backdrop — build 45 (September 17, 2026)
 
 First build of the 1.1 polish release (`release-1.1-plan.md`). Everything in

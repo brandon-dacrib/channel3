@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		F00000000000000000000001 /* BrandPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000011 /* BrandPalette.swift */; };
+		F00000000000000000000002 /* LibraryCardStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000012 /* LibraryCardStyle.swift */; };
 		E00000000000000000000001 /* LegalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000011 /* LegalView.swift */; };
 		A00000000000000000000001 /* Channel3App.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* Channel3App.swift */; };
 		A00000000000000000000002 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000012 /* LibraryView.swift */; };
@@ -32,6 +33,7 @@
 		D00000000000000000000007 /* FrameContentInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000017 /* FrameContentInspector.swift */; };
 		D00000000000000000000008 /* CueSheetSynthesisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000018 /* CueSheetSynthesisTests.swift */; };
 		D00000000000000000000009 /* LibrarySearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000019 /* LibrarySearchTests.swift */; };
+		D0000000000000000000000C /* LibraryPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000001C /* LibraryPresentationTests.swift */; };
 		D0000000000000000000000A /* Channel3API in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000000095 /* Channel3API */; };
 		C00000000000000000000001 /* ServerConnectionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000011 /* ServerConnectionCoordinator.swift */; };
 		C00000000000000000000002 /* ServerConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000012 /* ServerConnectionView.swift */; };
@@ -58,6 +60,7 @@
 
 /* Begin PBXFileReference section */
 		F00000000000000000000011 /* BrandPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandPalette.swift; sourceTree = "<group>"; };
+		F00000000000000000000012 /* LibraryCardStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCardStyle.swift; sourceTree = "<group>"; };
 		E00000000000000000000011 /* LegalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalView.swift; sourceTree = "<group>"; };
 		A00000000000000000000010 /* Channel3.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Channel3.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000011 /* Channel3App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Channel3App.swift; sourceTree = "<group>"; };
@@ -81,6 +84,7 @@
 		D00000000000000000000017 /* FrameContentInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameContentInspector.swift; sourceTree = "<group>"; };
 		D00000000000000000000018 /* CueSheetSynthesisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueSheetSynthesisTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000019 /* LibrarySearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibrarySearchTests.swift; sourceTree = "<group>"; };
+		D0000000000000000000001C /* LibraryPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPresentationTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000018 /* Channel3UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Channel3UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C00000000000000000000011 /* ServerConnectionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionCoordinator.swift; sourceTree = "<group>"; };
 		C00000000000000000000012 /* ServerConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionView.swift; sourceTree = "<group>"; };
@@ -155,6 +159,7 @@
 			children = (
 				A00000000000000000000011 /* Channel3App.swift */,
 				F00000000000000000000011 /* BrandPalette.swift */,
+				F00000000000000000000012 /* LibraryCardStyle.swift */,
 				A00000000000000000000012 /* LibraryView.swift */,
 				A0000000000000000000001E /* Analytics.swift */,
 				E00000000000000000000011 /* LegalView.swift */,
@@ -179,6 +184,7 @@
 				D00000000000000000000017 /* FrameContentInspector.swift */,
 				D00000000000000000000018 /* CueSheetSynthesisTests.swift */,
 				D00000000000000000000019 /* LibrarySearchTests.swift */,
+				D0000000000000000000001C /* LibraryPresentationTests.swift */,
 			);
 			path = Channel3Tests;
 			sourceTree = "<group>";
@@ -385,6 +391,7 @@
 			files = (
 				A00000000000000000000001 /* Channel3App.swift in Sources */,
 				F00000000000000000000001 /* BrandPalette.swift in Sources */,
+				F00000000000000000000002 /* LibraryCardStyle.swift in Sources */,
 				A00000000000000000000002 /* LibraryView.swift in Sources */,
 				A0000000000000000000000E /* Analytics.swift in Sources */,
 				E00000000000000000000001 /* LegalView.swift in Sources */,
@@ -408,6 +415,7 @@
 				D00000000000000000000007 /* FrameContentInspector.swift in Sources */,
 				D00000000000000000000008 /* CueSheetSynthesisTests.swift in Sources */,
 				D00000000000000000000009 /* LibrarySearchTests.swift in Sources */,
+				D0000000000000000000000C /* LibraryPresentationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -475,7 +483,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -496,7 +504,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Channel3/Info.plist;

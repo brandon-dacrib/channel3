@@ -1,8 +1,64 @@
 # Current implementation status
 
-**Updated:** September 16, 2026
+**Updated:** September 17, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## 1.1 Track 1: card focus system, placeholder covers, hero backdrop — build 45 (September 17, 2026)
+
+First build of the 1.1 polish release (`release-1.1-plan.md`). Everything in
+this build is presentation; no networking, emulation, or save path changed.
+
+- **One focus style for every card.** `Channel3/App/LibraryCardStyle.swift`
+  adds `CardFocusStyle`, a `ButtonStyle` that grows the focused card, casts a
+  shadow and a brand glow, and draws nothing over the artwork. It replaces
+  `.buttonStyle(.plain)` on the game, platform, and collection cards, the
+  featured hero, Surprise Me, the onboarding hero, and the settings rows. The
+  plain style's white plate was washing out cover art on every focused card.
+- **The focused card is on top.** `.raisedWhenFocused()` watches the
+  button's focus with a `@FocusState` and sets `zIndex(1)` while focused, so
+  the grown card is no longer painted over by the next sibling in a
+  `LazyHStack` or `LazyVGrid` (the "selected game not on the top layer" bug).
+  `.focusRing(cornerRadius:)` adds a thin highlight ring on the artwork.
+- **Generated placeholder covers.** A game RomM has no art for now shows its
+  title and platform on a gradient tinted per platform slug
+  (`GeneratedCover`, `PlaceholderTint.hue(for:)`, an FNV-1a hash so the colour
+  is stable across launches) instead of a flat rectangle with a controller
+  glyph. `RomMArtwork` only shows it once the load has answered, so a cover
+  that is arriving is not flashed under the placeholder first.
+- **Hero backdrop.** The featured hero no longer stretches a portrait cover
+  into a 360 pt banner. The cover sits inset at its own shape over a blurred
+  wash of itself. A blurred title screen was tried first and dropped: most
+  8-bit title screens are black, and the banner went with them.
+- **Platform cards** use one 26 pt two-line title instead of shrinking long
+  names to 30 %, and every count goes through `gameCountLabel` ("1 game").
+- **ROM detail showcase** (maintainer request, same day). The detail screen
+  opens on a 440 pt panel: the cover, the title block, and — when RomM has
+  it — the gameplay clip playing at once (`FocusVideoPreview` gained
+  `autoplay` and a `gravity`; the clip is fitted, not cropped, over the title
+  screen as its poster) or, failing a clip, the title screen or first
+  screenshot. With no media the text takes the panel. About and the remaining
+  screens sit in a column beside Play rather than below it: tvOS scrolls the
+  focused control toward the centre, so a page taller than the screen slid the
+  showcase off the top as soon as Play took focus. `RomMArtwork` gained a
+  `contentMode` so a still can be letterboxed.
+
+**Verification.** `LibraryPresentationTests` (4 tests: pluralisation, hue
+stability and casing, hue range, and that the twelve bundled-platform slugs
+spread over at least 8 of 12 hue buckets) pass on the tvOS simulator.
+`GameplayFullscreenUITests/testCardStyledHeroTakesFocusAndActivates` pins that
+a card with the custom style still takes remote focus and fires on Select,
+which is the classic way a custom `ButtonStyle` breaks tvOS. Driven by hand on
+the Apple TV 4K (3rd generation) simulator against the review server: the
+focused shelf card sits above its right-hand neighbour with the video preview
+playing, the grid card is raised with its ring intact, placeholder covers
+render in shelves and grids, the Platforms grid shows uniform titles and
+"1 game" for DOS, and the detail screen was checked for all three media
+cases (Elite: clip playing beside the title with About and a screenshot to
+the right; a still-only title; Draconian: cover and text only) without the
+page scrolling. **Not yet checked on the real Apple TV:** the lift animation
+under a Siri Remote swipe and the shadow's cost on a full shelf
+(`tvos-ui-learnings.md` §6).
 
 ## App Store submission staged and build 44 sent to external testers (September 16, 2026)
 

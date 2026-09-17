@@ -174,3 +174,39 @@ does this, so every card, hero, and strip that uses it is safe.
 
 The same shape bites anywhere a "fill" image sits in an `HStack`/`VStack`/`ZStack`
 that is supposed to have a fixed size: check the stack, not the image.
+
+## 9. Cards need their own focus style, and the focused card needs `zIndex`
+
+`.buttonStyle(.plain)` is not "no style" on tvOS. A focused plain button is
+lifted onto a white plate, which is right for a text button and wrong for a
+cover: the art loses its colour behind the plate, and a shelf of covers reads
+as a shelf of white slabs with one picture on each. Give cards a
+`ButtonStyle` of their own (`CardFocusStyle`): scale, shadow, and a glow,
+with nothing drawn over the label. `@Environment(\.isFocused)` inside the
+style's body sees the button's focus, the same way the video preview does
+inside the label.
+
+Growing the focused card exposes the second problem: siblings in a
+`LazyHStack`/`LazyVGrid` are drawn in order, so the card after the focused
+one paints over its right or bottom edge. A `zIndex` fixes it, but it has to
+be set on the card where it is a sibling, and a button style only sees the
+label inside. `.raisedWhenFocused()` binds a `@FocusState` to the button and
+sets `zIndex(isFocused ? 1 : 0)`; `zIndex` is not animatable, which is what
+you want — the card must be on top from the first frame of the grow.
+
+A custom style is also the classic way to lose focus on tvOS (a style whose
+body is not focusable, or one that swallows the press). Keep a UI test that
+moves the remote onto a styled card, asserts `hasFocus`, and presses Select
+(`testCardStyledHeroTakesFocusAndActivates`).
+
+## 10. A detail screen is one screen, or its top scrolls away
+
+tvOS keeps the focused control near the vertical centre of a `ScrollView`.
+On the ROM detail screen the only focusable control near the top is Play,
+so a page taller than 1080 pt scrolled the showcase — the clip, the cover,
+the title — off the top the moment the screen appeared with Play focused.
+The fix is layout, not scrolling: budget the screen to fit (showcase 440 pt,
+Play row, then About and the leftover screens in a column *beside* Play
+rather than below it), and keep unfocusable prose short enough that nothing
+worth seeing lives below the fold. If content genuinely needs to scroll,
+give the top something focusable so the user can scroll back to it.

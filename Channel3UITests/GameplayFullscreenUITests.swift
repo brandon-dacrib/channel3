@@ -150,6 +150,29 @@ final class GameplayFullscreenUITests: XCTestCase {
         add(attachment)
     }
 
+    /// The 1.1 card focus style replaces tvOS's plain button plate with a
+    /// custom `ButtonStyle`. A custom style on tvOS is the classic way to lose
+    /// focusability, so this pins the two things that must survive: the Home
+    /// hero — the first card a new user meets — still takes focus from the
+    /// remote, and pressing Select still fires its action.
+    func testCardStyledHeroTakesFocusAndActivates() {
+        continueAfterFailure = false
+        let app = makeApp()
+        app.launch()
+
+        let hero = app.buttons["home-pair-romm"]
+        XCTAssertTrue(hero.waitForExistence(timeout: 10))
+        focus(hero, moving: .right, limit: 6)
+
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "home-hero-focused"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.textFields["channel3-server-address"].waitForExistence(timeout: 10))
+    }
+
     private func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["CHANNEL3_UI_TEST_RESET_SERVER"] = "1"

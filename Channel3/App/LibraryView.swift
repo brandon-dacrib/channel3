@@ -583,8 +583,10 @@ struct LibraryView: View {
                 .padding(.horizontal, 30)
                 .padding(.vertical, 24)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .focusRing(cornerRadius: 26)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardFocusStyle(scale: 1.02))
+            .raisedWhenFocused()
             .accessibilityIdentifier("home-surprise-me")
         }
     }
@@ -633,8 +635,10 @@ struct LibraryView: View {
             }
             .padding(34)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+            .focusRing(cornerRadius: 34)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle(scale: 1.02))
+        .raisedWhenFocused()
         .accessibilityIdentifier("home-pair-romm")
     }
 
@@ -662,9 +666,24 @@ struct LibraryView: View {
         let support = support(for: game)
         return Button { detailGame = game } label: {
             ZStack(alignment: .bottomLeading) {
-                RomMArtwork(path: game.coverPath, cornerRadius: 32)
+                // The backdrop is the cover blurred into a wash of its own
+                // colours, so a portrait box is never stretched into a banner
+                // and the inset cover sits on something that matches it. (A
+                // blurred title screen was tried first; most 8-bit title
+                // screens are black, and the banner went with them.)
+                RomMArtwork(
+                    path: game.coverPath ?? game.media.stillPath,
+                    cornerRadius: 0,
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                    placeholderSeed: game.platformSlug
+                )
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
+                    // Grown before blurring so the softened edge falls outside
+                    // the clip instead of fading to the background inside it.
+                    .scaleEffect(1.15)
+                    .blur(radius: 26)
+                    .overlay(.black.opacity(0.28))
                     .overlay {
                         if support.isPlayable {
                             FocusVideoPreview(path: game.media.videoPath, cornerRadius: 32)
@@ -673,33 +692,50 @@ struct LibraryView: View {
                     .unplayableShading(support.isPlayable)
                     .overlay {
                         LinearGradient(
-                            colors: [.clear, .black.opacity(0.88)],
+                            colors: [.clear, .black.opacity(0.85)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(game.platformName.uppercased())
-                        .font(.caption.bold())
-                        .tracking(2)
-                        .foregroundStyle(.white.opacity(0.82))
-                    Text(game.displayName)
-                        .font(.system(size: 42, weight: .bold, design: .rounded))
-                    if let reason = support.shortReason {
-                        Label(reason, systemImage: "slash.circle")
-                            .font(.headline)
-                            .foregroundStyle(.orange)
-                    } else {
-                        Label("View Game", systemImage: "play.circle.fill")
-                            .font(.headline)
+                HStack(alignment: .bottom, spacing: 30) {
+                    RomMArtwork(
+                        path: game.coverPath,
+                        cornerRadius: 16,
+                        maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                        placeholderTitle: game.displayName,
+                        placeholderSubtitle: game.platformName,
+                        placeholderSeed: game.platformSlug
+                    )
+                    .frame(width: 210, height: 280)
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(game.platformName.uppercased())
+                            .font(.caption.bold())
+                            .tracking(2)
+                            .foregroundStyle(.white.opacity(0.82))
+                        Text(game.displayName)
+                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                            .lineLimit(2)
+                        if let reason = support.shortReason {
+                            Label(reason, systemImage: "slash.circle")
+                                .font(.headline)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Label("View Game", systemImage: "play.circle.fill")
+                                .font(.headline)
+                        }
                     }
+                    .padding(.bottom, 6)
                 }
                 .foregroundStyle(.white)
                 .padding(34)
             }
+            .frame(height: 360)
             .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .focusRing(cornerRadius: 32)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle(scale: 1.02))
+        .raisedWhenFocused()
         .disabled(!support.isPlayable)
         .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
     }
@@ -794,7 +830,7 @@ struct LibraryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
                 if let platform = selectedPlatform {
-                    detailHeader(title: platform.displayName, subtitle: "\(platform.romCount) games") {
+                    detailHeader(title: platform.displayName, subtitle: gameCountLabel(platform.romCount)) {
                         selectedPlatform = nil
                         connection.clearBrowse()
                     }
@@ -830,7 +866,7 @@ struct LibraryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
                 if let collection = selectedCollection {
-                    detailHeader(title: collection.name, subtitle: "\(collection.romCount) games") {
+                    detailHeader(title: collection.name, subtitle: gameCountLabel(collection.romCount)) {
                         selectedCollection = nil
                         connection.clearBrowse()
                     }
@@ -915,8 +951,7 @@ struct LibraryView: View {
     }
 
     private var searchResultSummary: String {
-        let count = visibleSearchResults.count
-        return count == 1 ? "1 game" : "\(count) games"
+        gameCountLabel(visibleSearchResults.count)
     }
 
     @ViewBuilder private var searchPlaceholder: some View {
@@ -1991,25 +2026,60 @@ struct ROMDetailView: View {
 
     private var launchFile: RomMGameFile? { selectedFile ?? candidates.first }
 
-    var body: some View {
-        ScrollView {
-            HStack(alignment: .top, spacing: 48) {
-                RomMArtwork(path: game.coverPath, cornerRadius: 24)
-                    .frame(width: 360, height: 480)
-                    .unplayableShading(support.isPlayable)
+    /// What the showcase panel features beside the cover: the gameplay clip
+    /// when RomM has one and previews are on, else the title screen or first
+    /// screenshot, else nothing — the text then takes the room.
+    private enum FeaturedMedia: Equatable {
+        case video(path: String, poster: String?)
+        case still(path: String)
+        case none
+    }
 
-                VStack(alignment: .leading, spacing: 26) {
-                    header
-                    playArea
-                    filePicker
-                    summary
-                    screens
-                    actions
+    @AppStorage(StorageKey.playVideoPreviews) private var playVideoPreviews = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var featuredMedia: FeaturedMedia {
+        let still = game.media.stillPath
+        if playVideoPreviews, !reduceMotion, let video = game.media.videoPath,
+           connection.resourceURL(path: video) != nil {
+            return .video(path: video, poster: still)
+        }
+        if let still { return .still(path: still) }
+        return .none
+    }
+
+    var body: some View {
+        // Everything is budgeted to fit one 1080p screen. tvOS scrolls a
+        // focused control toward the centre, so a page taller than the
+        // screen slid the showcase off the top the moment Play took focus —
+        // on the one screen whose point is the showcase. About and the
+        // screens sit beside Play rather than below it for that reason.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                showcase
+                HStack(alignment: .top, spacing: 48) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        HStack(alignment: .top, spacing: 18) {
+                            playArea
+                            actions
+                        }
+                        filePicker
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if hasSummary || !remainingScreenPaths.isEmpty {
+                        VStack(alignment: .leading, spacing: 18) {
+                            summary
+                            screens
+                        }
+                        .frame(width: 720, alignment: .leading)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 58)
-            .padding(.vertical, 50)
+            .padding(.top, 40)
+            .padding(.bottom, 30)
         }
         .focusScope(detailScope)
         .task {
@@ -2040,27 +2110,111 @@ struct ROMDetailView: View {
         }
     }
 
+    /// The top of the screen: cover, title block, and — when RomM has media
+    /// for the title — the gameplay clip or a still, all on a wash of the
+    /// cover's own colours. The three columns collapse to two when there is
+    /// no media, so a title with only a cover still fills the panel.
+    private var showcase: some View {
+        ZStack {
+            RomMArtwork(
+                path: game.coverPath ?? game.media.stillPath,
+                cornerRadius: 0,
+                maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                placeholderSeed: game.platformSlug
+            )
+            .scaleEffect(1.15)
+            .blur(radius: 30)
+            .overlay(.black.opacity(0.42))
+
+            HStack(alignment: .center, spacing: 40) {
+                RomMArtwork(
+                    path: game.coverPath,
+                    cornerRadius: 18,
+                    maxPixelSize: ServerConnectionCoordinator.detailArtworkPixelSize,
+                    placeholderTitle: game.displayName,
+                    placeholderSubtitle: game.platformName,
+                    placeholderSeed: game.platformSlug
+                )
+                .frame(width: 270, height: 360)
+                .shadow(color: .black.opacity(0.5), radius: 20, y: 12)
+                .unplayableShading(support.isPlayable)
+
+                header
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                featuredMediaPanel
+            }
+            .padding(40)
+        }
+        .frame(height: 440)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(game.platformName.uppercased())
+                .font(.caption.bold())
+                .tracking(2)
+                .foregroundStyle(.white.opacity(0.8))
+
             Text(game.displayName)
                 .font(.system(size: 46, weight: .bold, design: .rounded))
                 .lineLimit(3)
+                .minimumScaleFactor(0.7)
 
-            HStack(spacing: 10) {
-                Text(game.platformName)
-                if case let .supported(core) = support {
-                    Text("·")
-                    Text("Plays with \(core.displayName)")
-                }
+            if case let .supported(core) = support {
+                Label("Plays with \(core.displayName)", systemImage: "cpu")
+                    .font(.title3)
+                    .foregroundStyle(.white.opacity(0.75))
             }
-            .font(.title3)
-            .foregroundStyle(.secondary)
 
             if let lastPlayed = Self.lastPlayedDescription(game.lastPlayed) {
                 Label(lastPlayed, systemImage: "clock")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
             }
+        }
+        .foregroundStyle(.white)
+    }
+
+    /// The clip plays as soon as the screen opens — this is the one place a
+    /// user has asked to look at a single game — over its title screen as a
+    /// poster, so nothing is black while the stream starts. Both are fitted,
+    /// not filled: a 4:3 clip cropped to a wide panel loses its HUD.
+    @ViewBuilder private var featuredMediaPanel: some View {
+        switch featuredMedia {
+        case let .video(path, poster):
+            ZStack {
+                Color.black.opacity(0.55)
+                if let poster {
+                    RomMArtwork(
+                        path: poster,
+                        cornerRadius: 0,
+                        maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize,
+                        contentMode: .fit
+                    )
+                }
+                FocusVideoPreview(path: path, cornerRadius: 18, autoplay: true, gravity: .resizeAspect)
+            }
+            .frame(width: 600, height: 360)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityHidden(true)
+        case let .still(path):
+            ZStack {
+                Color.black.opacity(0.55)
+                RomMArtwork(
+                    path: path,
+                    cornerRadius: 0,
+                    maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize,
+                    contentMode: .fit
+                )
+            }
+            .frame(width: 600, height: 360)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityHidden(true)
+        case .none:
+            EmptyView()
         }
     }
 
@@ -2191,17 +2345,22 @@ struct ROMDetailView: View {
         }
     }
 
+    private var summaryText: String {
+        (game.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var hasSummary: Bool { !summaryText.isEmpty }
+
     @ViewBuilder private var summary: some View {
-        let text = (game.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty {
+        if hasSummary {
             VStack(alignment: .leading, spacing: 10) {
                 Text("About").font(.headline)
-                Text(text)
+                Text(summaryText)
                     .font(.body)
                     .foregroundStyle(.secondary)
-                    .lineLimit(8)
+                    .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 820, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -2210,8 +2369,20 @@ struct ROMDetailView: View {
     /// 4:3 stills. Decorative and unfocusable: the strip exists so the screen
     /// shows the game and not only its box, and it is simply absent for a
     /// title RomM has no screens for.
+    /// Screens the showcase is not already featuring, at most two.
+    private var remainingScreenPaths: [String] {
+        let featured: String? = {
+            switch featuredMedia {
+            case let .video(_, poster): poster
+            case let .still(path): path
+            case .none: nil
+            }
+        }()
+        return Array(game.media.screenPaths.filter { $0 != featured }.prefix(2))
+    }
+
     @ViewBuilder private var screens: some View {
-        let paths = Array(game.media.screenPaths.prefix(3))
+        let paths = remainingScreenPaths
         if !paths.isEmpty {
             HStack(spacing: 18) {
                 ForEach(paths, id: \.self) { path in
@@ -2220,7 +2391,7 @@ struct ROMDetailView: View {
                         cornerRadius: 14,
                         maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize
                     )
-                    .frame(width: 300, height: 225)
+                    .frame(width: 240, height: 180)
                 }
             }
             .accessibilityHidden(true)
@@ -2298,7 +2469,10 @@ private struct GameCard: View {
                 RomMArtwork(
                     path: game.coverPath,
                     cornerRadius: 18,
-                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                    placeholderTitle: game.displayName,
+                    placeholderSubtitle: game.platformName,
+                    placeholderSeed: game.platformSlug
                 )
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .overlay {
@@ -2306,6 +2480,7 @@ private struct GameCard: View {
                             FocusVideoPreview(path: game.media.videoPath, cornerRadius: 18)
                         }
                     }
+                    .focusRing(cornerRadius: 18)
                     .overlay(alignment: .topTrailing) {
                         if connection.isFavorite(game), support.isPlayable {
                             Image(systemName: "heart.fill")
@@ -2338,7 +2513,8 @@ private struct GameCard: View {
                     .lineLimit(1)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle())
+        .raisedWhenFocused()
         .disabled(!support.isPlayable)
         .contextMenu { if support.isPlayable { GameActionMenu(game: game) } }
         .accessibilityLabel(
@@ -2369,11 +2545,13 @@ private struct PlatformCard: View {
                         }
                     }
 
+                // Two reserved lines at one size: "DOS" and "Nintendo
+                // Entertainment System" must read as the same kind of card,
+                // not one huge and one shrunk to a caption.
                 Text(platform.displayName)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.30)
-                    .allowsTightening(true)
+                    .font(.system(size: 26, weight: .semibold))
+                    .lineLimit(2, reservesSpace: true)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
                     .opacity(support.isPlayable ? 1 : 0.55)
 
@@ -2384,7 +2562,7 @@ private struct PlatformCard: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                 } else {
-                    Text("\(platform.romCount) games")
+                    Text(gameCountLabel(platform.romCount))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -2398,12 +2576,14 @@ private struct PlatformCard: View {
                 .white.opacity(support.isPlayable ? 0.075 : 0.03),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
+            .focusRing(cornerRadius: 24)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle(scale: 1.06))
+        .raisedWhenFocused()
         .disabled(!support.isPlayable)
         .accessibilityLabel(
             support.isPlayable
-                ? Text("\(platform.displayName), \(platform.romCount) games")
+                ? Text("\(platform.displayName), \(gameCountLabel(platform.romCount))")
                 : Text("\(platform.displayName), unavailable. \(support.shortReason ?? "")")
         )
     }
@@ -2478,7 +2658,8 @@ private struct CollectionCard: View {
                 RomMArtwork(
                     path: collection.coverPath ?? collection.coverPaths.first,
                     cornerRadius: 24,
-                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize
+                    maxPixelSize: ServerConnectionCoordinator.cardArtworkPixelSize,
+                    placeholderSeed: collection.name
                 )
                     .frame(height: 190)
                     .overlay {
@@ -2486,13 +2667,15 @@ private struct CollectionCard: View {
                     }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(collection.name).font(.title3.bold()).lineLimit(1)
-                    Text("\(collection.romCount) games").font(.subheadline).foregroundStyle(.secondary)
+                    Text(gameCountLabel(collection.romCount)).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(20)
             }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .focusRing(cornerRadius: 24)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle(scale: 1.06))
+        .raisedWhenFocused()
     }
 }
 
@@ -2520,8 +2703,10 @@ private struct SettingsRow: View {
             }
             .padding(22)
             .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .focusRing(cornerRadius: 24)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardFocusStyle(scale: 1.03))
+        .raisedWhenFocused()
     }
 }
 
@@ -2533,16 +2718,49 @@ private struct RomMArtwork: View {
     /// pass the card size so a page of them decodes and caches at a fraction of
     /// what the full-screen detail art needs.
     var maxPixelSize = ServerConnectionCoordinator.detailArtworkPixelSize
+    /// When set, a title with no art gets a ``GeneratedCover`` carrying this
+    /// text instead of the bare gradient and glyph.
+    var placeholderTitle: String?
+    var placeholderSubtitle: String?
+    /// Tints the placeholder; the platform slug, so a system's unscraped
+    /// titles share a colour. Also used when only the gradient is wanted.
+    var placeholderSeed = ""
+    /// `.fill` crops to the frame, which every card wants; `.fit` letterboxes
+    /// inside it for a screenshot or title screen whose whole picture matters.
+    var contentMode: ContentMode = .fill
     @State private var image: UIImage?
+    /// True once the load has answered, so the generated cover is shown for a
+    /// title that has no art rather than flashed under one that is arriving.
+    @State private var hasResolved = false
+
+    private var hue: Double { PlaceholderTint.hue(for: placeholderSeed) }
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [BrandPalette.accent.opacity(0.32), BrandPalette.accentDeep.opacity(0.12)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            if image == nil {
+            if contentMode == .fit {
+                // Takes the proposed size like the gradients do, so the clip
+                // below still clips to the caller's frame; the letterbox
+                // shows whatever the caller put behind.
+                Color.clear
+            } else if placeholderSeed.isEmpty {
+                LinearGradient(
+                    colors: [BrandPalette.accent.opacity(0.32), BrandPalette.accentDeep.opacity(0.12)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(hue: hue, saturation: 0.55, brightness: 0.62),
+                        Color(hue: hue, saturation: 0.65, brightness: 0.22),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+            if image == nil, let placeholderTitle, path == nil || hasResolved {
+                GeneratedCover(title: placeholderTitle, subtitle: placeholderSubtitle, seed: placeholderSeed)
+            } else if image == nil, placeholderTitle == nil {
                 Image(systemName: "gamecontroller.fill")
                     .font(.system(size: 52))
                     .foregroundStyle(.white.opacity(0.4))
@@ -2557,12 +2775,16 @@ private struct RomMArtwork: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: contentMode)
             }
         }
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: path) { image = await connection.artwork(path: path, maxPixelSize: maxPixelSize) }
+        .task(id: path) {
+            hasResolved = false
+            image = await connection.artwork(path: path, maxPixelSize: maxPixelSize)
+            hasResolved = true
+        }
     }
 }
 
@@ -2578,6 +2800,10 @@ private struct RomMArtwork: View {
 private struct FocusVideoPreview: View {
     let path: String?
     let cornerRadius: CGFloat
+    /// Plays without waiting for focus — for the detail screen, where the
+    /// user has already chosen this one title. The focus delay is skipped.
+    var autoplay = false
+    var gravity: AVLayerVideoGravity = .resizeAspectFill
 
     /// Long enough that scanning past a card never starts a stream, short
     /// enough that resting on one feels like the clip was waiting. Matches
@@ -2599,7 +2825,7 @@ private struct FocusVideoPreview: View {
     var body: some View {
         ZStack {
             if let player {
-                PlayerLayerView(player: player) { ready in
+                PlayerLayerView(player: player, gravity: gravity) { ready in
                     if ready { isPresenting = true }
                 }
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -2611,13 +2837,15 @@ private struct FocusVideoPreview: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .animation(.easeInOut(duration: 0.35), value: isPresenting)
-        .task(id: isFocused && isEnabled) {
-            guard isFocused, isEnabled, let url = connection.resourceURL(path: path) else {
+        .task(id: (isFocused || autoplay) && isEnabled) {
+            guard isFocused || autoplay, isEnabled, let url = connection.resourceURL(path: path) else {
                 stop()
                 return
             }
-            try? await Task.sleep(for: Self.focusDelay)
-            guard !Task.isCancelled else { return }
+            if !autoplay {
+                try? await Task.sleep(for: Self.focusDelay)
+                guard !Task.isCancelled else { return }
+            }
             start(url)
         }
         .onDisappear(perform: stop)
@@ -2654,11 +2882,12 @@ private struct FocusVideoPreview: View {
 /// `timeControlStatus` turns to playing before a frame has been decoded.
 private struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var gravity: AVLayerVideoGravity = .resizeAspectFill
     let onReadyForDisplay: (Bool) -> Void
 
     func makeUIView(context: Context) -> PlayerLayerHostView {
         let view = PlayerLayerHostView()
-        view.playerLayer.videoGravity = .resizeAspectFill
+        view.playerLayer.videoGravity = gravity
         view.playerLayer.player = player
         context.coordinator.observe(view.playerLayer)
         return view

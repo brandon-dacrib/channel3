@@ -38,3 +38,6 @@ Packages/**/.swiftpm/xcode/xcuserdata/
 *.rom
 __pycache__/
 *.pyc
+
+# Local AI-assistant session settings.
+.claude/

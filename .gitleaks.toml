@@ -6,6 +6,9 @@ useDefault = true
 [[allowlists]]
 description = "Synthetic libretro option key, not an API credential"
 condition = "AND"
-paths = ['''^Packages/Channel3Shared/Sources/TestCoreC/TestLibretroCore\.c$''']
+paths = [
+  '''^Packages/Channel3Shared/Sources/TestCoreC/TestLibretroCore\.c$''',
+  '''^Packages/Romm5Shared/Sources/TestCoreC/TestLibretroCore\.c$''',
+]
 regexTarget = "secret"
-regexes = ['''^channel3_test_undeclared$''']
+regexes = ['''^(channel3|romm5)_test_undeclared$''']

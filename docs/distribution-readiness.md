@@ -115,3 +115,28 @@ recipes work against the included shallow snapshots. Xcode still resolves its
 pinned SDK through SwiftPM; the same SDK source is also included under
 `.source-dependencies/aptabase-swift` for inspection and source completeness.
 The archive contains no ROMs added by this project, signing keys, or build output.
+
+## September 17, 2026 publication pass
+
+- Tagged **`v1.0`** (version 1.0, build 44 — the build submitted to App Review on
+  September 16). The tag marks the source state prepared for the public
+  repository; it is not a statement that the binary gates above are cleared.
+- Removed the live App Review server password from `README.md`,
+  `APPLE-TESTING.md`, and the submission pack. The authoritative copy is the
+  `reviewer-password` key of the `romm-review-secrets` Kubernetes Secret. **The
+  password is still in Git history** (commits from September 16–17). Rotate it
+  before the repository becomes public — but only after App Review closes,
+  because the review notes in App Store Connect carry the current value and a
+  rotation invalidates them. Rotating makes the historical copy harmless without
+  rewriting history.
+- Removed the maintainer's phone number from `release-workflow.md` and
+  `current-status.md` (also still in history; the personal-metadata review in
+  gate 1 covers it).
+- Re-ran gitleaks over all 137 commits: the only findings were that password and
+  the synthetic `channel3_test_undeclared` key at its pre-rename
+  `Packages/Romm5Shared/...` path. The allowlist now covers both paths and both
+  names (`romm5_`/`channel3_`) of the synthetic key; the password is deliberately not allowlisted.
+- Re-ran `Scripts/check-public-source-pins.py`: all 26 pins are anonymously
+  reachable.
+- The README now carries complete local build instructions (Xcode and command
+  line, cores, tests, real-device runs, and signing for contributors).

@@ -47,7 +47,7 @@
 >   [`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §2.
 > - **EU Digital Services Act trader status.** The account was briefly recorded as
 >   a **non-trader** by mistake. The trader form was then completed with the
->   account address, `+1 646-215-1686`, and `support@channel3.games` (forwarded by
+>   account address, the maintainer's phone number, and `support@channel3.games` (forwarded by
 >   Cloudflare Email Routing), and the email code verified. The Account Holder
 >   uploaded the requested name identification documents the same day; Apple's
 >   verification of them is pending.

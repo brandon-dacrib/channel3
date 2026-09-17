@@ -456,7 +456,7 @@ Channel 3 has no in-app username/password. It pairs with a RomM server by device
 
 Server address: channel3-review.longhair-tet.ts.net
 Username: appreview
-Password: F3fAGufdqA6jQh9Ye9l3
+Password: [the reviewer password from the romm-review-secrets Kubernetes Secret]
 (Same credentials as the Sign-In Information fields.)
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.

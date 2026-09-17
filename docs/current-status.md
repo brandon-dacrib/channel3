@@ -19,7 +19,7 @@ completed for a 1.0 submission and build 44 was pushed toward external testers:
   `https://testflight.apple.com/join/BJQVZdAJ`.
 - **Version 1.0 (tvOS).** Build 44 attached (the layered App Store icon and
   Home Screen icon now show in the record header). App Review contact set to
-  the maintainer (`brandon@price.consulting`, `+1 646-215-1686`), "Sign-in
+  the maintainer (`brandon@price.consulting` and phone number), "Sign-in
   required" left **unchecked** for now, review notes entered from
   `legal/app-store-submission-pack.md` §10 with a placeholder REVIEW ACCESS
   section, and release set to **automatic after approval**.

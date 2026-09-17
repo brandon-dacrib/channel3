@@ -17,7 +17,8 @@ review server. A dedicated review server is running for you:
 Server address:  channel3-review.longhair-tet.ts.net
                  (https://channel3-review.longhair-tet.ts.net)
 Username:        appreview
-Password:        F3fAGufdqA6jQh9Ye9l3
+Password:        (see the reviewer-password key in the romm-review-secrets
+                  Kubernetes Secret; never committed to this repository)
 
 Pairing steps
 1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen,
@@ -108,6 +109,8 @@ or `Aardvark` on Atari 2600.
 
 ## Where the same information lives
 
-- `README.md`, "App Review server": the status table and password.
+- `README.md`, "App Review server": the status table. The password itself is
+  only in the `reviewer-password` key of the `romm-review-secrets` Kubernetes
+  Secret; it is never committed to this repository.
 - `docs/legal/app-store-submission-pack.md` §9–10: the requirement and the
   review-notes draft whose `REVIEW ACCESS` placeholder the block above fills.

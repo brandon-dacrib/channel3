@@ -1,8 +1,8 @@
 # Contributing to Channel 3
 
-Channel 3 is an independent RomM client and an experimental tvOS emulator frontend.
-The iOS/iPadOS target is currently a shell. Start with README.md and
-docs/current-status.md for supported behavior and qualification limits.
+Channel 3 is an independent RomM client and a tvOS emulator frontend. Apple TV
+is the only supported platform. Start with README.md and docs/current-status.md
+for supported behavior and qualification limits.
 
 ## Development
 

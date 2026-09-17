@@ -345,6 +345,62 @@ final class ROMDetailSelectionTests: XCTestCase {
         XCTAssertTrue(playableGames(games, in: Bundle(for: ROMDetailSelectionTests.self)).isEmpty)
     }
 
+    // MARK: - Firmware from RomM
+
+    private func platform(_ slug: String, id: Int = 1, firmware: [(id: Int, name: String, missing: Bool)] = []) throws -> RomMPlatform {
+        let rows = firmware.map {
+            """
+            {"id":\($0.id),"platform_id":\(id),"file_name":"\($0.name)","file_size_bytes":100,"missing_from_fs":\($0.missing)}
+            """
+        }.joined(separator: ",")
+        return try JSONDecoder().decode(RomMPlatform.self, from: Data("""
+        {"id":\(id),"slug":"\(slug)","name":"\(slug)","rom_count":1,"firmware":[\(rows)]}
+        """.utf8))
+    }
+
+    /// A BIOS-dependent core is playable exactly when RomM holds the firmware
+    /// it looks for: a system that works in RomM's player works here.
+    func testBIOSPlatformIsPlayableWhenRomMHoldsTheFirmware() throws {
+        XCTAssertEqual(
+            platformSupport(for: try platform("saturn")),
+            .requiresBIOS(.mednafenSaturn)
+        )
+        XCTAssertEqual(
+            platformSupport(for: try platform("saturn", firmware: [(31, "SEGA_101.BIN", false)])),
+            .supported(.mednafenSaturn)
+        )
+        // A file RomM lists but has lost from disk does not count, and neither
+        // does an unrelated upload.
+        XCTAssertEqual(
+            platformSupport(for: try platform("saturn", firmware: [(31, "sega_101.bin", true), (32, "readme.txt", false)])),
+            .requiresBIOS(.mednafenSaturn)
+        )
+        XCTAssertEqual(
+            platformSupport(for: try platform("colecovision", firmware: [(40, "coleco.rom", false)])),
+            .supported(.gearColeco)
+        )
+        XCTAssertEqual(
+            platformSupport(for: try platform("pc-fx", firmware: [(41, "pcfx.rom", false)])),
+            .supported(.mednafenPcfx)
+        )
+    }
+
+    func testGamesOnBIOSPlatformsAreShownOnceRomMHoldsTheFirmware() throws {
+        let saturnGame = try JSONDecoder().decode(RomMGame.self, from: Data("""
+        {"id":7,"name":"Nights","fs_name_no_tags":"nights","platform_slug":"saturn",
+         "platform_display_name":"Sega Saturn","created_at":"2026-01-01T00:00:00Z","files":[]}
+        """.utf8))
+
+        // Platforms not loaded yet, or loaded without firmware: hidden.
+        XCTAssertTrue(playableGames([saturnGame]).isEmpty)
+        XCTAssertTrue(playableGames([saturnGame], platforms: [try platform("saturn", id: 9)]).isEmpty)
+        XCTAssertEqual(platformSupport(forGame: saturnGame, platforms: []), .requiresBIOS(.mednafenSaturn))
+
+        let withFirmware = try platform("saturn", id: 9, firmware: [(31, "sega_101.bin", false)])
+        XCTAssertEqual(playableGames([saturnGame], platforms: [withFirmware]).map(\.id), [7])
+        XCTAssertEqual(platformSupport(forGame: saturnGame, platforms: [withFirmware]), .supported(.mednafenSaturn))
+    }
+
     // MARK: - Last played
 
     func testLastPlayedReadsBothTimestampShapesRomMSends() {

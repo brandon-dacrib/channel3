@@ -872,6 +872,72 @@ final class ServerConnectionCoordinator: ObservableObject {
         )
     }
 
+    /// Stages the firmware a BIOS-dependent core needs into a per-platform
+    /// system directory, downloading it from RomM, and returns that directory;
+    /// `nil` for cores that need no external firmware. RomM's platform payload
+    /// names the uploaded files, so a system that works in RomM's own player
+    /// has exactly what the core looks for (`requiredBIOSFileNames`).
+    ///
+    /// Files are kept under Caches like the ROM cache: the OS may purge them,
+    /// and a missing file is simply downloaded again. Any one matching file is
+    /// enough — Beetle Saturn accepts either regional BIOS, Gearcoleco either
+    /// name — but every match RomM holds is staged so region selection stays
+    /// with the core.
+    func stagedFirmwareDirectory(for core: BundledLibretroCore, game: RomMGame) async throws -> URL? {
+        guard core.requiresExternalBIOS else { return nil }
+        guard let session, let origin = sessionOrigin else {
+            throw RomMAPIError.network("Pair this Apple TV to launch games.")
+        }
+        guard let platform = platforms.first(where: { $0.slug == game.platformSlug })
+            ?? platforms.first(where: { $0.fsSlug == game.platformSlug }) else {
+            throw RomMAPIError.network("\(game.platformName) is not in the server's platform list yet.")
+        }
+        let firmware = platform.firmware(matching: core.requiredBIOSFileNames)
+        guard !firmware.isEmpty else {
+            throw RomMAPIError.network(
+                "\(core.displayName) needs \(core.requiredBIOSFileNames.joined(separator: " or ")) " +
+                "uploaded to RomM's firmware for \(platform.displayName)."
+            )
+        }
+
+        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: "Firmware", directoryHint: .isDirectory)
+            .appending(path: "\(platform.id)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        for file in firmware {
+            let safeName = file.fileName.replacingOccurrences(of: "/", with: "-")
+            let localURL = directory.appending(path: safeName, directoryHint: .notDirectory)
+            if let size = try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? Int,
+               size == file.fileSizeBytes || file.fileSizeBytes == 0 {
+                continue
+            }
+            let partialURL = directory.appending(path: "\(safeName).partial", directoryHint: .notDirectory)
+            try? FileManager.default.removeItem(at: partialURL)
+            do {
+                try await libraryService.downloadFirmware(
+                    origin: origin,
+                    accessToken: session.accessToken,
+                    firmware: file,
+                    to: partialURL
+                )
+            } catch RomMAPIError.httpStatus(403, _) {
+                try? FileManager.default.removeItem(at: partialURL)
+                // Paired before `firmware.read` was requested; the token cannot
+                // read firmware until the device is paired again.
+                throw RomMAPIError.network(
+                    "RomM refused the BIOS download. Pair this Apple TV again so it can read firmware from RomM."
+                )
+            } catch {
+                try? FileManager.default.removeItem(at: partialURL)
+                throw error
+            }
+            try? FileManager.default.removeItem(at: localURL)
+            try FileManager.default.moveItem(at: partialURL, to: localURL)
+        }
+        return directory
+    }
+
     /// RomM serves whatever was uploaded, so a "ROM" is often a ZIP. Cores load
     /// the bytes they are given and have no unarchiver, so an archive has to be
     /// expanded here — except for the cores whose content *is* an archive.

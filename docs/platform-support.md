@@ -1,6 +1,6 @@
 # Platform support matrix
 
-**Updated:** September 16, 2026 (build 43)
+**Updated:** September 16, 2026 (build 44)
 
 This is the one place that answers "does Channel 3 play platform X, and if not,
 why not?" It is derived from three sources that must agree:
@@ -39,7 +39,7 @@ which can be handed a game the filter never saw:
 | --- | --- |
 | Supported | A bundled, licensed core is mapped; the game launches. **Shown.** |
 | Core not in this build | RomM's catalogue names a core, but it is deliberately not bundled (see the unsupported table). Hidden. |
-| Needs BIOS files | The core ships but cannot boot without console firmware Channel 3 does not distribute. Hidden. |
+| Needs BIOS files | The core ships but the user has not uploaded its firmware to RomM. Hidden until they do (see "Supported when the BIOS is in RomM"). |
 | No bundled core | Nothing is mapped for this slug: RomM's catalogue has no core (ScummVM), or the only core would need firmware (see "Unmapped on purpose"). Hidden. |
 
 ## Supported platforms
@@ -77,17 +77,28 @@ Tier 2 means the core loads and initialises on device but no real game has been 
 Cores with a built-in replacement for console firmware (melonDS, PCSX-ReARMed, PUAE,
 VICE) stay playable with reduced compatibility rather than being blocked.
 
-## Bundled but blocked: needs BIOS files
+## Supported when the BIOS is in RomM
 
-The core ships, loads, and initialises, but cannot boot a game without firmware
-Channel 3 neither distributes nor lets the user supply. `PlatformSupport.requiresBIOS`
-refuses the launch so the platform does not look playable and then render black.
+These cores ship, but cannot boot without console firmware Channel 3 does not
+distribute. Since build 44 they are playable **when the user has uploaded the
+firmware to RomM** (Platform → Firmware in RomM's web UI; RomM keeps it under
+`library/bios/<platform>/`). RomM's platform payload lists the uploaded files,
+`platformSupport(for:)` treats a matching upload as `.supported`, and the launch
+path downloads the files from `GET /api/firmware/{id}/content/{file_name}` — the
+same endpoint RomM's own web player uses — into a per-platform system directory
+before starting the core. The rule is therefore exactly "if it works in RomM, it
+works here". Without the upload the platform stays hidden.
 
-| Platform | RomM slug(s) | Core | Firmware it needs |
+| Platform | RomM slug(s) | Core | Firmware RomM must hold (any one) |
 | --- | --- | --- | --- |
 | ColecoVision | `colecovision` | Gearcoleco (GPL-3.0-only) | `colecovision.rom` or `coleco.rom` |
 | Sega Saturn | `saturn` | Beetle Saturn (GPL-2.0-or-later) | `sega_101.bin` or `mpr-17933.bin` |
 | PC-FX | `pc-fx` | Beetle PC-FX (GPL-2.0-or-later) | `pcfx.rom` |
+
+File names are matched case-insensitively; a row RomM reports as missing from
+disk does not count. Reading the files needs the `firmware.read` scope, which the
+app requests at pairing from build 44 on. A device paired earlier gets a 403 on
+the download and is told to pair again.
 
 ## Not supported: core deliberately not bundled
 
@@ -115,10 +126,10 @@ These slugs resolve to nothing, so the card reads "No bundled core".
 | Platform | RomM slug(s) | Why it is unmapped |
 | --- | --- | --- |
 | ScummVM | `scummvm` | **Not in RomM's EmulatorJS catalogue.** RomM has no web-player core for it, so per the layering rules it is out of scope. The libretro ScummVM core has never been evaluated for licensing or the tvOS build, and ScummVM titles are directories of data files rather than a single ROM, which the launch path does not model. |
-| Famicom Disk System | `fds` | **Firmware.** FCEUmm would run it but needs `disksys.rom`. The BIOS gate is per core, and FCEUmm must stay playable for NES, so the platform is left unmapped instead. |
-| TurboGrafx-CD | `turbografx-cd` | **Firmware.** Beetle PCE Fast needs `syscard3.pce`; same per-core gate reasoning as FDS. |
-| Amiga CD32 | `amiga-cd32` | **Firmware.** Needs the CD32 extended ROM, which PUAE's embedded AROS does not cover. |
-| Nintendo DSi | `nintendo-dsi`, `nintendo-dsi-xl` | **Firmware.** melonDS's FreeBIOS has no DSi mode; DSi titles need the real DSi firmware and NAND. |
+| Famicom Disk System | `fds` | **Firmware, not yet wired.** FCEUmm would run it but needs `disksys.rom`. The BIOS gate is per core, and FCEUmm must stay playable for NES, so the platform is left unmapped. Now that firmware is staged from RomM (build 44), a per-platform firmware requirement would make this supportable. |
+| TurboGrafx-CD | `turbografx-cd` | **Firmware, not yet wired.** Beetle PCE Fast needs `syscard3.pce`; same per-core gate reasoning as FDS. |
+| Amiga CD32 | `amiga-cd32` | **Firmware, not yet wired.** Needs the CD32 extended ROM, which PUAE's embedded AROS does not cover. |
+| Nintendo DSi | `nintendo-dsi`, `nintendo-dsi-xl` | **Firmware, not yet wired.** melonDS's FreeBIOS has no DSi mode; DSi titles need the real DSi firmware and NAND. |
 | Amstrad CPC, Commodore Plus/4, PET, 128, VIC-20, ZX Spectrum, Philips CD-i, Nintendo 3DS, Intellivision | `acpc`, `c-plus-4`, `cpet`, `c128`, `commmodore-128`, `vic-20`, `zxs`, `philips-cd-i`, `3ds`, `intellivision` | **Never evaluated.** RomM maps these to cores (cap32, the VICE variants, fuse, same_cdi, azahar, freeintv) that Channel 3 has not licensed, built, or qualified. Each would need a `license.md` row, a pinned submodule, a build-table entry, and on-device qualification. |
 | Anything else | — | Not in RomM's catalogue. |
 

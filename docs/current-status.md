@@ -4,6 +4,35 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## BIOS platforms play when the firmware is in RomM — build 44 (September 16, 2026)
+
+The maintainer's rule for Sega Saturn, PC-FX, and ColecoVision: if the system
+works in RomM, the user has already uploaded its BIOS there, so Channel 3
+should use it rather than refuse. RomM's platform payload already lists the
+uploaded firmware, and its web player reads the files from
+`GET /api/firmware/{id}/content/{file_name}`.
+
+**What changed.** `RomMPlatform` decodes `firmware` (`RomMFirmware`: id,
+platform, file name, size, missing-from-disk flag) and answers
+`firmware(matching:)` for a core's `requiredBIOSFileNames`, case-insensitively
+and ignoring rows RomM has lost from disk. `platformSupport(for:)` upgrades
+`.requiresBIOS` to `.supported` when a match exists, and a new
+`platformSupport(forGame:platforms:)` lets games — which carry only a slug —
+be judged with the platform list; every card, hero, shelf, and the detail
+screen use it. At launch, `stagedFirmwareDirectory(for:game:)` downloads each
+matching file into `Caches/Firmware/<platform id>/` (skipping files already
+present at RomM's reported size) and hands that directory to the core as its
+system directory. Pairing now requests `firmware.read`; a device paired before
+build 44 gets a 403 on the download and is told to pair again. Without an
+upload the platform stays hidden, as build 43 decided.
+
+Firmware is never bundled, never sideloaded, and never treated as a ROM: it is
+fetched from the user's own server exactly as the ROM is. FDS, TurboGrafx-CD,
+Amiga CD32, and DSi stay unmapped — their firmware need is per platform, not
+per core, which this change does not model yet.
+
+**Verification** — see the build 44 entry under "Verification performed".
+
 ## Unplayable systems are hidden, not shaded — build 43 (September 16, 2026)
 
 Following the build 42 slug audit, the maintainer decided that a system Channel 3
@@ -796,8 +825,9 @@ hardware.
   build/embed/runtime path; bsnes, BlastEm, and Gearsystem replace their supported systems.
   The per-platform matrix, with RomM's slugs and the reason behind each unsupported
   platform, is [`platform-support.md`](platform-support.md).
-- Platforms blocked on firmware Channel 3 does not distribute (ColecoVision, Sega Saturn,
-  PC-FX) are shaded with "Needs BIOS files" rather than launching into a black screen.
+- Platforms whose core needs firmware (ColecoVision, Sega Saturn, PC-FX) play when the
+  user has uploaded the BIOS to RomM — the launch path stages it from the server
+  (build 44) — and are hidden from the library otherwise (build 43).
   See the core verification tiers below for what each core actually needs, and note
   that bundling a core proves far less than the platform list implies.
 - The libretro host now registers the single-sample audio callback (forwarding into
@@ -885,6 +915,25 @@ submodule). Their game compatibility is reduced, which belongs in user-facing co
 rather than a launch block.
 
 ## Verification performed
+
+### Firmware from RomM, build 44 (September 16, 2026)
+
+- `swift test --package-path Packages/Channel3Shared`: 90 XCTest and 32 Swift
+  Testing tests pass, including the new
+  `testDecodesUploadedFirmwareFromThePlatformPayload`,
+  `testDownloadsFirmwareFromRomMsContentEndpoint` (escaped single path
+  component, bearer header), and the `firmware.read` scope assertion.
+- tvOS simulator Debug build succeeds; `Channel3Tests` `BundledCoreSmokeTests`,
+  `ROMPreparationTests`, `ROMDetailSelectionTests`, `LibrarySearchTests`, and
+  `AnalyticsPrivacyTests` pass, including the new
+  `testBIOSPlatformIsPlayableWhenRomMHoldsTheFirmware` (Saturn, ColecoVision,
+  PC-FX; a missing-from-disk row and an unrelated upload do not count) and
+  `testGamesOnBIOSPlatformsAreShownOnceRomMHoldsTheFirmware`.
+- **Not verified against real content.** The paired server holds no firmware
+  and no Saturn, PC-FX, or ColecoVision ROM, so the download-and-boot path has
+  not run end to end. Uploading a BIOS and one game to RomM, then launching on
+  the Apple TV, is the qualification step. Existing test devices must re-pair
+  to obtain `firmware.read`.
 
 ### Library hides unplayable systems, build 43 (September 16, 2026)
 

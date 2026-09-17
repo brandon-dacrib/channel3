@@ -11,6 +11,9 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("collections.write"))
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.read"))
         XCTAssertTrue(RomMGameplayClientScopes.requested.contains("devices.write"))
+        // Console firmware uploaded to RomM; without it the BIOS content
+        // endpoint answers 403 and Saturn/PC-FX/ColecoVision cannot boot.
+        XCTAssertTrue(RomMGameplayClientScopes.requested.contains("firmware.read"))
     }
 
     func testUploadsACompletePlaySessionForThePairedDevice() async throws {
@@ -328,6 +331,67 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(platforms.first?.displayName, "Super Nintendo")
         XCTAssertEqual(platforms.first?.fsSlug, "super-nintendo")
         XCTAssertEqual(platforms.first?.logoPath, "/assets/platforms/snes/logo.png")
+    }
+
+    /// RomM's platform payload carries the firmware uploaded for it, which is
+    /// how a BIOS-dependent core learns it can boot without a second request.
+    func testDecodesUploadedFirmwareFromThePlatformPayload() async throws {
+        let transport = StubTransport(statusCode: 200, body: """
+        [{
+          "id":9,
+          "slug":"saturn",
+          "name":"Sega Saturn",
+          "rom_count":2,
+          "firmware":[
+            {"id":31,"platform_id":9,"file_name":"sega_101.bin","file_size_bytes":524288,"missing_from_fs":false},
+            {"id":32,"platform_id":9,"file_name":"MPR-17933.BIN","file_size_bytes":524288,"missing_from_fs":true},
+            {"id":33,"platform_id":9,"file_name":"notes.txt","file_size_bytes":12,"missing_from_fs":false}
+          ]
+        },{
+          "id":10,
+          "slug":"gb",
+          "name":"Game Boy",
+          "rom_count":5
+        }]
+        """)
+        let client = RomMServerClient(transport: transport)
+
+        let platforms = try await client.platforms(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token"
+        )
+
+        XCTAssertEqual(platforms[0].firmware.count, 3)
+        // Case-insensitive on the name; a row RomM reports as missing from
+        // disk cannot be downloaded so it does not count.
+        XCTAssertEqual(
+            platforms[0].firmware(matching: ["sega_101.bin", "mpr-17933.bin"]).map(\.id),
+            [31]
+        )
+        XCTAssertEqual(platforms[1].firmware, [])
+    }
+
+    func testDownloadsFirmwareFromRomMsContentEndpoint() async throws {
+        let transport = StubTransport(statusCode: 200, body: "bios-data")
+        let client = RomMServerClient(transport: transport)
+        let destination = FileManager.default.temporaryDirectory
+            .appending(path: "firmware-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        try await client.downloadFirmware(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            firmware: RomMFirmware(id: 31, platformID: 9, fileName: "sega 101/x.bin"),
+            to: destination
+        )
+
+        XCTAssertEqual(try Data(contentsOf: destination), Data("bios-data".utf8))
+        let request = await transport.lastRequest
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/api/firmware/31/content/sega%20101%2Fx.bin"
+        )
     }
 
     func testDownloadsAnAbsolutePlatformLogoFromTheAPIValue() async throws {

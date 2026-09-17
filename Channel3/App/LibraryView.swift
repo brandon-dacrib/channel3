@@ -369,7 +369,7 @@ struct LibraryView: View {
                 .navigationDestination(item: $detailGame) { game in
                     ROMDetailView(
                         game: game,
-                        support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                        support: support(for: game)
                     ) { core, romURL in
                         activeGame = GameLaunch(game: game, core: core, romURL: romURL)
                     }
@@ -531,14 +531,14 @@ struct LibraryView: View {
                     onboardingHero
                 } else {
                     libraryStatus
-                    if let featured = playableGames(connection.continuePlaying).first
-                        ?? playableGames(connection.recentlyAdded).first {
+                    if let featured = playable(connection.continuePlaying).first
+                        ?? playable(connection.recentlyAdded).first {
                         featuredHero(featured)
                     }
                     surpriseMeButton
-                    gameShelf("Continue Playing", games: playableGames(connection.continuePlaying))
-                    gameShelf("Recently Added", games: playableGames(connection.recentlyAdded))
-                    gameShelf("Favorites", games: playableGames(connection.favorites))
+                    gameShelf("Continue Playing", games: playable(connection.continuePlaying))
+                    gameShelf("Recently Added", games: playable(connection.recentlyAdded))
+                    gameShelf("Favorites", games: playable(connection.favorites))
                     platformShelf
                     collectionShelf
                 }
@@ -659,7 +659,7 @@ struct LibraryView: View {
     }
 
     private func featuredHero(_ game: RomMGame) -> some View {
-        let support = platformSupport(forRomMPlatformSlug: game.platformSlug)
+        let support = support(for: game)
         return Button { detailGame = game } label: {
             ZStack(alignment: .bottomLeading) {
                 RomMArtwork(path: game.coverPath, cornerRadius: 32)
@@ -714,7 +714,7 @@ struct LibraryView: View {
                         ForEach(games) { game in
                             GameCard(
                                 game: game,
-                                support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                                support: support(for: game)
                             ) { detailGame = game }
                                 .frame(width: 235)
                         }
@@ -729,6 +729,16 @@ struct LibraryView: View {
     /// Only platforms this build can play; see `playablePlatforms(_:)`.
     private var visiblePlatforms: [RomMPlatform] {
         playablePlatforms(connection.platforms)
+    }
+
+    /// Only games this build can play, judged with the server's platform list
+    /// so firmware uploaded to RomM counts; see `playableGames(_:platforms:)`.
+    private func playable(_ games: [RomMGame]) -> [RomMGame] {
+        playableGames(games, platforms: connection.platforms)
+    }
+
+    private func support(for game: RomMGame) -> PlatformSupport {
+        platformSupport(forGame: game, platforms: connection.platforms)
     }
 
     @ViewBuilder
@@ -884,7 +894,7 @@ struct LibraryView: View {
     }
 
     private var visibleSearchResults: [RomMGame] {
-        playableGames(connection.searchResults)
+        playable(connection.searchResults)
     }
 
     private var searchResultsArea: some View {
@@ -997,7 +1007,7 @@ struct LibraryView: View {
             ForEach(games) { game in
                 GameCard(
                     game: game,
-                    support: platformSupport(forRomMPlatformSlug: game.platformSlug)
+                    support: support(for: game)
                 ) { detailGame = game }
             }
         }
@@ -1005,8 +1015,8 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func browseContent(hero: RomMGame? = nil, retry: @escaping () -> Void) -> some View {
-        let results = playableGames(connection.browseResults)
-        let hero = hero.flatMap { playableGames([$0]).first }
+        let results = playable(connection.browseResults)
+        let hero = hero.flatMap { playable([$0]).first }
         switch libraryBrowsePresentation(
             state: connection.browseState,
             hasResults: !results.isEmpty
@@ -1157,12 +1167,37 @@ public func platformSupport(
     in bundle: Bundle = .main
 ) -> PlatformSupport {
     let bySlug = platformSupport(forRomMPlatformSlug: platform.slug, in: bundle)
-    if bySlug.core != nil { return bySlug }
-    if let fsSlug = platform.fsSlug, !fsSlug.isEmpty {
+    var resolved = bySlug
+    if bySlug.core == nil, let fsSlug = platform.fsSlug, !fsSlug.isEmpty {
         let byFileSystemSlug = platformSupport(forRomMPlatformSlug: fsSlug, in: bundle)
-        if byFileSystemSlug.core != nil { return byFileSystemSlug }
+        if byFileSystemSlug.core != nil { resolved = byFileSystemSlug }
     }
-    return bySlug
+    // A BIOS-dependent core is playable when the user has uploaded the
+    // firmware to RomM: the platform payload lists it, and the launch path
+    // stages it into the core's system directory (build 44). "Working in
+    // RomM" is exactly the condition, since RomM's own player reads the same
+    // files.
+    if case let .requiresBIOS(core) = resolved,
+       !platform.firmware(matching: core.requiredBIOSFileNames).isEmpty {
+        return .supported(core)
+    }
+    return resolved
+}
+
+/// Support for a game, which RomM describes only by platform slug. The
+/// platform list carries what the slug alone cannot: the firmware uploaded
+/// to RomM. Falls back to the slug when the platforms have not loaded yet, so
+/// a BIOS-dependent game is hidden rather than shown until they do.
+public func platformSupport(
+    forGame game: RomMGame,
+    platforms: [RomMPlatform],
+    in bundle: Bundle = .main
+) -> PlatformSupport {
+    if let platform = platforms.first(where: { $0.slug == game.platformSlug })
+        ?? platforms.first(where: { $0.fsSlug == game.platformSlug }) {
+        return platformSupport(for: platform, in: bundle)
+    }
+    return platformSupport(forRomMPlatformSlug: game.platformSlug, in: bundle)
 }
 
 /// The platforms the library shows: only those a bundled, licensed core can
@@ -1176,11 +1211,15 @@ public func playablePlatforms(_ platforms: [RomMPlatform], in bundle: Bundle = .
 /// The games the library shows, by the same rule as `playablePlatforms(_:)`.
 /// Support is resolved once per distinct slug: `isAvailable(in:)` is a file
 /// stat, and a browse page can hold hundreds of games from one platform.
-public func playableGames(_ games: [RomMGame], in bundle: Bundle = .main) -> [RomMGame] {
+public func playableGames(
+    _ games: [RomMGame],
+    platforms: [RomMPlatform] = [],
+    in bundle: Bundle = .main
+) -> [RomMGame] {
     var playableBySlug: [String: Bool] = [:]
     return games.filter { game in
         if let known = playableBySlug[game.platformSlug] { return known }
-        let playable = platformSupport(forRomMPlatformSlug: game.platformSlug, in: bundle).isPlayable
+        let playable = platformSupport(forGame: game, platforms: platforms, in: bundle).isPlayable
         playableBySlug[game.platformSlug] = playable
         return playable
     }
@@ -1502,12 +1541,24 @@ private struct LibraryGameView: View {
     }
 
     private func load() {
-        let systemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
-        try? FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
+        let defaultSystemDirectory = Self.emulatorStorageDirectory(named: "EmulatorSystem")
+        try? FileManager.default.createDirectory(at: defaultSystemDirectory, withIntermediateDirectories: true)
         // Resolve battery and state choices before creating the core. Controller
         // routing remains with SwiftUI while the resume prompt is visible, and
         // no audio/video frame can run behind that prompt.
         Task {
+            // A BIOS-dependent core reads its firmware from the system
+            // directory, so the files the user uploaded to RomM are staged
+            // there first. Cores that need none keep the shared directory.
+            let systemDirectory: URL
+            do {
+                systemDirectory = try await connection.stagedFirmwareDirectory(for: core, game: game)
+                    ?? defaultSystemDirectory
+            } catch {
+                Analytics.shared.trackCoreError(.requiresBIOS, core: core, platformSlug: game.platformSlug)
+                errorMessage = error.localizedDescription
+                return
+            }
             connection.recordLaunch(of: game)
             let plan = await connection.prepareBatterySave(forRomID: game.id, emulatorTag: emulatorTag)
             // Compare the durable local save point with RomM's latest state. This

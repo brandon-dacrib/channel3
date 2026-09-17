@@ -184,7 +184,50 @@ public enum RomMGameplayClientScopes {
         "assets.write",
         "devices.read",
         "devices.write",
+        // Console firmware the user uploaded to RomM (Saturn, PC-FX,
+        // ColecoVision BIOS). Read-only; the platform list already names the
+        // files, this scope is what lets the content endpoint serve them.
+        "firmware.read",
     ]
+}
+
+/// A firmware (BIOS) file the user uploaded to RomM for one platform. RomM
+/// keeps these under `library/bios/<platform>/` and its own web player loads
+/// them from the same content endpoint Channel 3 uses, so a system that
+/// "works in RomM" already has what the core needs.
+public struct RomMFirmware: Identifiable, Equatable, Hashable, Sendable, Decodable {
+    public let id: Int
+    public let platformID: Int
+    public let fileName: String
+    public let fileSizeBytes: Int
+    /// RomM still lists a file whose bytes were deleted from disk; such a row
+    /// cannot be downloaded and must not count as available.
+    public let missingFromFileSystem: Bool
+
+    public init(id: Int, platformID: Int, fileName: String, fileSizeBytes: Int = 0, missingFromFileSystem: Bool = false) {
+        self.id = id
+        self.platformID = platformID
+        self.fileName = fileName
+        self.fileSizeBytes = fileSizeBytes
+        self.missingFromFileSystem = missingFromFileSystem
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case platformID = "platform_id"
+        case fileName = "file_name"
+        case fileSizeBytes = "file_size_bytes"
+        case missingFromFileSystem = "missing_from_fs"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        platformID = try container.decodeIfPresent(Int.self, forKey: .platformID) ?? 0
+        fileName = try container.decode(String.self, forKey: .fileName)
+        fileSizeBytes = try container.decodeIfPresent(Int.self, forKey: .fileSizeBytes) ?? 0
+        missingFromFileSystem = try container.decodeIfPresent(Bool.self, forKey: .missingFromFileSystem) ?? false
+    }
 }
 
 public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
@@ -196,18 +239,43 @@ public struct RomMPlatform: Identifiable, Equatable, Sendable, Decodable {
     public let customName: String?
     public let romCount: Int
     public let logoPath: String?
+    /// Firmware uploaded to RomM for this platform. RomM's platform payload
+    /// carries the list, so no second request is needed to know whether a
+    /// BIOS-dependent core can boot.
+    public let firmware: [RomMFirmware]
 
     public var displayName: String {
         displayNameOverride?.nilIfBlank ?? customName?.nilIfBlank ?? name
     }
 
+    /// The uploaded firmware files that satisfy `fileNames` (a core's required
+    /// BIOS names), matched case-insensitively and excluding rows RomM reports
+    /// as missing from disk.
+    public func firmware(matching fileNames: [String]) -> [RomMFirmware] {
+        let wanted = Set(fileNames.map { $0.lowercased() })
+        return firmware.filter { !$0.missingFromFileSystem && wanted.contains($0.fileName.lowercased()) }
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, slug, name
+        case id, slug, name, firmware
         case fsSlug = "fs_slug"
         case displayNameOverride = "display_name"
         case customName = "custom_name"
         case romCount = "rom_count"
         case logoPath = "url_logo"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        slug = try container.decode(String.self, forKey: .slug)
+        fsSlug = try container.decodeIfPresent(String.self, forKey: .fsSlug)
+        name = try container.decode(String.self, forKey: .name)
+        displayNameOverride = try container.decodeIfPresent(String.self, forKey: .displayNameOverride)
+        customName = try container.decodeIfPresent(String.self, forKey: .customName)
+        romCount = try container.decodeIfPresent(Int.self, forKey: .romCount) ?? 0
+        logoPath = try container.decodeIfPresent(String.self, forKey: .logoPath)
+        firmware = try container.decodeIfPresent([RomMFirmware].self, forKey: .firmware) ?? []
     }
 }
 
@@ -699,6 +767,12 @@ public protocol RomMLibraryServing: Sendable {
         file: RomMGameFile,
         to destination: URL,
         progress: @escaping @Sendable (Double) -> Void
+    ) async throws
+    func downloadFirmware(
+        origin: ServerOrigin,
+        accessToken: String,
+        firmware: RomMFirmware,
+        to destination: URL
     ) async throws
     func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data
     func updateLastPlayed(origin: ServerOrigin, accessToken: String, romID: Int) async throws
@@ -1728,6 +1802,35 @@ extension RomMServerClient: RomMLibraryServing {
         let errorBody: Data?
         do {
             (response, errorBody) = try await transport.download(request, to: destination, progress: progress)
+        } catch let error as RomMAPIError {
+            throw error
+        } catch {
+            throw RomMAPIError.network(error.localizedDescription)
+        }
+        if let errorBody { throw apiError(response: response, data: errorBody) }
+    }
+
+    /// `GET /api/firmware/{id}/content/{file_name}` — the same endpoint RomM's
+    /// web player reads BIOS files from. Needs the `firmware.read` scope; a
+    /// device paired before that scope was requested gets a 403 here.
+    public func downloadFirmware(
+        origin: ServerOrigin,
+        accessToken: String,
+        firmware: RomMFirmware,
+        to destination: URL
+    ) async throws {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        let fileName = firmware.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? firmware.fileName
+        var request = URLRequest(url: origin.apiURL(path: "firmware/\(firmware.id)/content/\(fileName)"))
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 60
+
+        let response: HTTPURLResponse
+        let errorBody: Data?
+        do {
+            (response, errorBody) = try await transport.download(request, to: destination, progress: { _ in })
         } catch let error as RomMAPIError {
             throw error
         } catch {

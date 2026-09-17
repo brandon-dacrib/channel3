@@ -55,7 +55,7 @@ One app target over one local Swift package:
 
 - All emulation goes through EmulatorKit's frontend; feature code never calls `retro_*` directly.
 - Neither EmulatorKit nor cores import RomM networking; the application layer coordinates ROM acquisition, saves, and launch.
-- The app never downloads executable cores. tvOS has no Downloads UI or persistent ROM cache — play creates session-scoped files that are cleaned up automatically. Unsynced battery saves are never treated as disposable cache.
+- The app never downloads executable cores. tvOS has no Downloads UI or persistent ROM cache — play creates session-scoped files that are cleaned up automatically. Unsynced battery saves are never treated as disposable cache. Console firmware (BIOS) is never bundled or sideloaded: a BIOS-dependent core is playable only when RomM's platform payload lists the uploaded file, and the launch path stages it from RomM's firmware endpoint (`docs/platform-support.md`).
 - Device credentials live in the Keychain; feature views receive only session/capability state, never the bearer token.
 - Core-to-platform mapping follows RomM's EmulatorJS catalogue; unqualified cores must show a clear missing-core error before any ROM download.
 

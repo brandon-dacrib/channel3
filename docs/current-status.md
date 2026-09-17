@@ -38,11 +38,19 @@ completed for a 1.0 submission and build 44 was pushed toward external testers:
   no chat, no ads, no gambling), calculated 4+, then **overridden to 13+**
   (12+ in Vietnam and Korea, A14 in Brazil) because user libraries can hold
   mature titles.
-- **Submission.** Version 1.0 is in a **draft submission**, status "Ready for
-  Review", one click from "Submit for Review". **Not submitted yet:** the
-  maintainer will supply reviewer sign-in instructions for a RomM server, and
-  the submission waits on those so App Review does not bounce it under
-  Guideline 2.1 for missing demo access.
+- **Submission.** **Submitted to App Review on September 16, 2026 at about
+  9:30 PM EDT** (App Store Connect: "1 Item Submitted. It can take up to 48
+  hours to be reviewed"). Before the click, the reviewer access from
+  `APPLE-TESTING.md` went in: "Sign-in required" checked with the temporary
+  `appreview` account for the dedicated review server
+  `channel3-review.longhair-tet.ts.net` (RomM 5.2.0, heartbeat and
+  `/pair/device` verified over public TLS), and the notes gained the pairing
+  steps plus a NETWORK SPEED paragraph stating that Channel 3 is built for a
+  LAN-local RomM server and the internet-exposed review server exists only for
+  this review. Notes are 3,990 of 4,000 characters. The end-to-end pairing
+  check on a real Apple TV that `APPLE-TESTING.md` asked for was **not** done
+  before submitting; the maintainer chose to submit. Remove the `appreview`
+  account and the review server once Apple finishes.
 
 Not done: G20 counsel clearance of the name, the public source release URL
 (the description says notices are in the app), and the DSA trader

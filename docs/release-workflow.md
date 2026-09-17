@@ -55,8 +55,9 @@
 > **September 16, 2026, evening:** build 38 was **removed from Beta App Review**
 > (only one build per version can be in review, and it had not been picked up)
 > and **build 44** was added to `External Testers` and submitted in its place.
-> Version 1.0 is also staged in a draft App Store submission — see
-> `current-status.md` and the submission pack.
+> Version 1.0 (build 44) was then **submitted to App Review** the same evening
+> with the `APPLE-TESTING.md` reviewer access — see `current-status.md` and the
+> submission pack.
 >
 > **Still open:**
 >

@@ -5,9 +5,8 @@
 feature-complete<br>
 **Model:** paid up front, **US $9.99**, tvOS only (the iOS/iPadOS target was dropped
 September 14, 2026)<br>
-**Status:** **staged in App Store Connect, September 16, 2026.** Every field below is
-entered on app `6812823444` and version 1.0 sits in a draft submission ("Ready for
-Review") waiting only on reviewer sign-in instructions. The release gates in
+**Status:** **submitted to App Review, September 16, 2026.** Every field below is
+entered on app `6812823444` and version 1.0 (build 44) is "Waiting for Review". The release gates in
 [`counsel-brief.md`](counsel-brief.md) and
 [`compliance-gap-register.md`](compliance-gap-register.md) remain open; the maintainer
 directed that submission proceed regardless.
@@ -424,10 +423,14 @@ absolute.
 **[ACTION]** Build the review server and its documented content set. This is currently
 the single largest unbuilt submission dependency after the legal gates.
 
-**September 16, 2026:** the draft submission is held at "Ready for Review" until the
-maintainer supplies reviewer sign-in instructions. "Sign-in required" is unchecked and
-the notes carry a placeholder REVIEW ACCESS section; both get the real details before
-the Submit for Review click.
+**Submitted September 16, 2026, ~9:30 PM EDT.** The review server exists:
+`channel3-review.longhair-tet.ts.net` (Tailscale Funnel, public TLS, RomM 5.2.0, 167
+public-domain/homebrew titles from RomM's own demo library, non-admin `appreview`
+account). Its sign-in went into the Sign-In Information fields, and the REVIEW ACCESS
+section of the notes carries the pairing steps and a note that the app is built for
+LAN-speed local servers while this internet-exposed server exists only for review. The
+full text and operating rules are in `APPLE-TESTING.md` at the repository root. Keep
+the server up through any rejection/resubmission cycle; remove the account afterwards.
 
 ---
 
@@ -504,7 +507,7 @@ Legal gates (all from [`compliance-gap-register.md`](compliance-gap-register.md)
 
 Submission mechanics:
 
-- [ ] Review server live, with documented public-domain/homebrew content
+- [x] Review server live, with documented public-domain/homebrew content (`APPLE-TESTING.md`)
 - [x] Screenshots and preview contain no commercial game content (no preview uploaded)
 - [x] Support URL and privacy policy URL both resolve
 - [x] Age rating answered (13+ override); 4.7.5 mechanism still not built

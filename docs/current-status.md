@@ -13,6 +13,11 @@ clean. Exported with `testFlightInternalTestingOnly=true`; Xcode reported
 "Upload succeeded" with no missing-dSYM or "Upload Symbols Failed" warning.
 Internal testers only; not submitted to External Testers.
 
+App Store Connect (8:01 PM upload, processed within five minutes): build 50
+shows **Testing**, marked Internal, attached to **Channel 3 Internal** only.
+"What to Test" notes record the build 49 cause, the fix, the controller
+layout, and ask the tester to quote the load message if a launch still fails.
+
 ## N64 launch fix: Angrylion needs an LLE RSP; core errors now reach the message — build 50 (September 17, 2026)
 
 Maintainer report from build 49 on the Apple TV: every Nintendo 64 launch

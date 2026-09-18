@@ -4,6 +4,68 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Nintendo 64 controls: per-core input profile, stick no longer presses the D-pad — build 51 (September 17, 2026)
+
+Fixes the two control faults from the build 50 report below; the third (C-up
+on the right stick) is left for on-device confirmation.
+
+- **Input translation moved out of the provider and into the session.**
+  `ControllerInputProvider.read` now reports the controller as it is: the
+  D-pad in `up`…`right`, both sticks as axes, face and shoulder buttons through
+  the player's `ControllerButtonMap`. `LibretroSession.step` translates every
+  snapshot through the core's `LibretroInputProfile`
+  (`BundledLibretroCore.inputProfile`, new file `LibretroInputProfile.swift`)
+  before it reaches `retro_run`. `.retroPad` (every core but one) is the old
+  behaviour verbatim: the left stick beyond 35 % travel also presses the
+  D-pad ids. `.nintendo64` (Mupen64Plus-Next) never synthesises D-pad
+  presses — the stick is the control stick only — which removes the
+  stick-up-plus-D-pad-up pair GoldenEye read as "look down".
+- **The N64 gets its own button table.** `launchCoreOptions` now pins
+  `mupen64plus-alt-map=True` ("Independent C-button Controls"), under which
+  the core reads every N64 button from its own libretro id; the profile fills
+  them from the player's map:
+
+  | N64 | Physical (default) | libretro id the core reads |
+  |---|---|---|
+  | A | A | B (0) |
+  | B | B | Y (1) |
+  | C-up | Y | X (9) |
+  | C-left | X | L (10) |
+  | C-down / C-right | right stick only | A (8) / R (11), left unpressed |
+  | Z | left trigger | L2 |
+  | L | left shoulder | Select |
+  | R | right shoulder | R2 |
+  | Start | Start binding | Start |
+  | D-pad | D-pad | 4–7 |
+  | control stick / C-buttons | left / right stick | analog left / right |
+
+  Physical A now presses N64 A (build 50 needed physical B), and physical A/X
+  are no longer dead. The Options button (Select) and right trigger have no
+  N64 meaning. Controller Settings gains a Nintendo 64 footnote under the
+  button-mapping card; the per-button labels stay RetroPad-named. Shortcut
+  suppression is unchanged because it runs on the provider snapshot before
+  translation (the L+R save-point chord still zeroes N64 L/R for that frame).
+- **Regression tests** (`InputProfileTests`, 7): the pure `.nintendo64`
+  table button by button; the stick never pressing the N64 D-pad; `.retroPad`
+  still steering from the stick and passing every button through; only
+  Mupen64Plus-Next carrying the profile and the alt-map option; and, through
+  the fixture core, that a session built with `.nintendo64` reports no D-pad
+  up for a forward stick and turns physical A into libretro B — the same
+  inputs on `.retroPad` do report D-pad up.
+
+**Verification performed.** `swift test --package-path Packages/Channel3Shared`:
+45 tests, 0 failures. tvOS simulator `BundledCoreSmokeTests` (Apple TV 4K 3rd
+gen, Debug): 18 tests, 0 failures, including the N64 renderer probe with
+`mupen64plus-alt-map=True` pinned. `git diff --check` clean. **Not verified:** real-content play
+on the Apple TV; the maintainer's build 51 session should confirm (1) forward
+on the stick walks forward in GoldenEye 007 with no look-down, (2) physical A
+fires N64 A, (3) C-up on the right stick in Super Mario 64's first-person
+view, and (4) Y/X act as C-up/C-left.
+
+**Left for later:** N64-specific `GameButton` cases so Settings can label and
+remap Z and each C-button individually (plan Phase 4 item 1); the
+"connect a game controller" gate (item 3); GLideN64 over OpenGL ES.
+
 ## Build 50 on the Apple TV: Nintendo 64 renders (Tier 1), controls wrong — findings for the next session (September 17, 2026)
 
 Maintainer report from build 50 on the paired Apple TV 4K: "it works but it's

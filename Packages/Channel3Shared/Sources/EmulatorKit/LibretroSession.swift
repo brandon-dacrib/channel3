@@ -16,8 +16,9 @@ public struct GameInput: Sendable {
     public var start = false
     public var select = false
     /// Analog sticks as -1…1 (positive Y is up, matching Game Controller
-    /// framework axes) and the second shoulder pair. Only cores for analog
-    /// systems (Nintendo 64) read them; digital cores ignore them.
+    /// framework axes) and the second shoulder pair. `up`…`right` carry the
+    /// D-pad only; the session's `LibretroInputProfile` decides whether the
+    /// left stick also steers (digital consoles) or stays analog (Nintendo 64).
     public var leftStickX: Float = 0
     public var leftStickY: Float = 0
     public var rightStickX: Float = 0
@@ -244,6 +245,17 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
         }
     }
 
+    /// How the core reads the RetroPad; see `LibretroInputProfile`. Only
+    /// Mupen64Plus-Next is translated. ParaLLEl N64 shares its input plugin
+    /// lineage but is not offered for play, so it stays on the default until
+    /// its mapping is verified against its own source.
+    public var inputProfile: LibretroInputProfile {
+        switch self {
+        case .mupen64plusNext: .nintendo64
+        default: .retroPad
+        }
+    }
+
     /// Core options the app pins before every load of this core, on top of
     /// the core's own declared defaults. Keys are the core's option names.
     public var launchCoreOptions: [String: String] {
@@ -262,6 +274,11 @@ public enum BundledLibretroCore: String, CaseIterable, Sendable {
                 "mupen64plus-rdp-plugin": "angrylion",
                 "mupen64plus-rsp-plugin": "cxd4",
                 "mupen64plus-cpucore": "cached_interpreter",
+                // "Independent C-button Controls": every N64 button gets its
+                // own libretro id, which `LibretroInputProfile.nintendo64`
+                // fills. Without it the core reserves libretro A/X for a
+                // held-R2 C-button mode and physical A/X do nothing.
+                "mupen64plus-alt-map": "True",
             ]
         default:
             [:]
@@ -324,6 +341,8 @@ public final class LibretroSession: ObservableObject {
 
     // libretro owns process-global callback state. Access is confined to the
     // main actor; `unsafe` permits its deterministic teardown from deinit.
+    /// How this core reads the RetroPad; every `step` translates through it.
+    public let inputProfile: LibretroInputProfile
     private nonisolated(unsafe) var session: OpaquePointer?
     private var audioPlayer: LibretroAudioPlayer?
 
@@ -431,14 +450,22 @@ public final class LibretroSession: ObservableObject {
             bundledCoreURL: executableURL,
             romURL: romURL,
             systemDirectoryURL: systemDirectoryURL,
-            coreOptions: core.launchCoreOptions.merging(coreOptions) { _, override in override }
+            coreOptions: core.launchCoreOptions.merging(coreOptions) { _, override in override },
+            inputProfile: core.inputProfile
         )
     }
 
     /// Opens a libretro module directly from a filesystem path. `init(core:…)`
     /// derives that path from the signed app bundle; this seam also lets tests
     /// drive a purpose-built fixture core that the app never ships.
-    init(bundledCoreURL coreURL: URL, romURL: URL, systemDirectoryURL: URL, coreOptions: [String: String] = [:]) throws {
+    init(
+        bundledCoreURL coreURL: URL,
+        romURL: URL,
+        systemDirectoryURL: URL,
+        coreOptions: [String: String] = [:],
+        inputProfile: LibretroInputProfile = .retroPad
+    ) throws {
+        self.inputProfile = inputProfile
         var error = Array<CChar>(repeating: 0, count: 1_024)
         // Options are pinned at creation: cores read them anywhere from
         // retro_init to the first retro_run, and the host must already have
@@ -563,8 +590,9 @@ public final class LibretroSession: ObservableObject {
     /// controller capacity on Apple platforms and in the C host bridge.
     public func step(_ inputs: [GameInput]) {
         guard let session else { return }
-        let coreInputs = inputs.prefix(4).map { input in
-            Channel3LibretroInput(
+        let coreInputs = inputs.prefix(4).map { playerInput in
+            let input = inputProfile.retroPadInput(for: playerInput)
+            return Channel3LibretroInput(
                 up: input.up, down: input.down, left: input.left, right: input.right,
                 primary: input.primary, secondary: input.secondary,
                 tertiary: input.tertiary, quaternary: input.quaternary,

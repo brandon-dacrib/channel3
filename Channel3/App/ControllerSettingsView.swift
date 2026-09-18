@@ -152,6 +152,10 @@ struct ControllerSettingsView: View {
                     }
                 }
             }
+
+            Text("Nintendo 64: the A and B buttons are the N64 A and B, the Y button is C-up, the X button is C-left, the shoulders are L and R, the left trigger is Z, and the right stick moves all four C-buttons. The left stick is the control stick only.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
     }
 

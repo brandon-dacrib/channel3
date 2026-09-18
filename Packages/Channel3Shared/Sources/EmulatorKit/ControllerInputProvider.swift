@@ -405,17 +405,19 @@ public final class ControllerInputProvider: ObservableObject {
     }
 
     private func read(_ gamepad: GCExtendedGamepad, into player: PlayerControllerState, handlesShortcuts: Bool) {
-        let threshold: Float = 0.35
         let dpad = gamepad.dpad
         let stick = gamepad.leftThumbstick
 
-        player.input.up = dpad.up.isPressed || stick.yAxis.value > threshold
-        player.input.down = dpad.down.isPressed || stick.yAxis.value < -threshold
-        player.input.left = dpad.left.isPressed || stick.xAxis.value < -threshold
-        player.input.right = dpad.right.isPressed || stick.xAxis.value > threshold
+        // The D-pad and the sticks are reported separately. Whether the left
+        // stick also counts as the D-pad is the running core's decision
+        // (`LibretroInputProfile`): digital consoles want it, the Nintendo 64
+        // must not get it. Synthesising here for every core sent GoldenEye
+        // stick-up and D-pad-up together in build 50.
+        player.input.up = dpad.up.isPressed
+        player.input.down = dpad.down.isPressed
+        player.input.left = dpad.left.isPressed
+        player.input.right = dpad.right.isPressed
 
-        // Raw axes for analog systems (Nintendo 64's control stick and
-        // C-buttons); the digital synthesis above stays for every other core.
         // The framework already applies each controller's dead zone.
         player.input.leftStickX = stick.xAxis.value
         player.input.leftStickY = stick.yAxis.value

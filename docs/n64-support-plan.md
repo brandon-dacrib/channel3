@@ -268,6 +268,16 @@ the device without leak growth or a crash.
 Goal: a player with an extended gamepad can play every N64 control, and one
 without is told why they cannot.
 
+**Status (build 51, September 17, 2026):** item 2 is done and part of item 1
+with it. `LibretroInputProfile.nintendo64` (applied in `LibretroSession.step`,
+selected by `BundledLibretroCore.inputProfile`) translates the player's
+RetroPad map into the ids the core reads under `mupen64plus-alt-map=True`,
+and the stick-to-D-pad synthesis now lives in the `.retroPad` profile so the
+N64 never sees it. Default layout: A/B → N64 A/B, Y → C-up, X → C-left,
+shoulders → L/R, left trigger → Z, right stick → C-buttons. What remains of
+item 1 is N64-named `GameButton` cases so Settings can label and remap Z and
+each C-button; items 3 and 4 are untouched.
+
 Facts from the core's input plugin (`emulate_game_controller_via_libretro.c`,
 `inputGetKeys_default`, verified September 17, 2026): with
 `mupen64plus-alt-map=False` (the default) N64 A ← libretro **B**, N64 B ←
@@ -389,6 +399,11 @@ it from this section.
   `GET_VARIABLE_UPDATE`. Analog sticks and L2/R2 are in
   `Channel3LibretroInput`, answered for `RETRO_DEVICE_ANALOG` and joypad ids
   12/13; digital cores see nothing new (`AnalogInputTests`).
+- Input is translated per core: `LibretroSession.step` runs every snapshot
+  through the core's `LibretroInputProfile` (`.retroPad` keeps the left
+  stick doubling as the D-pad; `.nintendo64` does not, and remaps to the
+  alt-map ids). The provider itself reports the D-pad and sticks separately
+  and knows nothing about cores (`InputProfileTests`, build 51).
 - Provenance scripts walk submodules with `core_submodule_status_recursive`
   (bash) / `submodule_status_recursive` (Python), never
   `git submodule status --recursive`. Notice embedding covers header-only

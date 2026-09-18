@@ -4,6 +4,15 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 50 archive gates and internal TestFlight upload (September 17, 2026)
+
+Archived commit `a64cfe2` (`main`) for `generic/platform=tvOS`, automatic
+signing, paths outside the synced tree. `verify-core-dsyms.sh --archive`: PASS,
+25 core dSYMs plus the app. `archive-inventory.py`: 25 frameworks, signatures
+clean. Exported with `testFlightInternalTestingOnly=true`; Xcode reported
+"Upload succeeded" with no missing-dSYM or "Upload Symbols Failed" warning.
+Internal testers only; not submitted to External Testers.
+
 ## N64 launch fix: Angrylion needs an LLE RSP; core errors now reach the message — build 50 (September 17, 2026)
 
 Maintainer report from build 49 on the Apple TV: every Nintendo 64 launch

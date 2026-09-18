@@ -50,7 +50,7 @@ Tier 2 means the core loads and initialises on device but no real game has been 
 
 | Platform | RomM slug(s) | Core | License | Verified |
 | --- | --- | --- | --- | --- |
-| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next — **preview**: Angrylion software RDP on the cached interpreter (no JIT on tvOS), so expect well under full speed; GLideN64 waits for the OpenGL ES host in [`n64-support-plan.md`](n64-support-plan.md). Needs an extended gamepad (analog stick; Z on the left trigger; C-buttons on the right stick). | GPL-2.0 (see ledger findings G22/G23) | Tier 2 (build 49; no real game run before upload) |
+| Nintendo 64 | `n64`, `ique-player` | Mupen64Plus-Next — **preview**: Angrylion software RDP on the cached interpreter (no JIT on tvOS), so expect well under full speed; GLideN64 waits for the OpenGL ES host in [`n64-support-plan.md`](n64-support-plan.md). Needs an extended gamepad (analog stick; Z on the left trigger; C-buttons on the right stick). | GPL-2.0 (see ledger findings G22/G23) | Tier 1 (build 50, GoldenEye 007 on the Apple TV 4K; slow, and the button layout is wrong — see `current-status.md`) |
 | Game Boy / Game Boy Color | `gb`, `gbc`, `game-boy-pocket`, `game-boy-light` | Gambatte | GPL-2.0-only | Tier 1 |
 | Game Boy Advance | `gba`, `game-boy-adavance-sp` (RomM's spelling), `game-boy-micro` | mGBA | MPL-2.0 | Tier 1 |
 | Nintendo DS | `nds`, `nintendo-ds-lite` | melonDS (bundled FreeBIOS) | GPL-3.0-or-later | Tier 2 |

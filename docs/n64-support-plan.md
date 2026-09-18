@@ -117,7 +117,13 @@ context — logged only to stderr. Build 50 compiles in CXD4 (`LLE=1`), pins
 `mupen64plus-rsp-plugin=cxd4`, carries the core's last logged error into
 the rejection message, probes with the launch options, and adds
 `testNintendo64CoreSelectsItsSoftwareRendererBeforeReadingTheROM`.
-Step 7's real-ROM run and the exit criteria below are still open. Deviation
+**Build 50 device result:** GoldenEye 007 boots, renders, and takes input on
+the Apple TV 4K — Phase 0's core exit criterion is met (slow, as expected).
+The save/state round trips are still unverified. Controls are wrong for the
+three reasons recorded in `current-status.md` (stick-to-D-pad synthesis,
+the core's A-on-B/B-on-Y default layout, unconfirmed C-stick sign); fix
+those before the GL work, since they are cheap and block real testing.
+Deviation
 from the plan: at the maintainer's request build 49 offers N64 for play
 through Angrylion (only ParaLLEl N64 and PPSSPP stay behind
 `requiresHardwareRenderer`), so internal testers can try it before the GL
@@ -262,6 +268,17 @@ the device without leak growth or a crash.
 Goal: a player with an extended gamepad can play every N64 control, and one
 without is told why they cannot.
 
+Facts from the core's input plugin (`emulate_game_controller_via_libretro.c`,
+`inputGetKeys_default`, verified September 17, 2026): with
+`mupen64plus-alt-map=False` (the default) N64 A ← libretro **B**, N64 B ←
+libretro **Y**, Z ← L2, L/R ← L/R, Start ← Start, D-pad ← D-pad ids;
+C-buttons ← right stick (dead zone half travel) or, while R2 is held, the
+face buttons per `mupen64plus-{r,l,d,u}-cbutton`. With `alt-map=True`: A/B
+on B/Y, C-buttons on A/X/L/R, R on R2, L on Select. Libretro A and X are
+otherwise unused. Our provider also synthesises D-pad presses from the
+left stick for every core, which the N64 core passes to the game as real
+D-pad input — that must be off for this core.
+
 1. Add `GameButton` cases for the Z trigger (`l2`) and the second right
    shoulder (`r2`), with remapping in `ControllerSettingsView` and defaults
    that match the core's descriptors (Z → left trigger, R → right shoulder,
@@ -405,9 +422,12 @@ it from this section.
 
 ### Phase 1 starting checklist
 
-1. Read `current-status.md` for the build 49 device result. If the core never
-   drew a frame on the Apple TV, fix that first: the GL work is pointless on
-   a core that does not boot.
+0. **Input first.** Build 50 proved the core draws; the three control
+   problems in `current-status.md` (build 50 entry) are cheap and block
+   every further play test: stop the stick-to-D-pad synthesis for analog
+   cores, map physical A/B to N64 A/B (libretro B/Y), confirm the C-stick
+   sign in Super Mario 64. Ship that as its own internal build.
+1. Read `current-status.md` for the latest device result.
 2. Branch from `main`; bump the build number only when a build ships.
 3. Implement the C-side contract from **Phase 1** above in a new
    `LibretroGLHostC` target (or a `TARGET_OS_TV`-guarded file in

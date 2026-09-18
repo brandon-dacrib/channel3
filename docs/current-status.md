@@ -4,6 +4,65 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 50 on the Apple TV: Nintendo 64 renders (Tier 1), controls wrong — findings for the next session (September 17, 2026)
+
+Maintainer report from build 50 on the paired Apple TV 4K: "it works but it's
+a little slow and something is definitely wrong with the button mapping;
+especially when trying to play 007, moving forward made me look down."
+
+- **Tier 1 for Mupen64Plus-Next.** A real N64 game (GoldenEye 007) from the
+  paired server boots, renders, and takes input on the Apple TV through the
+  Angrylion software RDP, CXD4 RSP, and cached interpreter. "A little slow"
+  is the expected cost of that configuration; GLideN64 over OpenGL ES
+  (`n64-support-plan.md` Phases 1–3) is the fix and is deferred to a new
+  session.
+- **Controls are wrong for three separate reasons**, established from the
+  core's input plugin
+  (`Vendor/Mupen64PlusNext/custom/mupen64plus-core/plugin/emulate_game_controller_via_libretro.c`,
+  `inputGetKeys_default`) and our `ControllerInputProvider.read`:
+  1. **The stick also presses the D-pad.** `read()` synthesises D-pad
+     up/down/left/right from the left thumbstick at 35 % travel for every
+     core, and the N64 core maps libretro D-pad ids straight to the N64
+     D-pad. Pushing the stick forward therefore sends *both* control-stick
+     up and D-pad up to the game. This is the leading candidate for the
+     GoldenEye symptom and is a real bug for any N64 title that reads the
+     D-pad; the synthesis must be skipped (or the D-pad fields cleared) for
+     cores that take the stick as analog.
+  2. **The core's default face-button layout does not match ours.** In its
+     default (non-alternate) mode the plugin reads N64 **A from libretro B**
+     (id 0, our `secondary`, physical B) and N64 **B from libretro Y** (id 1,
+     our `tertiary`, physical Y). Libretro A and X do nothing unless R2 is
+     held ("C-button mode", then A/Y/B/X become the four C-buttons per the
+     `mupen64plus-{r,l,d,u}-cbutton` options) or `mupen64plus-alt-map` is
+     `True` (A/B on B/Y, C-buttons on A/X/L/R, R on R2, L on Select). Our
+     Controller Settings labels the emulator buttons "A button" / "B button"
+     assuming the emulator's A sits on physical A, so for N64 the labels
+     lie. Z = L2 (left trigger), L/R = shoulders, Start = Start are right.
+  3. **C-buttons live on the right stick** with a half-travel dead zone
+     (`CSTICK_DEADZONE 0x4000`), which is fine, but the sign is only
+     inferred: the plugin treats negative libretro Y as C-up, and our
+     `libretroAxis` inverts the framework's positive-up Y to libretro's
+     positive-down, which should be correct. Not yet confirmed on a game
+     where C-up is unmistakable (Super Mario 64's first-person view).
+- **Control-stick sign is right.** The plugin negates libretro Y
+  (`Keys->Y_AXIS = -(radius * sin(angle))`), so our inversion produces N64
+  up for stick up; forward movement in GoldenEye confirms it.
+
+**Verification performed.** Real-content play on device by the maintainer
+(GoldenEye 007, build 50). Code reading of the plugin and provider as cited;
+no code changed in this entry.
+
+**Next session (input first, then GL):**
+1. Add `BundledLibretroCore.usesAnalogStick` (Mupen64Plus-Next only) and skip
+   the stick-to-D-pad synthesis for it in `ControllerInputProvider.read`,
+   with a unit test that an N64 stick push leaves the D-pad fields false.
+2. Give N64 its own button map: either pin `mupen64plus-alt-map=False` and
+   remap our `primary`/`secondary` so physical A → libretro B (N64 A) and
+   physical B → libretro Y (N64 B), or introduce N64-specific `GameButton`
+   cases (A, B, Z, C-up/down/left/right, L, R) as Phase 4 of the plan
+   describes. The second is the real fix; the first is a one-evening stopgap.
+3. Verify C-up on the right stick in Super Mario 64, then re-test GoldenEye.
+
 ## Build 50 archive gates and internal TestFlight upload (September 17, 2026)
 
 Archived commit `a64cfe2` (`main`) for `generic/platform=tvOS`, automatic

@@ -4,6 +4,18 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 51 archive gates and internal TestFlight upload (September 17, 2026)
+
+Archived commit `f5c3c9f` (`n64-input-profile`, fast-forwarded to `main`) for
+`generic/platform=tvOS`, automatic signing, archive and derived-data paths
+under `/tmp`. `verify-core-dsyms.sh --archive`: PASS, 25 core dSYMs plus the
+app. `archive-inventory.py`: 25 frameworks, build 51, signatures clean
+(`/tmp/channel3-archive/build51/archive-inventory.json`). Exported with
+`testFlightInternalTestingOnly=true`; Xcode reported "Upload succeeded" at
+22:00 EDT with no missing-dSYM or "Upload Symbols Failed" warning. Internal
+testers only; not submitted to External Testers. App Store Connect processing
+and the "What to Test" notes were not checked in this session.
+
 ## Nintendo 64 controls: per-core input profile, stick no longer presses the D-pad — build 51 (September 17, 2026)
 
 Fixes the two control faults from the build 50 report below; the third (C-up

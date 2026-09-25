@@ -454,11 +454,11 @@ no game controller, and the Siri Remote cannot press Start. The password placeho
 is filled from the `reviewer-password` key of the `romm-review-secrets` Kubernetes
 Secret at entry time and never committed. The maintained copy of the pairing text is
 [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count with the 20-character password: 4295 of 4,000.
+count with the 20-character password: 3983 of 4,000.
 
 ```text
 A GAME CONTROLLER IS REQUIRED TO PLAY (please read first)
-Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's NES title screen; its bar is drawn by the game, which waits for Start on a controller.) This build declares the requirement (GCRequiresControllerUserInteraction) and shows "Connect a game controller to play" on screen while none is connected.
+Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's title screen waiting for Start.) This build declares GCRequiresControllerUserInteraction and shows "Connect a game controller to play" on screen while none is connected.
 
 HOW TO SIGN IN
 Channel 3 has no in-app username/password. It pairs with a RomM server by device code: the Apple TV shows a code and you approve it in a web browser. A review server is running for you:
@@ -466,33 +466,32 @@ Channel 3 has no in-app username/password. It pairs with a RomM server by device
 Server address: channel3-review.longhair-tet.ts.net
 Username: appreview
 Password: [PASSWORD]
-(Same credentials as the Sign-In Information fields.)
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
 3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with the password above, enter the 8-character code if it is not prefilled, and choose Approve.
-4. Within a few seconds the Apple TV shows "Paired and ready". No password is ever typed on the Apple TV; only a scoped device token is stored there.
+4. Within a few seconds the Apple TV shows "Paired and ready". No password is typed on the Apple TV; only a scoped device token is stored there.
 5. With a controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds; press Start on the controller at the title screen.
 
-If the code expires, choose "New Code" and approve again. This internet-exposed server exists only for review; if a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library; provenance evidence is available on request. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library (provenance available on request). If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
-Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles on the television with a controller.
+Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles with a controller.
 
 WHAT IT DOES NOT CONTAIN
-No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.
+No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library but the one on the server the user authenticates to. The developer has no access to any user's server or content.
 
 EXECUTABLE CODE (Guideline 2.5.2)
-Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is restricted to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
+Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is limited to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
 
 EMULATOR RULES (Guideline 4.7)
-The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered. Access to content is governed by the RomM server's own user accounts and permissions, which the server operator controls.
+The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered. Access to content is governed by the RomM server's own user accounts and permissions.
 
 PRIVACY
 Anonymous usage analytics (Aptabase) are OFF by default and can be enabled at Settings > Privacy; disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings. Licenses, notices, and the privacy policy are readable in the app under Privacy & Legal.
 
 BUSINESS MODEL
-Paid up front; no in-app purchases or subscriptions. The purchase is for client software only. Channel 3 is AGPL-3.0-only; complete notices and source provenance ship in the app under Privacy & Legal.
+Paid up front; no in-app purchases or subscriptions. Channel 3 is AGPL-3.0-only; notices and source provenance are in the app under Privacy & Legal.
 ```
 
 ---

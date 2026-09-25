@@ -7,6 +7,17 @@ Review notes in App Store Connect. The rest is background for us.
 ## Review access
 
 ```text
+A GAME CONTROLLER IS REQUIRED TO PLAY
+
+Games take input only from a game controller. Pair any MFi, PlayStation
+(DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under
+Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri
+Remote browses the library and pauses or exits a game, but it cannot press
+Start: with only the remote, a game stays on its title screen. (The 1.0 (44)
+review screenshot shows Elite's title screen waiting for Start.) The app
+declares GCRequiresControllerUserInteraction and shows "Connect a game
+controller to play" on screen while none is connected.
+
 REVIEW ACCESS
 
 Channel 3 is a client for a self-hosted RomM server, so there is no in-app
@@ -35,10 +46,9 @@ Pairing steps
 4. Within a few seconds the Apple TV changes to "Paired and ready". No
    password is ever typed on the Apple TV; only a scoped device token is
    stored there.
-5. Browse the library by platform, pick a title, and select Play. A physical
-   game controller (any MFi, PlayStation DualShock 4/DualSense, or Xbox
-   Bluetooth controller paired to the Apple TV) is required for gameplay;
-   the Siri Remote navigates the library and the pause menu only.
+5. With the controller connected, browse the library by platform, pick a
+   title, and select Play. Press Start on the controller at the game's title
+   screen; the Siri Remote navigates the library and the pause menu only.
 
 Every title on the review server is public-domain or licensed homebrew,
 copied from the RomM project's own public demo library. Provenance evidence
@@ -98,6 +108,13 @@ or `Aardvark` on Atari 2600.
 - **Verified 2026-09-16:** the `appreview` login returns 200, the `/pair/device`
   page serves, and a device-code request returns a code with a 600-second
   lifetime and the `/pair/device?user_code=` approval path.
+- **Rejected 2026-09-21 (1.0 (44)), resubmitted 2026-09-25 (1.0 (52)).** Apple's
+  screenshot was NES Elite's title screen with the game's own bar, reported as
+  "the loading bar for this game is stuck": the download and the core were fine
+  and the Apple TV had no controller. Build 52 declares the controller
+  requirement, shows it on screen, and resumes downloads through Funnel relay
+  dropouts (`docs/current-status.md`, September 25, 2026). The notes above lead
+  with the controller line for that reason.
 - **Verified 2026-09-16 (simulator):** end-to-end pairing against this server
   completed in the Apple TV 4K (3rd generation) simulator with the `appreview`
   account: Test Connection reported RomM 5.2.0, Start Pairing produced a code,

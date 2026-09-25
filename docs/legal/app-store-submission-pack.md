@@ -450,11 +450,11 @@ Rewritten for the resubmission after the September 21 rejection. The controller
 requirement leads, because the reviewer's screenshot (`Screenshot-0922-142619.png`,
 retrieved September 25) shows NES *Elite*'s title screen with the game's own bar —
 the download had finished and the core was running; the review environment listed
-no game controller, and the Siri Remote cannot press Start. The password placeholder
-is filled from the `reviewer-password` key of the `romm-review-secrets` Kubernetes
-Secret at entry time and never committed. The maintained copy of the pairing text is
+no game controller, and the Siri Remote cannot press Start. The password itself is
+no longer repeated in the notes: the Sign-In Information fields carry it, and the
+notes point there. The maintained copy of the pairing text is
 [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count with the 20-character password: 3983 of 4,000.
+count: 3992 of 4,000.
 
 ```text
 A GAME CONTROLLER IS REQUIRED TO PLAY (please read first)
@@ -465,11 +465,11 @@ Channel 3 has no in-app username/password. It pairs with a RomM server by device
 
 Server address: channel3-review.longhair-tet.ts.net
 Username: appreview
-Password: [PASSWORD]
+Password: see the Sign-In Information fields
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
-3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with the password above, enter the 8-character code if it is not prefilled, and choose Approve.
+3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with that password, enter the 8-character code if it is not prefilled, and choose Approve.
 4. Within a few seconds the Apple TV shows "Paired and ready". No password is typed on the Apple TV; only a scoped device token is stored there.
 5. With a controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds; press Start on the controller at the title screen.
 

@@ -4,6 +4,37 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 52 archive gates and App Store upload (September 25, 2026)
+
+Archived commit `2ca710a` (`review-resubmission-52`) for `generic/platform=tvOS`
+with automatic signing, from a detached worktree at `/tmp/channel3-wt` built by
+the new `Scripts/make-release-worktree.sh` (`SUBMODULES-IDENTICAL`, 27
+entries; cores and export options staged), because `xcodebuild` — even
+`-list` — hung at its banner on the checkout under `~/Documents` while the
+same project copied to `/tmp` answered in two seconds. Archive and derived
+data under `/tmp`. Gates: `bump-build-number.sh --check` OK;
+`test-core-dsym-pipeline.sh` PASS; `verify-core-dsyms.sh --artifacts` 25;
+`verify-core-dsyms.sh --archive` PASS, 25 core dSYMs plus the app;
+`archive-inventory.py` 25 frameworks, build 52, provenance commit `2ca710a`
+(`/tmp/channel3-archive/build52/archive-inventory.json`). The built
+`Info.plist` carries `GCSupportedGameControllers` = ExtendedGamepad +
+MicroGamepad and no `GCRequiresControllerUserInteraction`.
+
+Exported with a copy of `.build/ExportOptions.plist` **without**
+`testFlightInternalTestingOnly`, because this build replaces 44 in the 1.0
+App Store submission and must be eligible for it; Xcode reported "Upload
+succeeded" at 17:15 EDT with no missing-dSYM or "Upload Symbols Failed"
+warning. An earlier export of the same build number (commit `ce3569b`, with
+the Boolean `GCRequiresControllerUserInteraction`) was refused by App Store
+Connect validation (ITMS-90039 "Type Mismatch") before any build record was
+created, so build number 52 was not consumed.
+
+Tests before the archive: package suite 110 tests, 0 failures;
+`Channel3Tests/ROMDownloadStatusTests` (6) and
+`ControllerRequirementNoticeTests` (2) passed on the Apple TV 4K (3rd
+generation) simulator from the worktree. Next: App Store Connect processing,
+then attach 52 to version 1.0 in place of 44 and resubmit.
+
 ## Controller requirement disclosed and shown; downloads resume through relay dropouts — build 52 (September 25, 2026)
 
 **What changed.** The ROM (and firmware) download path no longer hands the

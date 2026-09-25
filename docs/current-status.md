@@ -4,7 +4,7 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
-## Controller requirement declared and shown; downloads resume through relay dropouts — build 52 (September 25, 2026)
+## Controller requirement disclosed and shown; downloads resume through relay dropouts — build 52 (September 25, 2026)
 
 **What changed.** The ROM (and firmware) download path no longer hands the
 whole transfer to one `URLSessionDownloadTask` and hopes. In `Channel3API`:
@@ -50,11 +50,21 @@ redraws only when those words would change, so the per-chunk reports cost
 nothing on screen. Cancel stays available throughout, and the existing "Try
 Again" path is what appears after the retry budget is spent.
 
-**Controller requirement declared and shown.** `Channel3/Info.plist` now
-carries `GCRequiresControllerUserInteraction = true` beside the existing
-`GCSupportsControllerUserInteraction`, plus `GCSupportedGameControllers`
-listing `ExtendedGamepad`, so the App Store listing carries Apple's "Game
-Controller Required" badge and App Review knows to pair one. In the app,
+**Controller requirement disclosed and shown.** Review Guideline 2.4.3 lets
+an Apple TV app require a game controller if the metadata "clearly explains"
+it, so the App Store description's WHAT YOU NEED list now says "A game
+controller (MFi, PlayStation or Xbox) — required to play; the Siri Remote
+browses the library and pauses", and the review notes open with the same
+line. There is no Info.plist declaration for it on tvOS any more: the first
+upload of build 52 failed App Store Connect validation with ITMS-90039 "Type
+Mismatch" on `GCRequiresControllerUserInteraction = true`, and Apple's
+current documentation types the key as a dictionary whose only sub-keys are
+`iOS` (recommended) and `visionOS` (required) — tvOS is not listed — so the key
+was dropped rather than gamble another ten-minute archive on an undocumented
+`tvOS` sub-key. `Channel3/Info.plist` keeps `GCSupportsControllerUserInteraction`
+and gains `GCSupportedGameControllers` listing `ExtendedGamepad` and
+`MicroGamepad` (both documented for tvOS 9+; the app handles the remote's
+Menu). In the app,
 `ControllerRequirementNotice` (pure, tested) decides when to say so: the
 gameplay view overlays "Connect a game controller to play — pair an MFi,
 PlayStation, or Xbox controller in Settings › Remotes and Devices › Bluetooth.

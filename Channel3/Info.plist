@@ -12,17 +12,13 @@
     <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <!-- Games take input from a game controller only; the Siri Remote pauses and
-         exits. Declaring the requirement puts the "Game Controller Required"
-         badge on the App Store listing (App Review's Apple TV had no controller
-         and sat on a title screen it could not advance, see
-         docs/current-status.md, September 25, 2026). -->
+         exits. There is no tvOS form of GCRequiresControllerUserInteraction to
+         say so: App Store Connect rejected the Boolean with ITMS-90039 "Type
+         Mismatch" on September 25, 2026, and Apple documents the dictionary
+         form for iOS and visionOS only. Review Guideline 2.4.3 asks instead
+         that the requirement be explained in the metadata, which the App Store
+         description does; the app also says it on screen. -->
     <key>GCSupportsControllerUserInteraction</key><true/>
-    <!-- App Store Connect rejects the bare Boolean form of this key with
-         "Type Mismatch" (ITMS-90039, September 25, 2026); it wants the
-         per-platform dictionary. -->
-    <key>GCRequiresControllerUserInteraction</key><dict>
-        <key>tvOS</key><true/>
-    </dict>
     <key>GCSupportedGameControllers</key><array>
         <dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
         <dict><key>ProfileName</key><string>MicroGamepad</string></dict>

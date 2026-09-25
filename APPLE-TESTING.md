@@ -14,9 +14,9 @@ Games take input only from a game controller. Pair any MFi, PlayStation
 Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri
 Remote browses the library and pauses or exits a game, but it cannot press
 Start: with only the remote, a game stays on its title screen. (The 1.0 (44)
-review screenshot shows Elite's title screen waiting for Start.) The app
-declares GCRequiresControllerUserInteraction and shows "Connect a game
-controller to play" on screen while none is connected.
+review screenshot shows Elite's title screen waiting for Start.) The App Store
+description states the requirement (Guideline 2.4.3), and the app shows
+"Connect a game controller to play" on screen while none is connected.
 
 REVIEW ACCESS
 
@@ -111,9 +111,9 @@ or `Aardvark` on Atari 2600.
 - **Rejected 2026-09-21 (1.0 (44)), resubmitted 2026-09-25 (1.0 (52)).** Apple's
   screenshot was NES Elite's title screen with the game's own bar, reported as
   "the loading bar for this game is stuck": the download and the core were fine
-  and the Apple TV had no controller. Build 52 declares the controller
-  requirement, shows it on screen, and resumes downloads through Funnel relay
-  dropouts (`docs/current-status.md`, September 25, 2026). The notes above lead
+  and the Apple TV had no controller. Build 52 states the controller
+  requirement in the App Store description (Guideline 2.4.3), shows it on
+  screen, and resumes downloads through Funnel relay dropouts (`docs/current-status.md`, September 25, 2026). The notes above lead
   with the controller line for that reason.
 - **Verified 2026-09-16 (simulator):** end-to-end pairing against this server
   completed in the Apple TV 4K (3rd generation) simulator with the `appreview`

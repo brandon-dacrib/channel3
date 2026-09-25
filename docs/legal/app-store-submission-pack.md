@@ -74,7 +74,7 @@ Games are fetched for the session and cleaned up when you are done. Channel 3 do
 WHAT YOU NEED
 • A RomM 5 server that you run and can reach
 • Game files you are entitled to use, already in your library
-• A controller
+• A game controller (MFi, PlayStation or Xbox) — required to play; the Siri Remote browses the library and pauses
 • Any firmware a given system requires, supplied by you
 
 Channel 3 contains no games, ROMs, firmware, encryption keys, or catalog of any kind, and it cannot browse any library but your own. Compatibility varies by system, title, controller, device and server configuration.
@@ -452,13 +452,17 @@ retrieved September 25) shows NES *Elite*'s title screen with the game's own bar
 the download had finished and the core was running; the review environment listed
 no game controller, and the Siri Remote cannot press Start. The password itself is
 no longer repeated in the notes: the Sign-In Information fields carry it, and the
-notes point there. The maintained copy of the pairing text is
+notes point there. Review Guideline 2.4.3 lets a tvOS app require a game controller only
+if the metadata says so, which is why the description's WHAT YOU NEED list now
+reads "A game controller (MFi, PlayStation or Xbox) — required to play" (entered
+September 25, 2026); there is no tvOS Info.plist declaration for it (see
+`current-status.md`). The maintained copy of the pairing text is
 [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count: 3992 of 4,000.
+count: 3958 of 4,000.
 
 ```text
-A GAME CONTROLLER IS REQUIRED TO PLAY (please read first)
-Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's title screen waiting for Start.) This build declares GCRequiresControllerUserInteraction and shows "Connect a game controller to play" on screen while none is connected.
+A GAME CONTROLLER IS REQUIRED TO PLAY
+Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's title screen waiting for Start.) The App Store description states the requirement (Guideline 2.4.3), and the app shows "Connect a game controller to play" on screen while none is connected.
 
 HOW TO SIGN IN
 Channel 3 has no in-app username/password. It pairs with a RomM server by device code: the Apple TV shows a code and you approve it in a web browser. A review server is running for you:
@@ -473,7 +477,7 @@ Password: see the Sign-In Information fields
 4. Within a few seconds the Apple TV shows "Paired and ready". No password is typed on the Apple TV; only a scoped device token is stored there.
 5. With a controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds; press Start on the controller at the title screen.
 
-If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library (provenance available on request). If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
 Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles with a controller.

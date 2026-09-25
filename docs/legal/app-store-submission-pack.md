@@ -464,12 +464,12 @@ reads "A game controller (MFi, PlayStation or Xbox) — required to play" (enter
 September 25, 2026); there is no tvOS Info.plist declaration for it (see
 `current-status.md`). The maintained copy of the pairing text is
 [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count: 3939 of 4,000.
+count: 3971 of 4,000.
 
 ```text
 PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
 1. A physical Apple TV (tvOS 18 or later).
-2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. The Siri Remote browses the library and pauses or exits a game, but it CANNOT press Start.
+2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. THE APPLE TV (SIRI) REMOTE WILL NOT SUFFICE: it browses the library and pauses or exits a game, but it CANNOT press Start.
 3. A phone or computer with a web browser, to approve the pairing code (step 3 below).
 
 ABOUT THE 1.0 (44) SCREENSHOT: the bar in it was NOT a loading bar. It is part of the game: Elite's own NES title screen, which waits for the player to press Start. The download had already finished and the game was running normally; nothing was stuck. With a controller paired, press Start on the controller and the game begins. The app now shows "Connect a game controller to play" on screen while none is connected.

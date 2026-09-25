@@ -13,8 +13,8 @@ PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
 2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi,
    PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings
    > Remotes and Devices > Bluetooth). Games take input ONLY from a game
-   controller. The Siri Remote browses the library and pauses or exits a
-   game, but it CANNOT press Start.
+   controller. THE APPLE TV (SIRI) REMOTE WILL NOT SUFFICE: it browses the
+   library and pauses or exits a game, but it CANNOT press Start.
 3. A phone or computer with a web browser, to approve the pairing code.
 
 ABOUT THE 1.0 (44) SCREENSHOT: the bar in it was NOT a loading bar. It is

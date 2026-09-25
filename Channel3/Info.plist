@@ -11,7 +11,16 @@
     <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <!-- Games take input from a game controller only; the Siri Remote pauses and
+         exits. Declaring the requirement puts the "Game Controller Required"
+         badge on the App Store listing (App Review's Apple TV had no controller
+         and sat on a title screen it could not advance, see
+         docs/current-status.md, September 25, 2026). -->
     <key>GCSupportsControllerUserInteraction</key><true/>
+    <key>GCRequiresControllerUserInteraction</key><true/>
+    <key>GCSupportedGameControllers</key><array>
+        <dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
+    </array>
     <key>LSRequiresIPhoneOS</key><true/>
     <key>NSAppTransportSecurity</key><dict>
         <key>NSAllowsLocalNetworking</key><true/>

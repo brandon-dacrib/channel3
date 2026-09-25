@@ -444,33 +444,40 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (as entered in App Store Connect, September 17, 2026)
+## 10. App Review notes (as entered in App Store Connect, September 25, 2026)
 
-The reviewer-facing block leads, because that is the only part a reviewer needs to
-act on; the guideline explanations follow. 3,699 of the 4,000-character limit. The
-same credentials are in the Sign-In Information fields with "Sign-in required" checked.
-The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
-change both together.
+Rewritten for the resubmission after the September 21 rejection. The controller
+requirement leads, because the reviewer's screenshot (`Screenshot-0922-142619.png`,
+retrieved September 25) shows NES *Elite*'s title screen with the game's own bar —
+the download had finished and the core was running; the review environment listed
+no game controller, and the Siri Remote cannot press Start. The password placeholder
+is filled from the `reviewer-password` key of the `romm-review-secrets` Kubernetes
+Secret at entry time and never committed. The maintained copy of the pairing text is
+[`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
+count with the 20-character password: 4295 of 4,000.
 
 ```text
-HOW TO SIGN IN AND TEST (please read first)
+A GAME CONTROLLER IS REQUIRED TO PLAY (please read first)
+Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's NES title screen; its bar is drawn by the game, which waits for Start on a controller.) This build declares the requirement (GCRequiresControllerUserInteraction) and shows "Connect a game controller to play" on screen while none is connected.
+
+HOW TO SIGN IN
 Channel 3 has no in-app username/password. It pairs with a RomM server by device code: the Apple TV shows a code and you approve it in a web browser. A review server is running for you:
 
 Server address: channel3-review.longhair-tet.ts.net
 Username: appreview
-Password: [the reviewer password from the romm-review-secrets Kubernetes Secret]
+Password: [PASSWORD]
 (Same credentials as the Sign-In Information fields.)
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
 3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with the password above, enter the 8-character code if it is not prefilled, and choose Approve.
 4. Within a few seconds the Apple TV shows "Paired and ready". No password is ever typed on the Apple TV; only a scoped device token is stored there.
-5. Browse by platform, pick a title, and select Play. A physical game controller (MFi, DualShock 4/DualSense, or Xbox Bluetooth) is required for gameplay; the Siri Remote navigates the library and pause menu only.
+5. With a controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds; press Start on the controller at the title screen.
 
-If the code expires, choose "New Code" and approve again. Small NES, Game Boy, or Atari 2600 titles load in seconds and are the best first test; this internet-exposed server exists only for review and is slower than the home-network setup the app is designed for. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library; provenance evidence is available on request. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve again. This internet-exposed server exists only for review; if a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library; provenance evidence is available on request. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
-Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles on Apple TV with a controller.
+Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles on the television with a controller.
 
 WHAT IT DOES NOT CONTAIN
 No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library other than the one on the server the user authenticates to. The developer has no access to any user's server or content.

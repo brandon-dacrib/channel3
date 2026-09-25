@@ -283,6 +283,26 @@ public struct GameplayPauseState: Equatable {
     }
 }
 
+/// What the app says when a game is running and no game controller is
+/// connected. Games take input from a game controller only — the Siri Remote
+/// pauses (Menu) and exits — so without one a title screen simply waits for a
+/// Start press that can never come. App Review photographed exactly that and
+/// called it a stuck loading bar; the notice exists so the next person sees
+/// the cause instead.
+struct ControllerRequirementNotice {
+    static let title = "Connect a game controller to play"
+    static let detail = "Pair an MFi, PlayStation, or Xbox controller in Settings › Remotes and Devices › Bluetooth. The Siri Remote only pauses (Menu) and exits."
+    /// Shown on the detail screen beside Play.
+    static let detailScreenCaption = "No game controller connected — one is required to play."
+
+    /// The notice belongs on screen only while the core is running and the
+    /// game is not paused: the pause menu already explains itself, and before
+    /// the first frame the loading label is the message.
+    static func isNeeded(connectedControllers: Int, isRunning: Bool, isPaused: Bool) -> Bool {
+        connectedControllers == 0 && isRunning && !isPaused
+    }
+}
+
 /// What the detail screen says about a transfer in flight. Pure state, so the
 /// wording — and the rule for when a quiet connection counts as stalled — can
 /// be tested without a network.
@@ -1840,6 +1860,15 @@ private struct LibraryGameView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) {
+            if ControllerRequirementNotice.isNeeded(
+                connectedControllers: controllerInput.controllerNames.count,
+                isRunning: startupPhase == .running,
+                isPaused: pauseState.isPaused
+            ) {
+                controllerRequiredNotice
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Leaving for the Home screen or another app: keep the place, the
             // way exiting does, and stop the core until the user comes back.
@@ -2304,6 +2333,31 @@ private struct LibraryGameView: View {
     /// The pause menu: the game's cover beside its actions. Save Point and
     /// Load Save Point live here as well as on the controller shortcuts, so a
     /// Siri Remote can reach them.
+    /// Over the game, low and out of the picture's way, until a controller
+    /// connects. It takes no focus and no input, so Menu still pauses.
+    private var controllerRequiredNotice: some View {
+        HStack(alignment: .top, spacing: 22) {
+            Image(systemName: "gamecontroller")
+                .font(.system(size: 44, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ControllerRequirementNotice.title)
+                    .font(.title3.bold())
+                Text(ControllerRequirementNotice.detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: 900, alignment: .leading)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 22)
+        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.bottom, 70)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("gameplay-controller-required")
+    }
+
     @ViewBuilder private var pauseOverlay: some View {
         HStack(alignment: .center, spacing: 30) {
             RomMArtwork(
@@ -2472,6 +2526,7 @@ struct ROMDetailView: View {
     let support: PlatformSupport
     let onReady: (BundledLibretroCore, URL, RomMState?) -> Void
 
+    @EnvironmentObject private var controllerInput: ControllerInputProvider
     @EnvironmentObject private var connection: ServerConnectionCoordinator
     @StateObject private var acquisition = ROMAcquisition()
     @State private var selectedFile: RomMGameFile?
@@ -2756,25 +2811,34 @@ struct ROMDetailView: View {
         if case let .supported(core) = support {
             switch acquisition.phase {
             case .idle:
-                Button {
-                    guard let launchFile else { return }
-                    acquisition.start(
-                        game: game,
-                        file: launchFile,
-                        core: core,
-                        connection: connection
-                    ) { romURL in
-                        onReady(core, romURL, selectedState)
+                VStack(alignment: .leading, spacing: 12) {
+                    Button {
+                        guard let launchFile else { return }
+                        acquisition.start(
+                            game: game,
+                            file: launchFile,
+                            core: core,
+                            connection: connection
+                        ) { romURL in
+                            onReady(core, romURL, selectedState)
+                        }
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                            .font(.title3.bold())
+                            .padding(.horizontal, 30)
+                            .padding(.vertical, 8)
                     }
-                } label: {
-                    Label("Play", systemImage: "play.fill")
-                        .font(.title3.bold())
-                        .padding(.horizontal, 30)
-                        .padding(.vertical, 8)
+                    .disabled(launchFile == nil)
+                    .prefersDefaultFocus(in: detailScope)
+                    .accessibilityIdentifier("rom-detail-play")
+
+                    if controllerInput.controllerNames.isEmpty {
+                        Label(ControllerRequirementNotice.detailScreenCaption, systemImage: "gamecontroller")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("rom-detail-controller-required")
+                    }
                 }
-                .disabled(launchFile == nil)
-                .prefersDefaultFocus(in: detailScope)
-                .accessibilityIdentifier("rom-detail-play")
 
             case let .downloading(status):
                 VStack(alignment: .leading, spacing: 14) {

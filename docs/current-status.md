@@ -4,7 +4,7 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
-## Downloads resume through relay dropouts, and the bar says when it is waiting — build 52 (September 25, 2026)
+## Controller requirement declared and shown; downloads resume through relay dropouts — build 52 (September 25, 2026)
 
 **What changed.** The ROM (and firmware) download path no longer hands the
 whole transfer to one `URLSessionDownloadTask` and hopes. In `Channel3API`:
@@ -50,6 +50,24 @@ redraws only when those words would change, so the per-chunk reports cost
 nothing on screen. Cancel stays available throughout, and the existing "Try
 Again" path is what appears after the retry budget is spent.
 
+**Controller requirement declared and shown.** `Channel3/Info.plist` now
+carries `GCRequiresControllerUserInteraction = true` beside the existing
+`GCSupportsControllerUserInteraction`, plus `GCSupportedGameControllers`
+listing `ExtendedGamepad`, so the App Store listing carries Apple's "Game
+Controller Required" badge and App Review knows to pair one. In the app,
+`ControllerRequirementNotice` (pure, tested) decides when to say so: the
+gameplay view overlays "Connect a game controller to play — pair an MFi,
+PlayStation, or Xbox controller in Settings › Remotes and Devices › Bluetooth.
+The Siri Remote only pauses (Menu) and exits." along the bottom of the picture
+whenever the core is running unpaused with `controllerNames` empty, and takes it
+down the moment a gamepad connects; the detail screen shows "No game controller
+connected — one is required to play." under Play in the same condition.
+`ROMDetailView` gains the `ControllerInputProvider` environment object for
+that. Playing with the Siri Remote itself (microGamepad d-pad/click/play-pause
+mapped to D-pad/A/Start while no gamepad is present) is the natural next step
+and is deliberately not in this build: it needs a real Apple TV and remote in
+hand to qualify, and the resubmission should not wait on it.
+
 **Why this shape.** Apple's *Networking Overview* (the page the rejection
 cites) asks for exactly this: avoid hard timeouts and let the user cancel
 instead, retry automatically when the network is back, offer resume for
@@ -74,9 +92,10 @@ found writing them: CFNetwork holds a stubbed protocol's small chunks back
 until the load finishes and drops them on failure, so the dropped-connection
 test sends a 200 KB chunk to get the progressive delivery a real socket
 gives. `Channel3Tests/ROMDownloadStatusTests` pin the label transitions and
-the five-second stall rule. Not yet exercised: an actual relay dropout on
-device; the simulator run and archive gates are recorded below with the
-build.
+the five-second stall rule; `ControllerRequirementNoticeTests` pin when the
+notice appears. Not yet exercised: an actual relay dropout on device, and the
+notice on a real Apple TV without a controller; the simulator run and archive
+gates are recorded below with the build.
 
 ## App Review rejected 1.0 (44): subtitle wording and a stalled download bar (September 21–25, 2026)
 
@@ -121,8 +140,26 @@ On the app side the download request carries a 60-second **idle** timeout
 (`URLRequest.timeoutInterval`, "no bytes for this long"), after which
 `ROMAcquisition` shows the error and a Try Again button. A slow transfer never
 trips it; a stalled or black-holed connection freezes the bar for a full
-minute first, which is what a reviewer photographs. Nothing in the bar itself
-distinguishes "slow" from "no bytes have arrived".
+minute first. Nothing in the bar itself distinguishes "slow" from "no bytes
+have arrived".
+
+**The screenshot says otherwise (retrieved September 25).** Apple's
+`Screenshot-0922-142619.png` (1920×1080) is not the detail screen at all: it
+is gameplay, with NES *Elite*'s box art as the bezel and the game's title
+screen — the winged ELITE logo, the spinning ship — inside the CRT window, and
+a grey bar at the bottom left of the game picture that the game draws itself.
+So for that reviewer the download completed, the archive expanded, FCEUmm
+started, and frames rendered. What they photographed is a title screen waiting
+for Start. The Review Environment lists only "Apple TV"; games take input from
+a game controller only (the Siri Remote pauses and exits, and the gameplay
+view's `onPlayPauseCommand`/`onTapGesture` handlers are not reached while the
+root `GCEventViewController` has `controllerUserInteractionEnabled` off), so
+with no controller paired the game can only sit there. The relay dropouts
+measured above are real and the download hardening below ships anyway, but
+they were not what this reviewer hit. Apple's *Networking Overview*, which
+the rejection cites, asks for cancelable operations, automatic retry and
+resume rather than hard timeouts, and no "babysitting" — the download work
+follows it; the controller requirement is the actual defect.
 
 ## Build 51 archive gates and internal TestFlight upload (September 17, 2026)
 

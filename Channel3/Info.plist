@@ -17,9 +17,15 @@
          and sat on a title screen it could not advance, see
          docs/current-status.md, September 25, 2026). -->
     <key>GCSupportsControllerUserInteraction</key><true/>
-    <key>GCRequiresControllerUserInteraction</key><true/>
+    <!-- App Store Connect rejects the bare Boolean form of this key with
+         "Type Mismatch" (ITMS-90039, September 25, 2026); it wants the
+         per-platform dictionary. -->
+    <key>GCRequiresControllerUserInteraction</key><dict>
+        <key>tvOS</key><true/>
+    </dict>
     <key>GCSupportedGameControllers</key><array>
         <dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
+        <dict><key>ProfileName</key><string>MicroGamepad</string></dict>
     </array>
     <key>LSRequiresIPhoneOS</key><true/>
     <key>NSAppTransportSecurity</key><dict>

@@ -7,16 +7,22 @@ Review notes in App Store Connect. The rest is background for us.
 ## Review access
 
 ```text
-A GAME CONTROLLER IS REQUIRED TO PLAY
+PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
 
-Games take input only from a game controller. Pair any MFi, PlayStation
-(DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under
-Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri
-Remote browses the library and pauses or exits a game, but it cannot press
-Start: with only the remote, a game stays on its title screen. (The 1.0 (44)
-review screenshot shows Elite's title screen waiting for Start.) The App Store
-description states the requirement (Guideline 2.4.3), and the app shows
-"Connect a game controller to play" on screen while none is connected.
+1. A physical Apple TV (tvOS 18 or later).
+2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi,
+   PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings
+   > Remotes and Devices > Bluetooth). Games take input ONLY from a game
+   controller. The Siri Remote browses the library and pauses or exits a
+   game, but it CANNOT press Start.
+3. A phone or computer with a web browser, to approve the pairing code.
+
+ABOUT THE 1.0 (44) SCREENSHOT: the bar in it was NOT a loading bar. It is
+part of the game: Elite's own NES title screen, which waits for the player to
+press Start. The download had already finished and the game was running
+normally; nothing was stuck. With a controller paired, press Start on the
+controller and the game begins. The app now shows "Connect a game controller
+to play" on screen while none is connected.
 
 REVIEW ACCESS
 

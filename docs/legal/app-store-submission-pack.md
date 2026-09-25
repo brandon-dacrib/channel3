@@ -448,8 +448,12 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ## 10. App Review notes (as entered in App Store Connect, September 25, 2026)
 
-Rewritten for the resubmission after the September 21 rejection. The controller
-requirement leads, because the reviewer's screenshot (`Screenshot-0922-142619.png`,
+Rewritten for the resubmission after the September 21 rejection, and revised again
+the same evening (while 1.0 (52) was already "Waiting for Review" — App Store
+Connect keeps the notes editable in that state) so the opening states outright
+what a tester needs: a physical Apple TV, a paired game controller to press
+Start, and that the bar in Apple's screenshot was the game's own title screen.
+The controller requirement leads, because the reviewer's screenshot (`Screenshot-0922-142619.png`,
 retrieved September 25) shows NES *Elite*'s title screen with the game's own bar —
 the download had finished and the core was running; the review environment listed
 no game controller, and the Siri Remote cannot press Start. The password itself is
@@ -460,14 +464,18 @@ reads "A game controller (MFi, PlayStation or Xbox) — required to play" (enter
 September 25, 2026); there is no tvOS Info.plist declaration for it (see
 `current-status.md`). The maintained copy of the pairing text is
 [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count: 3958 of 4,000.
+count: 3939 of 4,000.
 
 ```text
-A GAME CONTROLLER IS REQUIRED TO PLAY
-Games take input only from a game controller. Pair any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller with the Apple TV under Settings > Remotes and Devices > Bluetooth before pressing Play. The Siri Remote browses the library and pauses or exits a game, but it cannot press Start: with only the remote, a game stays on its title screen. (The 1.0 (44) review screenshot shows Elite's title screen waiting for Start.) The App Store description states the requirement (Guideline 2.4.3), and the app shows "Connect a game controller to play" on screen while none is connected.
+PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
+1. A physical Apple TV (tvOS 18 or later).
+2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. The Siri Remote browses the library and pauses or exits a game, but it CANNOT press Start.
+3. A phone or computer with a web browser, to approve the pairing code (step 3 below).
+
+ABOUT THE 1.0 (44) SCREENSHOT: the bar in it was NOT a loading bar. It is part of the game: Elite's own NES title screen, which waits for the player to press Start. The download had already finished and the game was running normally; nothing was stuck. With a controller paired, press Start on the controller and the game begins. The app now shows "Connect a game controller to play" on screen while none is connected.
 
 HOW TO SIGN IN
-Channel 3 has no in-app username/password. It pairs with a RomM server by device code: the Apple TV shows a code and you approve it in a web browser. A review server is running for you:
+There is no in-app username/password: the Apple TV shows a device code and you approve it in a web browser. A review server is running for you:
 
 Server address: channel3-review.longhair-tet.ts.net
 Username: appreview
@@ -475,29 +483,29 @@ Password: see the Sign-In Information fields
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
-3. On any phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with that password, enter the 8-character code if it is not prefilled, and choose Approve.
-4. Within a few seconds the Apple TV shows "Paired and ready". No password is typed on the Apple TV; only a scoped device token is stored there.
-5. With a controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds; press Start on the controller at the title screen.
+3. On the phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with that password, enter the 8-character code if it is not prefilled, and choose Approve.
+4. Within a few seconds the Apple TV shows "Paired and ready"; only a scoped device token is stored there.
+5. With the controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds. Every game then waits at its title screen: press Start on the controller.
 
-If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on it is public-domain or licensed homebrew from the RomM project's public demo library. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on the server is public-domain or licensed homebrew from the RomM project's public demo library. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
 Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles with a controller.
 
 WHAT IT DOES NOT CONTAIN
-No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library but the one on the server the user authenticates to. The developer has no access to any user's server or content.
+No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library but the one on the server the user authenticates to; the developer has no access to any user's server or content.
 
 EXECUTABLE CODE (Guideline 2.5.2)
-Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime. Module loading is limited to a compile-time allowlist of bundled frameworks; there is no downloader, updater, writable executable location, or JIT entitlement.
+Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime; no downloader, updater, writable executable location, or JIT entitlement.
 
 EMULATOR RULES (Guideline 4.7)
-The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered. Access to content is governed by the RomM server's own user accounts and permissions.
+The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered.
 
 PRIVACY
-Anonymous usage analytics (Aptabase) are OFF by default and can be enabled at Settings > Privacy; disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created by this app; pairing credentials stay in the device Keychain and can be cleared in Settings. Licenses, notices, and the privacy policy are readable in the app under Privacy & Legal.
+Anonymous usage analytics (Aptabase) are OFF by default and can be enabled at Settings > Privacy; disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created; pairing credentials stay in the device Keychain and can be cleared in Settings. Licenses, notices and the privacy policy are in the app under Privacy & Legal.
 
 BUSINESS MODEL
-Paid up front; no in-app purchases or subscriptions. Channel 3 is AGPL-3.0-only; notices and source provenance are in the app under Privacy & Legal.
+Paid up front; no in-app purchases or subscriptions. Channel 3 is AGPL-3.0-only.
 ```
 
 ---

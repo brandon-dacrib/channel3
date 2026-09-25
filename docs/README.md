@@ -30,7 +30,10 @@ the [trademark branches](legal/trademark.md), and draft
 [rights-holder process](legal/rights-holder-contact.md).
 
 Third-party source, core, binary-artifact, build-tool, and notice status is tracked in
-[`license.md`](license.md) — still the file to update when a dependency changes. The
+[`license.md`](license.md) — still the file to update when a dependency changes.
+[`core-license-summary.md`](core-license-summary.md) is a compact core/license
+lookup table derived from it and from `platform-support.md`; it defers to both on
+any conflict and does not stand in for the legal package's open findings. The
 build-11 evidence records are [`app-store-license-review.md`](app-store-license-review.md)
 (per-component matrix and pinned license links),
 [`compiled-license-closure.md`](compiled-license-closure.md) (observed nested

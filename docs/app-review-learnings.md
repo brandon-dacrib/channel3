@@ -1,0 +1,109 @@
+# App Review learnings
+
+**Recorded:** September 25, 2026, from the rejection of 1.0 (44) on
+September 21 and the same-day resubmission of 1.0 (52). These are the
+non-obvious findings about App Review, App Store Connect, and the tvOS
+metadata rules that the next submission should not have to rediscover. The
+chronological record is in [`current-status.md`](current-status.md) (the
+September 25 entries); the field-by-field submission is in
+[`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md);
+the network side is in [`networking-learnings.md`](networking-learnings.md).
+
+## 1. Get the reviewer's screenshot before diagnosing anything
+
+- The rejection said *"the loading bar for this game is stuck here and won't
+  load"*. Two hours of network diagnosis followed — correct, measurable, and
+  beside the point. The screenshot was NES *Elite*'s title screen inside its
+  bezel: the download had finished, the core was running, and the "bar" is
+  drawn by the game while it waits for Start. Read the attachment first; the
+  words in a rejection describe what the reviewer *believed*.
+- Read the **Review Environment** block literally. It listed "Apple TV" and
+  nothing else — no game controller — which was the whole story.
+- **Retrieving the attachment.** On the submission details page the
+  "Download" button fetches a signed `itunes-assets` URL into a `Blob` and
+  clicks a temporary anchor; under browser automation nothing reached
+  `~/Downloads`. What worked: hook `URL.createObjectURL` to keep the blob,
+  click Download, render the blob into a fixed full-viewport `<img>`, and
+  screenshot the tab.
+
+## 2. A title screen looks like a hang to someone without a controller
+
+- Games take input from a game controller only; the Siri Remote's SwiftUI
+  commands never reach the gameplay view
+  ([`tvos-ui-learnings.md`](tvos-ui-learnings.md) §13). With only the remote,
+  every game sits on its title screen forever, and a reviewer who expects a
+  loading bar will see one.
+- The notes must therefore **lead** with the hardware list — a physical Apple
+  TV, a game controller paired before pressing Play, "the Apple TV remote will
+  not suffice", a phone or computer for the pairing code — and, after a
+  rejection, say outright what the screenshot showed. The requirement also
+  belongs in the App Store description (§3) and on screen: build 52's
+  `ControllerRequirementNotice` overlays "Connect a game controller to play"
+  whenever the core runs with no gamepad connected. On-screen text is the only
+  channel a reviewer cannot skip.
+
+## 3. Requiring a controller on tvOS is a metadata statement, not a plist key
+
+- Review Guideline **2.4.3**: an Apple TV app should be usable with the Siri
+  Remote or third-party game controllers, and *"if you require a game
+  controller, make sure you clearly explain that in your metadata."* The
+  description's WHAT YOU NEED list now reads "A game controller (MFi,
+  PlayStation or Xbox) — required to play".
+- **`GCRequiresControllerUserInteraction` has no tvOS form any more.** App
+  Store Connect refused the upload with **ITMS-90039 "Type Mismatch"** on the
+  Boolean, and Apple's documentation now types the key as a dictionary whose
+  only sub-keys are `iOS` (recommended) and `visionOS` (required). Do not
+  gamble an undocumented `tvOS` sub-key: every validation failure costs a full
+  archive (about ten minutes), though not a build number — validation fails
+  before any build record exists.
+- Keep `GCSupportsControllerUserInteraction` and list the profiles in
+  `GCSupportedGameControllers` (`ExtendedGamepad`, `MicroGamepad`; both
+  documented for tvOS 9+).
+
+## 4. Apple product names in the subtitle (5.2.5)
+
+- `Your RomM library on Apple TV` was rejected as *"terms for Apple TV in the
+  app subtitle in an inappropriate manner"*. Keep Apple product names out of
+  the name, subtitle and keywords. The description's two "your Apple TV"
+  sentences were not cited but were reworded anyway. Recount after every
+  subtitle edit — the limit is 30 characters.
+
+## 5. App Store Connect mechanics
+
+- **Typing, not scripting.** Programmatic value writes (and automated
+  `form_input`) do not register with the React form; a textarea reverts on
+  the spot. Click the field, select all, type. A 4,000-character paste can
+  time out at the automation layer and still land — verify by reloading.
+- **Notes:** 4,000-character limit. Do not repeat the reviewer password in
+  them; the Sign-In Information fields carry it, and the notes point there.
+- **Resubmitting after a rejection.** Remove the rejected build from the
+  version, Add Build, Save (status becomes "Prepare for Submission"). The
+  submission page still shows "Unresolved Issues" with "Resubmit to App
+  Review" disabled until you press **Update Review** on the version page;
+  then Resubmit. A build reached "Ready to Submit" about five minutes after
+  upload.
+- **App Review Information stays editable while "Waiting for Review".** The
+  notes were rewritten twice after resubmission without cancelling anything.
+- **App Store-eligible exports.** The gitignored `.build/ExportOptions.plist`
+  sets `testFlightInternalTestingOnly=true`; a build exported with it can go
+  to internal testers only and is greyed out in the version's Add Build
+  picker (builds 49–51 were). Export a resubmission build with a copy that
+  omits the key ([`release-workflow.md`](release-workflow.md) step 7).
+- **Sessions.** A Chrome restart signed App Store Connect out; only a person
+  can sign back in. Password-manager overlays can wedge a tab — open a new
+  one.
+
+## 6. Keep the review server's logs through a review
+
+- All three review pods were recreated two days after the review, so the
+  request logs from review day were gone before anyone looked, and the
+  question "did the reviewer's download fail?" could only be answered by the
+  screenshot. Do not restart the review namespace while a rejection is open,
+  or ship its logs somewhere durable first.
+
+## 7. The links a rejection cites are hints, not a diagnosis
+
+- The 2.1(a) rejection linked Apple's *Networking Overview*. Following it
+  produced real hardening (resumable downloads, honest progress), which was
+  worth shipping — but the reviewer's problem was input, not networking.
+  Do the cheap check (§1) before the expensive one.

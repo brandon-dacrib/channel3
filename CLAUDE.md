@@ -88,6 +88,8 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
   image decode sizing — plus what the simulator structurally cannot prove.
 - `docs/platform-support.md` — the supported / blocked / unsupported platform matrix with RomM's real slugs and the reason (licensing, hardware rendering, firmware, not in RomM's catalogue) behind every gap. Update it, the resolver in `LibraryView.swift`, and the slug test together.
 - `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
+- `docs/app-review-learnings.md` — read before any App Store submission or rejection reply: get the reviewer's screenshot first, what a tvOS controller requirement may and may not declare (Guideline 2.4.3, no plist key), the App Store Connect resubmission mechanics ("Update Review" before "Resubmit", notes editable while waiting, App Store-eligible export).
+- `docs/networking-learnings.md` — read before touching the download path or the review server's exposure: measuring the public Funnel path, idle-vs-total timeouts and the resume policy, why the transport is a data task and not a download task, and the `URLProtocol` stub traps.
 - `docs/on-device-testing.md` — running the core smoke + server-ROM gameplay suites on the paired Apple TV, the SwiftPM-on-device install workarounds, and the GB/GBA crash investigation status.
 
 ## Testing environment notes

@@ -234,3 +234,29 @@ screen in the app.
 and the label in the same colour, so the text disappears until focus
 inverts it. Leave toggles untinted, and do not wrap them in another plate:
 the toggle draws its own and inverts it under focus.
+
+## 13. During gameplay the Siri Remote reaches the app only through `GCMicroGamepad`
+
+`ControllerRoutingCoordinator.beginGameplay()` turns
+`controllerUserInteractionEnabled` off on the root `GCEventViewController`, so
+remote presses are delivered by the Game Controller framework and not as UIKit
+focus events. In that state the gameplay view's SwiftUI modifiers —
+`onPlayPauseCommand`, `onTapGesture`, `onMoveCommand` — never fire; they are
+left over from before the routing change. The remote's only live path is the
+microGamepad handler that `GameControllerRootViewController` installs, which
+handles Menu (pause). The remote therefore **cannot press Start**, and every
+game waits on its title screen — which App Review, testing without a
+controller, reported as "the loading bar for this game is stuck"
+([`app-review-learnings.md`](app-review-learnings.md) §2).
+
+Two consequences:
+
+- Until the remote is a controller, the app has to say so. Build 52's
+  `ControllerRequirementNotice` overlays "Connect a game controller to play"
+  whenever the core runs unpaused with `ControllerInputProvider.controllerNames`
+  empty, and the detail screen captions Play the same way.
+- If remote gameplay is wanted, adopt the microGamepad in
+  `ControllerInputProvider` (`dpad`, `buttonA` → A, `buttonX` play/pause →
+  Start) only while no extended gamepad is connected, and qualify it on a real
+  Apple TV: the simulator's remote is a UIKit press and would make the dead
+  SwiftUI handlers look alive.

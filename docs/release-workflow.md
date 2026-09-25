@@ -123,6 +123,12 @@ of a release for a particular change; otherwise use this checklist.
    Also set `testFlightInternalTestingOnly=true` while external release gates are
    open. Xcode then makes the uploaded build ineligible for external TestFlight
    or App Store distribution, including automatic tester-group assignment.
+   **A build meant for an App Store submission must be exported without that
+   key** — export with a copy of the plist that omits it, as build 52 was on
+   September 25, 2026; a build uploaded with it is greyed out in the version's
+   Add Build picker. After a rejection, swap the build on the version page,
+   Save, press **Update Review** there, and only then "Resubmit to App Review"
+   (`app-review-learnings.md` §5).
 8. Confirm Xcode reports a successful upload with no missing-dSYM or
    `Upload Symbols Failed` warning. Update `docs/current-status.md` with the
    build number, upload result, and warnings (or explicitly record none), then

@@ -4,6 +4,22 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## 1.0 (52) resubmitted to App Review (September 25, 2026)
+
+Build 52 finished App Store Connect processing ("Ready to Submit") within
+minutes of the 17:15 EDT upload. On the tvOS 1.0 version page build 44 was
+removed, 1.0 (52) added, and the page saved; its status moved from
+"Rejected" to "Prepare for Submission". The subtitle, description and review
+notes entered earlier in the day all read back correctly after a fresh
+sign-in. **App Store Connect quirk worth knowing:** the review submission's
+"Resubmit to App Review" button stays disabled ("Unresolved Issues", item
+still "Rejected") after the build swap; pressing **Update Review** on the
+version page is what re-marks the item "Ready for Review" and enables the
+button. Resubmitted at **17:22 EDT**; the App Review list shows the tvOS 1.0
+submission "Waiting for Review". The review server stays up until Apple is
+done. Not done: External Testers distribution of 52 (internal group only, by
+automatic assignment), and Siri Remote gameplay (see the build 52 entry).
+
 ## Build 52 archive gates and App Store upload (September 25, 2026)
 
 Archived commit `2ca710a` (`review-resubmission-52`) for `generic/platform=tvOS`

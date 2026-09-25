@@ -8,8 +8,10 @@ September 14, 2026)<br>
 **Status:** **rejected by App Review on September 21, 2026** (submission
 `068ea28f-0d25-4125-9dea-95b65c3f07ec`, reviewed on Apple TV, tvOS 26.6): Guideline
 5.2.5 for the subtitle's "Apple TV" wording, and Guideline 2.1(a) because a game's
-download progress bar sat still for the reviewer. §13 records both findings and the
-resubmission. Every field below is entered on app `6812823444`. The release gates in
+download progress bar sat still for the reviewer. **Resubmitted September 25, 2026
+at 17:22 EDT as 1.0 (52)** — "Waiting for Review"; `current-status.md` (September 25
+entries) records the diagnosis, the fixes, and the App Store Connect steps. Every
+field below is entered on app `6812823444`. The release gates in
 [`counsel-brief.md`](counsel-brief.md) and
 [`compliance-gap-register.md`](compliance-gap-register.md) remain open; the maintainer
 directed that submission proceed regardless.

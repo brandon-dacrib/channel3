@@ -1,8 +1,128 @@
 # Current implementation status
 
-**Updated:** September 17, 2026
+**Updated:** September 25, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## Downloads resume through relay dropouts, and the bar says when it is waiting — build 52 (September 25, 2026)
+
+**What changed.** The ROM (and firmware) download path no longer hands the
+whole transfer to one `URLSessionDownloadTask` and hopes. In `Channel3API`:
+
+- `HTTPTransport.download(_:to:progress:)` streams the body through a data
+  task into the destination file as chunks arrive. It reports bytes-so-far and
+  the expected final size (from `Content-Range` or `Content-Length`) instead
+  of a fraction; appends a `206 Partial Content` body to the file it was asked
+  to continue, replaces the file for any other 2xx, refuses a 206 whose start
+  is not the file's current size, and **keeps the bytes already written when
+  the connection drops**. The download task could not do the last part: it
+  discards its temporary file on failure, which is exactly the case where the
+  bytes are worth keeping. A non-2xx body still comes back in memory and never
+  touches the file. The buffering protocol extension for `data(for:)`-only
+  transports follows the same append/replace rule.
+- `RomMServerClient.downloadROMFile` and `downloadFirmware` share
+  `downloadResumably`, which re-requests from the file's current size with a
+  `Range: bytes=N-` header whenever an attempt fails on the transport, under
+  `RomMDownloadRetryPolicy.standard`: a **20-second idle timeout** per attempt
+  (bytes still arriving never trip it), up to **six consecutive attempts
+  without a byte**, 1/2/4/8/8-second backoff, an attempt that did deliver bytes
+  resetting the count, and a hard ceiling of 20 attempts. A `416` after a
+  resume deletes the partial file and starts over; every other HTTP error and
+  any cancellation is thrown at once, never retried. The pause between
+  attempts is injectable so tests do not sleep. Each attempt announces itself
+  through the progress callback before its first byte, with the byte count
+  and total carried over, so the screen can say it is retrying. The client
+  init gains `downloadRetryPolicy` and `sleep` parameters with defaults; no
+  caller changed.
+- `RomMDownloadProgress` (`bytesReceived`, `totalBytes?`, `attempt`, with
+  `fraction`, `isComplete`, `isResumed`) replaces the bare `Double` in
+  `RomMLibraryServing.downloadROMFile`, `ServerConnectionCoordinator.romURL`
+  and `ROMAcquisition`.
+
+In the app, `ROMAcquisition` publishes a `ROMDownloadStatus`: byte count,
+total, attempt, and a stall flag that a one-second watchdog sets after
+**five seconds without a new byte**. The detail screen's bar now reads
+"Downloading · 3.2 MB of 8.4 MB · 38%", becomes "Waiting for the server…"
+when quiet, "Connection dropped — retrying (attempt 2)…" once a resumed
+request is in flight, and "Downloading (resumed)" when its bytes arrive; an
+unknown total draws an indeterminate bar rather than a frozen 0%. The view
+redraws only when those words would change, so the per-chunk reports cost
+nothing on screen. Cancel stays available throughout, and the existing "Try
+Again" path is what appears after the retry budget is spent.
+
+**Why this shape.** Apple's *Networking Overview* (the page the rejection
+cites) asks for exactly this: avoid hard timeouts and let the user cancel
+instead, retry automatically when the network is back, offer resume for
+large files, and never make the user babysit a malfunctioning connection.
+The idle timeout is kept — a black-holed TLS handshake would otherwise wait
+forever — but it is per attempt, short, and followed by an automatic resume,
+so the user sees a labelled pause of up to about two and a half minutes
+rather than a dead bar and then an error. Worst case before "Try Again":
+6 × 20 s + (1 + 2 + 4 + 8 + 8) s ≈ 143 s, longer than the one-to-three-minute
+relay windows measured against the review server.
+
+**Verification.** `swift test --package-path Packages/Channel3Shared`: 110
+tests, 0 failures. New coverage: `URLSessionTransportTests` drive the real
+`URLSession` delegate path through a stubbed `URLProtocol` (streams to disk
+with byte progress, appends a 206, replaces on 200, keeps the bytes of a
+dropped connection, returns an error body in memory, rejects a 206 from the
+wrong offset, cancels cleanly); `RomMServerClientTests` script a transport to
+prove resume with `Range`, the failure budget and backoff sequence, budget
+reset on progress, 416 restart, no retry on HTTP errors or cancellation, the
+firmware path, and the buffering fallback's append/replace rule. One trap
+found writing them: CFNetwork holds a stubbed protocol's small chunks back
+until the load finishes and drops them on failure, so the dropped-connection
+test sends a 200 KB chunk to get the progressive delivery a real socket
+gives. `Channel3Tests/ROMDownloadStatusTests` pin the label transitions and
+the five-second stall rule. Not yet exercised: an actual relay dropout on
+device; the simulator run and archive gates are recorded below with the
+build.
+
+## App Review rejected 1.0 (44): subtitle wording and a stalled download bar (September 21–25, 2026)
+
+Apple rejected the September 16 submission (`068ea28f-0d25-4125-9dea-95b65c3f07ec`,
+reviewed on an Apple TV running tvOS 26.6, message dated September 22, 02:30 EDT)
+on two guidelines:
+
+- **5.2.5 Legal — Intellectual Property.** "Terms for Apple TV in the app subtitle
+  in an inappropriate manner." The subtitle was `Your RomM library on Apple TV`.
+  **Fixed September 25** in App Store Connect → App Information: it is now
+  `Your RomM library on TV` (23/30), saved and re-read after a reload. The
+  description's two "your Apple TV" sentences were not cited, but at the
+  maintainer's request they were reworded the same day ("the living-room front
+  end for the RomM server you already run"; "fill your device with copies").
+  Recorded in `legal/app-store-submission-pack.md` §1–2.
+- **2.1(a) Performance — App Completeness.** "We were unable to use the core
+  feature, Games, because the loading bar for this game is stuck here and won't
+  load", with a screenshot (`Screenshot-0922-142619.png`) attached to the
+  submission.
+
+**What was checked for the stalled bar (September 25).** The "loading bar" is the
+detail screen's ROM download `ProgressView` (`ROMAcquisition.Phase.downloading`),
+the only bar in the launch path; the code is byte-for-byte identical in builds 44
+and 50. The review server itself is healthy: from inside the `channel3-review`
+namespace the heartbeat answers in 34 ms, the `appreview` login in 0.8 s and the
+167-title list in 0.3 s, and the RomM pod's two restarts were the usual
+database-not-ready race at pod start. The public path is what fails. With
+Tailscale stopped on the Mac, so that `channel3-review.longhair-tet.ts.net`
+resolved to Tailscale's public Funnel ingress exactly as it does for a reviewer,
+a login timed out at 20 s, the ROM list at 30 s, and two of three heartbeats
+died in the TLS handshake after 30 s — while the same minute's log from the
+`ts-romm-funnel` proxy pod showed it losing its DERP relay connection
+(`derp.Recv: i/o timeout`) and re-homing from `derp-27` to `derp-1`. Funnel
+traffic is relayed through DERP, so during such a window the handshake hangs
+until the client gives up. Those windows recur several times a day in the last
+48 h of proxy logs and last one to three minutes. When the path is up, an 8 MB
+GBA title downloads in 3–4 s at about 2 MB/s and a 4 MB Genesis title in
+1.7 s, so bandwidth is not the cause. Server-side logs from the review itself
+are gone: all three review pods were recreated on September 23 at 20:08 UTC.
+
+On the app side the download request carries a 60-second **idle** timeout
+(`URLRequest.timeoutInterval`, "no bytes for this long"), after which
+`ROMAcquisition` shows the error and a Try Again button. A slow transfer never
+trips it; a stalled or black-holed connection freezes the bar for a full
+minute first, which is what a reviewer photographs. Nothing in the bar itself
+distinguishes "slow" from "no bytes have arrived".
 
 ## Build 51 archive gates and internal TestFlight upload (September 17, 2026)
 

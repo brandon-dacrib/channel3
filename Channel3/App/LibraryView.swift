@@ -283,6 +283,77 @@ public struct GameplayPauseState: Equatable {
     }
 }
 
+/// What the detail screen says about a transfer in flight. Pure state, so the
+/// wording — and the rule for when a quiet connection counts as stalled — can
+/// be tested without a network.
+struct ROMDownloadStatus: Equatable {
+    /// Seconds without a new byte before the label stops claiming progress.
+    static let stallThreshold: TimeInterval = 5
+
+    private(set) var progress: RomMDownloadProgress
+    private(set) var lastByteChange: Date
+    private(set) var isStalled = false
+
+    init(progress: RomMDownloadProgress = RomMDownloadProgress(bytesReceived: 0, totalBytes: nil), at now: Date) {
+        self.progress = progress
+        self.lastByteChange = now
+    }
+
+    /// Folds in a report from the download. A changed byte count is activity;
+    /// the same count again — including the "attempt N starting" report that
+    /// precedes a resumed request's first byte — is not.
+    mutating func observe(_ report: RomMDownloadProgress, at now: Date) {
+        if report.bytesReceived != progress.bytesReceived {
+            lastByteChange = now
+            isStalled = false
+        }
+        progress = report
+    }
+
+    /// Re-evaluates the stall flag against the clock. Returns true when it changed.
+    @discardableResult
+    mutating func refreshStall(at now: Date) -> Bool {
+        let stalled = now.timeIntervalSince(lastByteChange) >= Self.stallThreshold
+        guard stalled != isStalled else { return false }
+        isStalled = stalled
+        return true
+    }
+
+    /// 0...1 while the total is known; nil draws an indeterminate bar.
+    var fraction: Double? { progress.fraction }
+
+    /// The bar's label. A quiet connection is named as such, and a resumed
+    /// attempt says so, because a bar that only ever says "Downloading" cannot
+    /// tell the user whether anything is happening.
+    var title: String {
+        if isStalled {
+            return progress.isResumed
+                ? "Connection dropped — retrying (attempt \(progress.attempt))…"
+                : "Waiting for the server…"
+        }
+        return progress.isResumed ? "Downloading (resumed)" : "Downloading"
+    }
+
+    /// The bar's value label: "3.2 MB of 8.4 MB · 38%", or the bytes so far
+    /// while the total is unknown.
+    var detail: String {
+        let received = Self.format(progress.bytesReceived)
+        guard let total = progress.totalBytes, total > 0 else { return received }
+        let percent = Int((min(1, Double(progress.bytesReceived) / Double(total)) * 100).rounded(.down))
+        return "\(received) of \(Self.format(total)) · \(percent)%"
+    }
+
+    /// True when the words on screen would differ, so the view redraws only
+    /// then — URLSession reports every chunk, far more often than a label needs.
+    func differsVisibly(from other: ROMDownloadStatus) -> Bool {
+        title != other.title || detail != other.detail
+    }
+
+    private static func format(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+}
+
 /// Drives one ROM acquisition for the detail screen: download, archive
 /// expansion, and the failure/cancel paths around them.
 ///
@@ -293,7 +364,7 @@ public struct GameplayPauseState: Equatable {
 final class ROMAcquisition: ObservableObject {
     enum Phase: Equatable {
         case idle
-        case downloading(Double)
+        case downloading(ROMDownloadStatus)
         /// Expanding an archive and choosing the entry to boot. No fraction is
         /// available and it is normally brief, so this shows an indeterminate
         /// spinner rather than a bar that would jump.
@@ -310,6 +381,7 @@ final class ROMAcquisition: ObservableObject {
 
     @Published private(set) var phase: Phase = .idle
     private var task: Task<Void, Never>?
+    private var stallWatch: Task<Void, Never>?
 
     func start(
         game: RomMGame,
@@ -319,14 +391,16 @@ final class ROMAcquisition: ObservableObject {
         onReady: @escaping (URL) -> Void
     ) {
         task?.cancel()
-        phase = .downloading(0)
+        phase = .downloading(ROMDownloadStatus(at: .now))
+        watchForStall()
         task = Task { [weak self] in
+            defer { self?.stallWatch?.cancel() }
             do {
                 let romURL = try await connection.romURL(
                     for: game,
                     file: file,
                     core: core,
-                    progress: { [weak self] fraction in self?.report(fraction) }
+                    progress: { [weak self] report in self?.report(report) }
                 )
                 guard !Task.isCancelled else { return }
                 self?.phase = .idle
@@ -344,23 +418,41 @@ final class ROMAcquisition: ObservableObject {
     func cancel() {
         task?.cancel()
         task = nil
+        stallWatch?.cancel()
+        stallWatch = nil
         phase = .idle
     }
 
-    /// Called from the download delegate's queue. Redraws only on whole-percent
-    /// changes — URLSession reports every chunk, which is far more often than a
-    /// progress bar needs.
-    private nonisolated func report(_ fraction: Double) {
+    /// Called from the download's reporting queue.
+    private nonisolated func report(_ report: RomMDownloadProgress) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            guard case let .downloading(current) = phase else { return }
-            if fraction >= 1 {
+            guard let self, case var .downloading(status) = phase else { return }
+            if report.isComplete {
                 // The bytes are in; what remains is expansion.
+                stallWatch?.cancel()
                 phase = .preparing
                 return
             }
-            guard Int(fraction * 100) != Int(current * 100) else { return }
-            phase = .downloading(fraction)
+            let before = status
+            status.observe(report, at: .now)
+            guard status.differsVisibly(from: before) else { return }
+            phase = .downloading(status)
+        }
+    }
+
+    /// Once a second, decides whether the bar should stop claiming progress. A
+    /// relay that has gone quiet looks identical to a slow server until the
+    /// label says which it is.
+    private func watchForStall() {
+        stallWatch?.cancel()
+        stallWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, case var .downloading(status) = self.phase else { return }
+                if status.refreshStall(at: .now) {
+                    self.phase = .downloading(status)
+                }
+            }
         }
     }
 }
@@ -2684,12 +2776,12 @@ struct ROMDetailView: View {
                 .prefersDefaultFocus(in: detailScope)
                 .accessibilityIdentifier("rom-detail-play")
 
-            case let .downloading(fraction):
+            case let .downloading(status):
                 VStack(alignment: .leading, spacing: 14) {
-                    ProgressView(value: fraction) {
-                        Text("Downloading")
+                    ProgressView(value: status.fraction) {
+                        Text(status.title)
                     } currentValueLabel: {
-                        Text(fraction, format: .percent.precision(.fractionLength(0)))
+                        Text(status.detail)
                     }
                     .frame(maxWidth: 520)
                     .accessibilityIdentifier("rom-detail-progress")

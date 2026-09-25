@@ -5,8 +5,11 @@
 feature-complete<br>
 **Model:** paid up front, **US $9.99**, tvOS only (the iOS/iPadOS target was dropped
 September 14, 2026)<br>
-**Status:** **submitted to App Review, September 16, 2026.** Every field below is
-entered on app `6812823444` and version 1.0 (build 44) is "Waiting for Review". The release gates in
+**Status:** **rejected by App Review on September 21, 2026** (submission
+`068ea28f-0d25-4125-9dea-95b65c3f07ec`, reviewed on Apple TV, tvOS 26.6): Guideline
+5.2.5 for the subtitle's "Apple TV" wording, and Guideline 2.1(a) because a game's
+download progress bar sat still for the reviewer. §13 records both findings and the
+resubmission. Every field below is entered on app `6812823444`. The release gates in
 [`counsel-brief.md`](counsel-brief.md) and
 [`compliance-gap-register.md`](compliance-gap-register.md) remain open; the maintainer
 directed that submission proceed regardless.
@@ -22,7 +25,7 @@ retrieved **July 31, 2026** and must be re-verified on submission day.
 | Field | Value | Notes |
 | --- | --- | --- |
 | App Name (30 char max) | `Channel 3 for RomM` | 18 characters. **Record created September 16, 2026** (App Store Connect app `6812823444`). The bare `Channel 3` was rejected on create — *"The app name you entered is already being used"* — and the maintainer chose `Channel 3 for RomM`. **This puts the RomM mark in the app name, which the positioning note below and Guideline 5.2.1 advise against;** counsel should review it before external TestFlight or App Store submission. The name stays editable on each new version until review, unlike the bundle ID. The on-device display name is still `Channel 3`. Clearance status in [`trademark.md`](trademark.md) §3.1 |
-| Subtitle (30 char max) | `Your RomM library on Apple TV` | 29 characters (verified, 1 to spare). "RomM" here is nominative fair use — a factual statement of what the app connects to, which is exactly the use the rebrand preserved |
+| Subtitle (30 char max) | `Your RomM library on TV` | 23 characters. **Changed September 25, 2026** after App Review rejected 1.0 (44) under Guideline 5.2.5 for "terms for Apple TV in the app subtitle"; the previous `Your RomM library on Apple TV` (29) is gone from App Store Connect. Apple's product names now stay out of the name, subtitle, keywords, and description: the description's two "your Apple TV" sentences were reworded the same day (not cited by Apple, changed at the maintainer's request). "RomM" here is nominative fair use — a factual statement of what the app connects to, which is exactly the use the rebrand preserved |
 | Bundle ID | `games.channel3.atv` | **Now permanent:** the App ID was registered and the record created on September 16, 2026. Reverse-DNS of `channel3.games`, which is **not registered yet** (G21) |
 | SKU | `CHANNEL3-TVOS-001` | Internal only, never shown |
 | Primary language | English (U.S.) | |
@@ -53,7 +56,7 @@ consolidated notices page.
 ```text
 Your collection, on the big screen.
 
-Channel 3 turns your Apple TV into the front end for the RomM server you already run. Pair once with a short code or a QR scan, pick up a controller, and your whole library is sitting there on the television — artwork, collections and all.
+Channel 3 is the living-room front end for the RomM server you already run. Pair once with a short code or a QR scan, pick up a controller, and your whole library is sitting there on the television — artwork, collections and all.
 
 BUILT FOR THE TEN-FOOT VIEW
 • Home, Platforms, Collections and Search, laid out for a couch and a remote
@@ -66,7 +69,7 @@ PICK UP WHERE YOU LEFT OFF
 • Play history written back to your library
 
 NOTHING LEFT BEHIND
-Games are fetched for the session and cleaned up when you are done. Channel 3 does not quietly fill your Apple TV with copies of your library.
+Games are fetched for the session and cleaned up when you are done. Channel 3 does not quietly fill your device with copies of your library.
 
 WHAT YOU NEED
 • A RomM 5 server that you run and can reach
@@ -95,7 +98,7 @@ record was created as `Channel 3 for RomM` (see §1). With RomM now in both the 
 and the subtitle, revisit the subtitle before submission.
 
 **Counts verified September 16, 2026:** description 1,620/4,000, promotional text
-122/170, subtitle 29/30, app name 9/30 (now 18/30 as `Channel 3 for RomM`), keywords 90/100.
+122/170, subtitle 29/30 (23/30 since the September 25, 2026 change), app name 9/30 (now 18/30 as `Channel 3 for RomM`), keywords 90/100.
 
 **Claims deliberately excluded** until a cleared binary verifies them: a specific count
 of supported systems (the number changes with clearance), persistent iOS downloads,
@@ -103,8 +106,7 @@ universal purchase behavior, any performance claim, and any statement that a par
 game works.
 
 **Character counts verified September 15, 2026** against Apple's limits: App Name 9/30,
-Subtitle 29/30, Promotional text 135/170, Keywords 90/100. The subtitle has one character
-of headroom, so any edit to it needs recounting.
+Subtitle 29/30 (23/30 since September 25, 2026), Promotional text 135/170, Keywords 90/100.
 
 **Entered in App Store Connect September 16, 2026** (tvOS 1.0 version, saved and
 re-read): this description, the promotional text, keywords, support and marketing URLs,

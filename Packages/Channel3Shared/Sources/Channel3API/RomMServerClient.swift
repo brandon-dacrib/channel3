@@ -781,7 +781,7 @@ public protocol RomMLibraryServing: Sendable {
         accessToken: String,
         file: RomMGameFile,
         to destination: URL,
-        progress: @escaping @Sendable (Double) -> Void
+        progress: @escaping @Sendable (RomMDownloadProgress) -> Void
     ) async throws
     func downloadFirmware(
         origin: ServerOrigin,
@@ -1056,33 +1056,54 @@ public protocol HTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
 
     /// Streams a response body straight to `destination` instead of buffering it
-    /// in memory, reporting fractional progress as it goes. ROM downloads are the
-    /// one request in this client whose body is unbounded — a CD-based title is
-    /// hundreds of megabytes, which an Apple TV cannot afford to hold in RAM.
+    /// in memory. ROM downloads are the one request in this client whose body is
+    /// unbounded — a CD-based title is hundreds of megabytes, which an Apple TV
+    /// cannot afford to hold in RAM.
     ///
-    /// On a non-success status the body is a small JSON error rather than
-    /// content, so it is returned in memory and `destination` is left untouched.
-    /// A `nil` error body means the transfer succeeded.
+    /// The contract, which `RomMServerClient` relies on to resume a transfer
+    /// that a dropped connection cut short:
+    ///
+    /// - A `206 Partial Content` response **appends** to whatever `destination`
+    ///   already holds: the caller sent a `Range` header continuing its own
+    ///   partial file. Any other 2xx status **replaces** the file, so a server
+    ///   that ignores the range and sends everything still lands correctly.
+    /// - `progress` reports the destination's byte count so far and the
+    ///   expected final size (the `Content-Range` total, or the appended offset
+    ///   plus `Content-Length`), or nil when the server sent neither.
+    /// - When the transfer fails partway, the bytes already written **stay on
+    ///   disk** so the caller can ask for the rest; the thrown error says why it
+    ///   stopped.
+    /// - On a non-success status the body is a small JSON error rather than
+    ///   content, so it is returned in memory and `destination` is left
+    ///   untouched. A `nil` error body means the transfer succeeded.
     func download(
         _ request: URLRequest,
         to destination: URL,
-        progress: @escaping @Sendable (Double) -> Void
+        progress: @escaping @Sendable (Int64, Int64?) -> Void
     ) async throws -> (HTTPURLResponse, Data?)
 }
 
 public extension HTTPTransport {
     /// Buffering fallback so a transport only has to implement `data(for:)`.
-    /// Correct but memory-hungry, and it can only report 0% then 100%; the
+    /// Correct but memory-hungry, and it can only report completion; the
     /// URLSession transport overrides it with a true streaming implementation.
     func download(
         _ request: URLRequest,
         to destination: URL,
-        progress: @escaping @Sendable (Double) -> Void
+        progress: @escaping @Sendable (Int64, Int64?) -> Void
     ) async throws -> (HTTPURLResponse, Data?) {
         let (data, response) = try await data(for: request)
         guard (200...299).contains(response.statusCode) else { return (response, data) }
-        try data.write(to: destination, options: .atomic)
-        progress(1)
+        if response.statusCode == 206, let handle = try? FileHandle(forWritingTo: destination) {
+            defer { try? handle.close() }
+            let offset = try handle.seekToEnd()
+            try handle.write(contentsOf: data)
+            let size = Int64(offset) + Int64(data.count)
+            progress(size, size)
+        } else {
+            try data.write(to: destination, options: .atomic)
+            progress(Int64(data.count), Int64(data.count))
+        }
         return (response, nil)
     }
 }
@@ -1102,27 +1123,33 @@ public struct URLSessionHTTPTransport: HTTPTransport {
         return (data, httpResponse)
     }
 
+    /// A data task with a streaming delegate rather than a
+    /// `URLSessionDownloadTask`: the download task hands over its temporary
+    /// file only on success and discards it on failure, which is exactly the
+    /// case where the bytes already received are worth keeping. Writing the
+    /// chunks ourselves keeps them, and lets a `206` append to the partial
+    /// file in place.
     public func download(
         _ request: URLRequest,
         to destination: URL,
-        progress: @escaping @Sendable (Double) -> Void
+        progress: @escaping @Sendable (Int64, Int64?) -> Void
     ) async throws -> (HTTPURLResponse, Data?) {
-        let delegate = DownloadProgressDelegate(onProgress: progress)
-        let (temporaryURL, response) = try await downloadSession.download(for: request, delegate: delegate)
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw RomMServerError.invalidResponse
+        let writer = StreamingFileWriter(destination: destination, progress: progress)
+        let task = downloadSession.dataTask(with: request)
+        task.delegate = writer
+        do {
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    writer.begin(continuation)
+                    task.resume()
+                }
+            } onCancel: {
+                task.cancel()
+            }
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw error
         }
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let body = (try? Data(contentsOf: temporaryURL)) ?? Data()
-            try? FileManager.default.removeItem(at: temporaryURL)
-            return (httpResponse, body)
-        }
-        // URLSession hands back a temporary file it owns; it has to be moved out
-        // before this call returns or the session reclaims it.
-        try? FileManager.default.removeItem(at: destination)
-        try FileManager.default.moveItem(at: temporaryURL, to: destination)
-        progress(1)
-        return (httpResponse, nil)
     }
 
     /// `URLSession.shared` does not deliver per-task delegate callbacks, so a
@@ -1137,46 +1164,259 @@ public struct URLSessionHTTPTransport: HTTPTransport {
     private static let defaultDownloadSession = URLSession(configuration: .default)
 }
 
-/// Bridges `URLSessionDownloadTask` byte counts to a progress closure. The
-/// task-completion side is handled by the async `download(for:delegate:)` call,
-/// so this only forwards progress.
-private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let onProgress: @Sendable (Double) -> Void
+/// Writes a data task's body to a file as it arrives and settles the awaiting
+/// continuation when the task completes. URLSession serialises a task's
+/// delegate callbacks, so the mutable state below is only ever touched from
+/// that one queue; the lock guards the continuation hand-off from the caller.
+private final class StreamingFileWriter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let destination: URL
+    private let progress: @Sendable (Int64, Int64?) -> Void
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<(HTTPURLResponse, Data?), Error>?
+    private var response: HTTPURLResponse?
+    private var handle: FileHandle?
+    private var errorBody = Data()
+    private var written: Int64 = 0
+    private var expected: Int64?
+    private var writeFailure: Error?
 
-    init(onProgress: @escaping @Sendable (Double) -> Void) {
-        self.onProgress = onProgress
+    init(destination: URL, progress: @escaping @Sendable (Int64, Int64?) -> Void) {
+        self.destination = destination
+        self.progress = progress
+    }
+
+    func begin(_ continuation: CheckedContinuation<(HTTPURLResponse, Data?), Error>) {
+        lock.lock()
+        self.continuation = continuation
+        lock.unlock()
     }
 
     func urlSession(
         _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
-        // A chunked response reports an unknown total; leave progress alone
-        // rather than animating a bar that means nothing.
-        guard totalBytesExpectedToWrite > 0 else { return }
-        onProgress(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+        guard let http = response as? HTTPURLResponse else {
+            writeFailure = RomMServerError.invalidResponse
+            completionHandler(.cancel)
+            return
+        }
+        self.response = http
+        guard (200...299).contains(http.statusCode) else {
+            // An error payload: collect it in memory, never on disk.
+            completionHandler(.allow)
+            return
+        }
+        do {
+            let fileManager = FileManager.default
+            let existing = Self.fileSize(at: destination)
+            if http.statusCode == 206 {
+                // The server must be continuing from exactly where the file ends;
+                // anything else cannot be spliced into a correct ROM.
+                if let start = Self.rangeStart(of: http), start != existing {
+                    throw RomMServerError.invalidResponse
+                }
+                if existing == 0 {
+                    _ = fileManager.createFile(atPath: destination.path, contents: nil)
+                }
+                let fileHandle = try FileHandle(forWritingTo: destination)
+                written = Int64(try fileHandle.seekToEnd())
+                handle = fileHandle
+            } else {
+                _ = fileManager.createFile(atPath: destination.path, contents: nil)
+                handle = try FileHandle(forWritingTo: destination)
+                written = 0
+            }
+            expected = Self.expectedFinalSize(of: http, offset: written)
+            completionHandler(.allow)
+        } catch {
+            writeFailure = error
+            completionHandler(.cancel)
+        }
     }
 
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {}
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard let handle else {
+            errorBody.append(data)
+            return
+        }
+        do {
+            try handle.write(contentsOf: data)
+            written += Int64(data.count)
+            progress(written, expected)
+        } catch {
+            writeFailure = error
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        try? handle?.close()
+        handle = nil
+        lock.lock()
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        guard let continuation else { return }
+        if let writeFailure {
+            continuation.resume(throwing: writeFailure)
+        } else if let error {
+            continuation.resume(throwing: error)
+        } else if let response {
+            let succeeded = (200...299).contains(response.statusCode)
+            continuation.resume(returning: (response, succeeded ? nil : errorBody))
+        } else {
+            continuation.resume(throwing: RomMServerError.invalidResponse)
+        }
+    }
+
+    private static func fileSize(at url: URL) -> Int64 {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
+    }
+
+    /// `Content-Range: bytes 4096-8191/8192` → 4096.
+    static func rangeStart(of response: HTTPURLResponse) -> Int64? {
+        guard let value = response.value(forHTTPHeaderField: "Content-Range"),
+              let unit = value.range(of: "bytes ") else { return nil }
+        let span = value[unit.upperBound...]
+        guard let dash = span.firstIndex(of: "-") else { return nil }
+        return Int64(span[..<dash].trimmingCharacters(in: .whitespaces))
+    }
+
+    /// The size the file will have when this response has been written in full:
+    /// the `Content-Range` total when the server states it, otherwise the bytes
+    /// already in the file plus this body's `Content-Length`. Nil for a chunked
+    /// body of unknown length.
+    static func expectedFinalSize(of response: HTTPURLResponse, offset: Int64) -> Int64? {
+        if let value = response.value(forHTTPHeaderField: "Content-Range"),
+           let slash = value.lastIndex(of: "/"),
+           let total = Int64(value[value.index(after: slash)...].trimmingCharacters(in: .whitespaces)) {
+            return total
+        }
+        if response.expectedContentLength >= 0 {
+            return offset + response.expectedContentLength
+        }
+        return nil
+    }
+}
+
+/// Where a streamed transfer stands, in bytes rather than a bare fraction, so a
+/// screen can say "3.2 MB of 8.4 MB" and tell a stalled connection from a slow
+/// one.
+public struct RomMDownloadProgress: Equatable, Sendable {
+    public var bytesReceived: Int64
+    /// The final size once the server has stated it (`Content-Length` or a
+    /// `Content-Range` total); nil while it is unknown.
+    public var totalBytes: Int64?
+    /// 1 for the first request. Anything higher means the connection dropped
+    /// and this is a resumed attempt continuing from `bytesReceived`.
+    public var attempt: Int
+
+    public init(bytesReceived: Int64, totalBytes: Int64?, attempt: Int = 1) {
+        self.bytesReceived = bytesReceived
+        self.totalBytes = totalBytes
+        self.attempt = attempt
+    }
+
+    /// 0...1 when the total is known, nil otherwise (draw an indeterminate bar).
+    public var fraction: Double? {
+        guard let totalBytes, totalBytes > 0 else { return nil }
+        return min(1, Double(bytesReceived) / Double(totalBytes))
+    }
+
+    public var isComplete: Bool {
+        guard let totalBytes else { return false }
+        return bytesReceived >= totalBytes
+    }
+
+    public var isResumed: Bool { attempt > 1 }
+}
+
+/// How a content download rides out a dropped or black-holed connection.
+///
+/// The App Review server sits behind a relay that drops out for a minute or
+/// three several times a day; a reviewer who pressed Play in one of those
+/// windows watched a progress bar sit still until the request timed out.
+/// Retrying with a `Range` request from the bytes already on disk turns that
+/// into a visible pause that recovers on its own.
+public struct RomMDownloadRetryPolicy: Equatable, Sendable {
+    /// Seconds without a single byte before one attempt is abandoned. This is
+    /// the request's idle timeout, not a ceiling on the whole transfer: a slow
+    /// download that keeps delivering bytes never trips it.
+    public var idleTimeout: TimeInterval
+    /// Consecutive attempts that may end without adding a byte before the
+    /// download fails. An attempt that made progress resets the count.
+    public var attemptsWithoutProgress: Int
+    /// Pause before each retry, indexed by consecutive attempts without
+    /// progress; the last entry repeats.
+    public var backoff: [TimeInterval]
+    /// Ceiling on attempts of any kind, so a connection that trickles a few
+    /// bytes per attempt cannot loop forever.
+    public var maximumAttempts: Int
+
+    public init(
+        idleTimeout: TimeInterval,
+        attemptsWithoutProgress: Int,
+        backoff: [TimeInterval],
+        maximumAttempts: Int
+    ) {
+        self.idleTimeout = idleTimeout
+        self.attemptsWithoutProgress = max(1, attemptsWithoutProgress)
+        self.backoff = backoff
+        self.maximumAttempts = max(1, maximumAttempts)
+    }
+
+    /// Six attempts of at most 20 idle seconds each with 1/2/4/8/8-second
+    /// pauses between them: about two and a half minutes of "Waiting for the
+    /// server…" before the user is asked to try again, which covers the relay
+    /// dropouts measured against the review server.
+    public static let standard = RomMDownloadRetryPolicy(
+        idleTimeout: 20,
+        attemptsWithoutProgress: 6,
+        backoff: [1, 2, 4, 8],
+        maximumAttempts: 20
+    )
+
+    /// One attempt, no retry — the pre-build-52 behaviour, kept for tests.
+    public static let none = RomMDownloadRetryPolicy(
+        idleTimeout: 60,
+        attemptsWithoutProgress: 1,
+        backoff: [],
+        maximumAttempts: 1
+    )
+
+    /// The pause before the retry that follows `consecutiveFailures` attempts
+    /// without progress.
+    public func delay(afterConsecutiveFailures consecutiveFailures: Int) -> TimeInterval {
+        guard !backoff.isEmpty else { return 0 }
+        return backoff[min(max(consecutiveFailures, 1), backoff.count) - 1]
+    }
 }
 
 public struct RomMServerClient: RomMServerValidating, Sendable {
     private let transport: any HTTPTransport
     private let requestTimeout: TimeInterval
+    private let downloadRetryPolicy: RomMDownloadRetryPolicy
+    private let sleep: @Sendable (TimeInterval) async throws -> Void
 
+    /// - Parameters:
+    ///   - requestTimeout: idle timeout for the JSON API calls.
+    ///   - downloadRetryPolicy: how ROM and firmware transfers recover from a
+    ///     dropped connection; see `RomMDownloadRetryPolicy`.
+    ///   - sleep: the pause between retries, injectable so tests need not wait.
     public init(
         transport: any HTTPTransport = URLSessionHTTPTransport(),
-        requestTimeout: TimeInterval = 15
+        requestTimeout: TimeInterval = 15,
+        downloadRetryPolicy: RomMDownloadRetryPolicy = .standard,
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
+            try await Task.sleep(for: .seconds(seconds))
+        }
     ) {
         self.transport = transport
         self.requestTimeout = requestTimeout
+        self.downloadRetryPolicy = downloadRetryPolicy
+        self.sleep = sleep
     }
 
     public func validate(origin: ServerOrigin) async throws -> RomMHeartbeat {
@@ -1812,31 +2052,19 @@ extension RomMServerClient: RomMLibraryServing {
         accessToken: String,
         file: RomMGameFile,
         to destination: URL,
-        progress: @escaping @Sendable (Double) -> Void
+        progress: @escaping @Sendable (RomMDownloadProgress) -> Void
     ) async throws {
         // A ROM filename is a single path component; allowing a slash here
         // would let a server-provided name alter the API route.
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/")
         let fileName = file.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? file.fileName
-        var request = URLRequest(url: origin.apiURL(path: "roms/\(file.id)/files/content/\(fileName)"))
-        request.httpMethod = "GET"
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        // Deliberately not clamped to `requestTimeout`: that budget sizes JSON
-        // API calls, and a multi-hundred-megabyte ROM would abort under it.
-        // `timeoutInterval` here is the idle-between-packets timeout.
-        request.timeoutInterval = 60
-
-        let response: HTTPURLResponse
-        let errorBody: Data?
-        do {
-            (response, errorBody) = try await transport.download(request, to: destination, progress: progress)
-        } catch let error as RomMAPIError {
-            throw error
-        } catch {
-            throw RomMAPIError.network(error.localizedDescription)
-        }
-        if let errorBody { throw apiError(response: response, data: errorBody) }
+        try await downloadResumably(
+            origin.apiURL(path: "roms/\(file.id)/files/content/\(fileName)"),
+            accessToken: accessToken,
+            to: destination,
+            progress: progress
+        )
     }
 
     /// `GET /api/firmware/{id}/content/{file_name}` — the same endpoint RomM's
@@ -1851,21 +2079,119 @@ extension RomMServerClient: RomMLibraryServing {
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/")
         let fileName = firmware.fileName.addingPercentEncoding(withAllowedCharacters: allowed) ?? firmware.fileName
-        var request = URLRequest(url: origin.apiURL(path: "firmware/\(firmware.id)/content/\(fileName)"))
-        request.httpMethod = "GET"
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        request.timeoutInterval = 60
+        try await downloadResumably(
+            origin.apiURL(path: "firmware/\(firmware.id)/content/\(fileName)"),
+            accessToken: accessToken,
+            to: destination,
+            progress: { _ in }
+        )
+    }
 
-        let response: HTTPURLResponse
-        let errorBody: Data?
-        do {
-            (response, errorBody) = try await transport.download(request, to: destination, progress: { _ in })
-        } catch let error as RomMAPIError {
-            throw error
-        } catch {
-            throw RomMAPIError.network(error.localizedDescription)
+    /// Streams `url` to `destination`, and when the connection drops or goes
+    /// quiet, asks for the rest with a `Range` request from the bytes already
+    /// on disk, pausing per `downloadRetryPolicy` between attempts.
+    ///
+    /// Only transport failures are retried. An HTTP error is the server's
+    /// answer and is thrown at once, with one exception: `416 Range Not
+    /// Satisfiable` after a resume means the partial file no longer matches
+    /// what the server has, so the transfer starts over from nothing.
+    /// Cancellation is never retried.
+    ///
+    /// Deliberately not clamped to `requestTimeout`: that budget sizes JSON
+    /// API calls, and a multi-hundred-megabyte ROM would abort under it. The
+    /// policy's `idleTimeout` is the time between packets, not a total.
+    func downloadResumably(
+        _ url: URL,
+        accessToken: String,
+        to destination: URL,
+        progress: @escaping @Sendable (RomMDownloadProgress) -> Void
+    ) async throws {
+        let policy = downloadRetryPolicy
+        // A transfer never continues a file it did not write itself.
+        try? FileManager.default.removeItem(at: destination)
+
+        var attempt = 0
+        var consecutiveFailures = 0
+        let knownTotal = LockedValue<Int64?>(nil)
+        var lastFailure: Error?
+        while attempt < policy.maximumAttempts {
+            attempt += 1
+            let currentAttempt = attempt
+            let offset = Self.fileSize(at: destination)
+
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+            request.timeoutInterval = policy.idleTimeout
+            if offset > 0 {
+                request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range")
+            }
+            // Tell the screen a resumed attempt is under way before its first
+            // byte lands, so the pause reads as "retrying" rather than "stuck".
+            progress(RomMDownloadProgress(bytesReceived: offset, totalBytes: knownTotal.value, attempt: currentAttempt))
+
+            let response: HTTPURLResponse
+            let errorBody: Data?
+            do {
+                (response, errorBody) = try await transport.download(request, to: destination) { bytes, total in
+                    if let total { knownTotal.value = total }
+                    progress(RomMDownloadProgress(bytesReceived: bytes, totalBytes: total, attempt: currentAttempt))
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as RomMAPIError {
+                throw error
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                lastFailure = error
+                let progressed = Self.fileSize(at: destination) > offset
+                consecutiveFailures = progressed ? 0 : consecutiveFailures + 1
+                let budgetSpent = consecutiveFailures >= policy.attemptsWithoutProgress
+                if budgetSpent || attempt >= policy.maximumAttempts {
+                    throw RomMAPIError.network(error.localizedDescription)
+                }
+                try await sleep(policy.delay(afterConsecutiveFailures: consecutiveFailures))
+                continue
+            }
+
+            if let errorBody {
+                if response.statusCode == 416, offset > 0 {
+                    try? FileManager.default.removeItem(at: destination)
+                    knownTotal.value = nil
+                    consecutiveFailures += 1
+                    if consecutiveFailures >= policy.attemptsWithoutProgress {
+                        throw apiError(response: response, data: errorBody)
+                    }
+                    continue
+                }
+                throw apiError(response: response, data: errorBody)
+            }
+
+            let size = Self.fileSize(at: destination)
+            progress(RomMDownloadProgress(bytesReceived: size, totalBytes: size, attempt: currentAttempt))
+            return
         }
-        if let errorBody { throw apiError(response: response, data: errorBody) }
+        throw RomMAPIError.network(lastFailure?.localizedDescription ?? "The download stopped.")
+    }
+
+    private static func fileSize(at url: URL) -> Int64 {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
+    }
+}
+
+/// A value the transport's progress callback can update from its own queue
+/// while the retry loop reads it between attempts.
+private final class LockedValue<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: Value
+
+    init(_ value: Value) {
+        storage = value
+    }
+
+    var value: Value {
+        get { lock.withLock { storage } }
+        set { lock.withLock { storage = newValue } }
     }
 }
 

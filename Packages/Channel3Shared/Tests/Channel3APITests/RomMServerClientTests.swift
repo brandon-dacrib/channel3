@@ -501,7 +501,7 @@ final class RomMServerClientTests: XCTestCase {
 
         // The ROM lands on disk rather than coming back in memory.
         XCTAssertEqual(try Data(contentsOf: destination), Data("rom-data".utf8))
-        XCTAssertEqual(reported.values.last, 1)
+        XCTAssertEqual(reported.values.last, RomMDownloadProgress(bytesReceived: 8, totalBytes: 8, attempt: 1))
         let request = await transport.lastRequest
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
         XCTAssertEqual(request?.url?.absoluteString, "https://romm.example.com/api/roms/84/files/content/Super%20%2F%20Example.sfc")
@@ -532,6 +532,273 @@ final class RomMServerClientTests: XCTestCase {
 
         // A JSON error body must never be left behind looking like a ROM.
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    // MARK: - Resumable downloads
+
+    private func romFile() throws -> RomMGameFile {
+        try JSONDecoder().decode(RomMGameFile.self, from: Data("""
+        {"id":84,"file_name":"Example.sfc","is_top_level":true}
+        """.utf8))
+    }
+
+    private func temporaryDestination() -> URL {
+        FileManager.default.temporaryDirectory
+            .appending(path: "rom-download-\(UUID().uuidString)", directoryHint: .notDirectory)
+    }
+
+    private func retryingClient(
+        _ transport: ScriptedDownloadTransport,
+        attemptsWithoutProgress: Int = 3,
+        backoff: [TimeInterval] = [1, 2],
+        sleeps: SleepRecorder
+    ) -> RomMServerClient {
+        RomMServerClient(
+            transport: transport,
+            downloadRetryPolicy: RomMDownloadRetryPolicy(
+                idleTimeout: 20,
+                attemptsWithoutProgress: attemptsWithoutProgress,
+                backoff: backoff,
+                maximumAttempts: 10
+            ),
+            sleep: { sleeps.record($0) }
+        )
+    }
+
+    func testResumesAnInterruptedRomDownloadWithARangeRequest() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .interrupt(afterWriting: "rom-", error: URLError(.timedOut)),
+            .respond(status: 206, body: "data", headers: ["Content-Range": "bytes 4-7/8"])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, sleeps: sleeps)
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+        let reported = ProgressRecorder()
+
+        try await client.downloadROMFile(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            file: try romFile(),
+            to: destination,
+            progress: { reported.record($0) }
+        )
+
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "rom-data")
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertNil(requests[0].value(forHTTPHeaderField: "Range"))
+        XCTAssertEqual(requests[1].value(forHTTPHeaderField: "Range"), "bytes=4-")
+        XCTAssertEqual(requests[1].value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+        XCTAssertEqual(requests[1].timeoutInterval, 20, "the policy's idle timeout, not the JSON request budget")
+        // The interrupted attempt made progress, so only the first backoff step applied.
+        XCTAssertEqual(sleeps.values, [1])
+        XCTAssertTrue(
+            reported.values.contains(RomMDownloadProgress(bytesReceived: 4, totalBytes: nil, attempt: 2)),
+            "the retry announces itself before its first byte: \(reported.values)"
+        )
+        XCTAssertEqual(reported.values.last, RomMDownloadProgress(bytesReceived: 8, totalBytes: 8, attempt: 2))
+    }
+
+    func testGivesUpAfterTheAttemptsWithoutProgressBudget() async throws {
+        let transport = ScriptedDownloadTransport(steps: Array(
+            repeating: .interrupt(afterWriting: "", error: URLError(.timedOut)),
+            count: 6
+        ))
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, attemptsWithoutProgress: 3, backoff: [1, 2], sleeps: sleeps)
+        let destination = temporaryDestination()
+
+        do {
+            try await client.downloadROMFile(
+                origin: ServerOrigin("https://romm.example.com"),
+                accessToken: "rmm_token",
+                file: try romFile(),
+                to: destination,
+                progress: { _ in }
+            )
+            XCTFail("Expected the download to give up")
+        } catch let error as RomMAPIError {
+            guard case .network = error else { return XCTFail("unexpected \(error)") }
+        }
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 3, "three attempts, none of which delivered a byte")
+        XCTAssertEqual(sleeps.values, [1, 2], "exponential backoff between them, none after the last")
+    }
+
+    func testAnAttemptThatDeliversBytesResetsTheFailureBudget() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .interrupt(afterWriting: "ab", error: URLError(.networkConnectionLost)),
+            .interrupt(afterWriting: "", error: URLError(.timedOut)),
+            .interrupt(afterWriting: "cd", error: URLError(.networkConnectionLost)),
+            .interrupt(afterWriting: "", error: URLError(.timedOut)),
+            .respond(status: 206, body: "ef", headers: ["Content-Range": "bytes 4-5/6"])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, attemptsWithoutProgress: 2, backoff: [1, 2], sleeps: sleeps)
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        try await client.downloadROMFile(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            file: try romFile(),
+            to: destination,
+            progress: { _ in }
+        )
+
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "abcdef")
+        let ranges = await transport.requests.map { $0.value(forHTTPHeaderField: "Range") }
+        XCTAssertEqual(ranges, [nil, "bytes=2-", "bytes=2-", "bytes=4-", "bytes=4-"])
+        XCTAssertEqual(sleeps.values, [1, 1, 1, 1], "each quiet attempt is the first failure again after progress")
+    }
+
+    func testAStaleRangeStartsTheDownloadOverFromNothing() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .interrupt(afterWriting: "abc", error: URLError(.networkConnectionLost)),
+            .respond(status: 416, body: #"{"detail":"Range Not Satisfiable"}"#, headers: [:]),
+            .respond(status: 200, body: "fresh", headers: [:])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, sleeps: sleeps)
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        try await client.downloadROMFile(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            file: try romFile(),
+            to: destination,
+            progress: { _ in }
+        )
+
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "fresh")
+        let ranges = await transport.requests.map { $0.value(forHTTPHeaderField: "Range") }
+        XCTAssertEqual(ranges, [nil, "bytes=3-", nil])
+    }
+
+    func testAnHTTPErrorIsNotRetried() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .respond(status: 404, body: #"{"detail":"ROM not found"}"#, headers: [:]),
+            .respond(status: 200, body: "never requested", headers: [:])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, sleeps: sleeps)
+        let destination = temporaryDestination()
+
+        do {
+            try await client.downloadROMFile(
+                origin: ServerOrigin("https://romm.example.com"),
+                accessToken: "rmm_token",
+                file: try romFile(),
+                to: destination,
+                progress: { _ in }
+            )
+            XCTFail("Expected the 404 to throw")
+        } catch let error as RomMAPIError {
+            XCTAssertEqual(error, .httpStatus(404, "ROM not found"))
+        }
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(sleeps.values.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    func testCancellationIsNotRetried() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .cancel(afterWriting: "ro"),
+            .respond(status: 206, body: "m-data", headers: [:])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, sleeps: sleeps)
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        do {
+            try await client.downloadROMFile(
+                origin: ServerOrigin("https://romm.example.com"),
+                accessToken: "rmm_token",
+                file: try romFile(),
+                to: destination,
+                progress: { _ in }
+            )
+            XCTFail("Expected cancellation to propagate")
+        } catch is CancellationError {
+            // expected
+        }
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(sleeps.values.isEmpty)
+    }
+
+    func testFirmwareDownloadsResumeTheSameWay() async throws {
+        let transport = ScriptedDownloadTransport(steps: [
+            .interrupt(afterWriting: "bi", error: URLError(.timedOut)),
+            .respond(status: 206, body: "os", headers: ["Content-Range": "bytes 2-3/4"])
+        ])
+        let sleeps = SleepRecorder()
+        let client = retryingClient(transport, sleeps: sleeps)
+        let firmware = RomMFirmware(id: 7, platformID: 1, fileName: "scph5501.bin", fileSizeBytes: 4)
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+
+        try await client.downloadFirmware(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            firmware: firmware,
+            to: destination
+        )
+
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "bios")
+        let requests = await transport.requests
+        XCTAssertEqual(requests.map { $0.value(forHTTPHeaderField: "Range") }, [nil, "bytes=2-"])
+        XCTAssertEqual(requests[0].url?.absoluteString, "https://romm.example.com/api/firmware/7/content/scph5501.bin")
+    }
+
+    func testBufferingTransportAppendsOn206AndReplacesOtherwise() async throws {
+        let destination = temporaryDestination()
+        defer { try? FileManager.default.removeItem(at: destination) }
+        try Data("rom-".utf8).write(to: destination)
+        let request = URLRequest(url: URL(string: "https://romm.example.com/api/roms/1/files/content/x")!)
+
+        let partial = StubTransport(statusCode: 206, body: "data")
+        let reported = ByteReportRecorder()
+        let (_, partialError) = try await partial.download(request, to: destination) { bytes, total in
+            reported.record(bytes, total)
+        }
+        XCTAssertNil(partialError)
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "rom-data")
+        XCTAssertEqual(reported.values.last?.bytes, 8)
+        XCTAssertEqual(reported.values.last?.total, 8)
+
+        let full = StubTransport(statusCode: 200, body: "fresh")
+        _ = try await full.download(request, to: destination) { _, _ in }
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "fresh")
+    }
+
+    func testDownloadProgressFractionAndCompletion() {
+        XCTAssertNil(RomMDownloadProgress(bytesReceived: 10, totalBytes: nil).fraction)
+        XCTAssertEqual(RomMDownloadProgress(bytesReceived: 25, totalBytes: 100).fraction, 0.25)
+        XCTAssertEqual(RomMDownloadProgress(bytesReceived: 120, totalBytes: 100).fraction, 1)
+        XCTAssertFalse(RomMDownloadProgress(bytesReceived: 100, totalBytes: nil).isComplete)
+        XCTAssertTrue(RomMDownloadProgress(bytesReceived: 100, totalBytes: 100).isComplete)
+        XCTAssertTrue(RomMDownloadProgress(bytesReceived: 1, totalBytes: 1, attempt: 3).isResumed)
+    }
+
+    func testRetryPolicyBackoffRepeatsItsLastStep() {
+        let policy = RomMDownloadRetryPolicy(idleTimeout: 20, attemptsWithoutProgress: 6, backoff: [1, 2, 4, 8], maximumAttempts: 20)
+        XCTAssertEqual((0...6).map(policy.delay(afterConsecutiveFailures:)), [1, 1, 2, 4, 8, 8, 8])
+        XCTAssertEqual(RomMDownloadRetryPolicy.none.delay(afterConsecutiveFailures: 3), 0)
+        // Roughly two and a half minutes of retrying before "Try Again" — longer
+        // than the relay dropouts measured against the review server.
+        let standard = RomMDownloadRetryPolicy.standard
+        let worstCase = Double(standard.attemptsWithoutProgress) * standard.idleTimeout
+            + (1..<standard.attemptsWithoutProgress).map(standard.delay(afterConsecutiveFailures:)).reduce(0, +)
+        XCTAssertGreaterThanOrEqual(worstCase, 120)
+        XCTAssertLessThanOrEqual(worstCase, 180)
     }
 
     func testValidatesRomM5Heartbeat() async throws {
@@ -1043,15 +1310,15 @@ private struct FailingTransport: HTTPTransport {
 /// reports from.
 private final class ProgressRecorder: @unchecked Sendable {
     private let lock = NSLock()
-    private var storage: [Double] = []
+    private var storage: [RomMDownloadProgress] = []
 
-    func record(_ fraction: Double) {
+    func record(_ report: RomMDownloadProgress) {
         lock.lock()
         defer { lock.unlock() }
-        storage.append(fraction)
+        storage.append(report)
     }
 
-    var values: [Double] {
+    var values: [RomMDownloadProgress] {
         lock.lock()
         defer { lock.unlock() }
         return storage
@@ -1077,5 +1344,101 @@ private actor StubTransport: HTTPTransport {
             headerFields: ["Content-Type": "application/json"]
         )!
         return (body, response)
+    }
+}
+
+/// Records the retry pauses the client asked for instead of sleeping.
+private final class SleepRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [TimeInterval] = []
+
+    func record(_ seconds: TimeInterval) {
+        lock.withLock { storage.append(seconds) }
+    }
+
+    var values: [TimeInterval] { lock.withLock { storage } }
+}
+
+/// Records `(bytes, total)` pairs from a transport's progress callback.
+private final class ByteReportRecorder: @unchecked Sendable {
+    struct Report: Equatable { let bytes: Int64; let total: Int64? }
+    private let lock = NSLock()
+    private var storage: [Report] = []
+
+    func record(_ bytes: Int64, _ total: Int64?) {
+        lock.withLock { storage.append(Report(bytes: bytes, total: total)) }
+    }
+
+    var values: [Report] { lock.withLock { storage } }
+}
+
+/// A transport that plays a script of transfer outcomes, one per request,
+/// honouring the `HTTPTransport.download` contract: a 206 appends, another
+/// 2xx replaces, an interrupted transfer leaves its bytes behind, and a
+/// non-2xx body comes back in memory.
+private actor ScriptedDownloadTransport: HTTPTransport {
+    enum Step {
+        case respond(status: Int, body: String, headers: [String: String])
+        case interrupt(afterWriting: String, error: URLError)
+        case cancel(afterWriting: String)
+    }
+
+    private var steps: [Step]
+    private(set) var requests: [URLRequest] = []
+
+    init(steps: [Step]) {
+        self.steps = steps
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        XCTFail("downloads never buffer through data(for:)")
+        throw URLError(.unknown)
+    }
+
+    func download(
+        _ request: URLRequest,
+        to destination: URL,
+        progress: @escaping @Sendable (Int64, Int64?) -> Void
+    ) async throws -> (HTTPURLResponse, Data?) {
+        requests.append(request)
+        guard !steps.isEmpty else {
+            XCTFail("unscripted request \(request)")
+            throw URLError(.unknown)
+        }
+        let step = steps.removeFirst()
+        switch step {
+        case let .interrupt(partial, error):
+            try Self.append(partial, to: destination)
+            throw error
+        case let .cancel(partial):
+            try Self.append(partial, to: destination)
+            throw CancellationError()
+        case let .respond(status, body, headers):
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+            guard (200...299).contains(status) else { return (response, Data(body.utf8)) }
+            if status == 206 {
+                try Self.append(body, to: destination)
+            } else {
+                try Data(body.utf8).write(to: destination)
+            }
+            let size = Self.size(of: destination)
+            progress(size, size)
+            return (response, nil)
+        }
+    }
+
+    private static func append(_ text: String, to destination: URL) throws {
+        guard !text.isEmpty else { return }
+        if !FileManager.default.fileExists(atPath: destination.path) {
+            _ = FileManager.default.createFile(atPath: destination.path, contents: nil)
+        }
+        let handle = try FileHandle(forWritingTo: destination)
+        defer { try? handle.close() }
+        _ = try handle.seekToEnd()
+        try handle.write(contentsOf: Data(text.utf8))
+    }
+
+    private static func size(of destination: URL) -> Int64 {
+        ((try? FileManager.default.attributesOfItem(atPath: destination.path)[.size]) as? NSNumber)?.int64Value ?? 0
     }
 }

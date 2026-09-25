@@ -918,7 +918,7 @@ final class ServerConnectionCoordinator: ObservableObject {
         for game: RomMGame,
         file: RomMGameFile,
         core: BundledLibretroCore,
-        progress: @escaping @Sendable (Double) -> Void = { _ in }
+        progress: @escaping @Sendable (RomMDownloadProgress) -> Void = { _ in }
     ) async throws -> URL {
         guard let session, let origin = sessionOrigin else {
             throw RomMAPIError.network("Pair this Apple TV to launch games.")
@@ -933,8 +933,8 @@ final class ServerConnectionCoordinator: ObservableObject {
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         let safeName = file.fileName.replacingOccurrences(of: "/", with: "-")
         let localURL = cacheDirectory.appending(path: "\(file.id)-\(safeName)", directoryHint: .notDirectory)
-        if FileManager.default.fileExists(atPath: localURL.path) {
-            progress(1)
+        if let size = (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size]) as? NSNumber {
+            progress(RomMDownloadProgress(bytesReceived: size.int64Value, totalBytes: size.int64Value))
         } else {
             // Stream to a sibling and move it into place only once complete. A
             // cancelled or failed transfer must never leave a truncated file

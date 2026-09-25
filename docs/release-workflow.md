@@ -165,7 +165,14 @@ rather than the path string. The real fix is granting the terminal app Full Disk
 Access in System Settings → Privacy & Security and relaunching it.
 
 If that is not available, a release can still be built from a detached git
-worktree outside `~/Documents`. Do **not** try to copy the repository — reading
+worktree outside `~/Documents`. **`bash Scripts/make-release-worktree.sh <commit>`
+does steps 1–6 below** and prints `SUBMODULES-IDENTICAL` and `WORKTREE-READY`
+(added September 25, 2026, when build 52 had to ship this way: `xcodebuild
+-list` printed its banner and hung for two minutes in place, and answered in
+two seconds for the same project copied to `/tmp`). Then run the simulator
+tests, the archive, and the export from the worktree with
+`-derivedDataPath /tmp/channel3-dd`; check out later commits in it with
+`git -C /tmp/channel3-wt checkout --detach <sha>`. Do **not** try to copy the repository — reading
 file contents out of `~/Documents` in this state is extremely slow, and
 `Vendor/` alone is 660 MB. The worktree costs nothing because git reads
 packfiles:

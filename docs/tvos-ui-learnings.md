@@ -260,3 +260,21 @@ Two consequences:
   Start) only while no extended gamepad is connected, and qualify it on a real
   Apple TV: the simulator's remote is a UIKit press and would make the dead
   SwiftUI handlers look alive.
+
+## 10. An accessibility identifier on a container overwrites its children's
+
+`VStack { Text("Aspect ratio"); HStack { chips… } }.accessibilityIdentifier("video-aspect-chips")`
+does not name the stack; SwiftUI applies the identifier to every
+accessibility element the stack produces, and it wins over the identifiers
+set on the chips inside. The Video settings page's first UI-test run found
+four buttons all called `video-aspect-chips` and none called
+`video-aspect-fourByThree`. Put identifiers on the elements a test will
+address (the `Button`, the `Toggle`) and leave the layout containers
+unnamed — or make the container a single element first with
+`.accessibilityElement(children: .combine/.contain)` if the group itself is
+what should be found.
+
+The symptom looks like "the page did not open": the hierarchy snapshot the
+test bundle attaches (`App UI hierarchy …`, exported with `xcresulttool
+export attachments`) is the quick way to tell a missing screen from a
+mis-named element.

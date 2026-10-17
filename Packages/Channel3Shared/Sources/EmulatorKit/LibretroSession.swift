@@ -336,15 +336,44 @@ public final class LibretroSession: ObservableObject {
     /// in which case the frame's own aspect is the best available answer.
     /// Follows the core's later geometry changes (resolution switches).
     @Published public private(set) var displayAspectRatio: CGFloat?
-    @Published public private(set) var audioFramesQueued: UInt64 = 0
+    /// Audio frames handed to the output over the session's life (the
+    /// running total, never the backlog). See `audioQueueDepthFrames` for
+    /// what is actually waiting to play.
+    @Published public private(set) var audioFramesScheduled: UInt64 = 0
+    /// Audio frames the governor discarded to hold the queue under its
+    /// ceiling. A handful over a session is timer jitter; a steady climb
+    /// means the frontend is stepping faster than `framesPerSecond`.
+    @Published public private(set) var audioFramesDropped: UInt64 = 0
     @Published public private(set) var audioOutputError: String?
+    /// The core's declared frame rate (`retro_system_timing.fps`), refreshed
+    /// every step so a mid-game timing change (a PAL disc) is followed. The
+    /// frontend must run `step` at this rate, not the display's.
+    public private(set) var framesPerSecond: Double = 0
+    /// The core's declared audio sample rate, refreshed every step.
+    public private(set) var audioSampleRate: Double = 0
 
     // libretro owns process-global callback state. Access is confined to the
     // main actor; `unsafe` permits its deterministic teardown from deinit.
     /// How this core reads the RetroPad; every `step` translates through it.
     public let inputProfile: LibretroInputProfile
     private nonisolated(unsafe) var session: OpaquePointer?
-    private var audioPlayer: LibretroAudioPlayer?
+    private var audioOutput: LibretroAudioOutput?
+    private let makeAudioOutput: @MainActor (Double) throws -> LibretroAudioOutput
+    private let audioGovernor = AudioQueueGovernor()
+
+    /// Audio frames scheduled and not yet played — the delay between the
+    /// picture and its sound. Bounded by `AudioQueueGovernor`; the on-device
+    /// gameplay test asserts on it.
+    public var audioQueueDepthFrames: Int { audioOutput?.queuedFrames ?? 0 }
+    /// `audioQueueDepthFrames` in seconds at the output's sample rate.
+    public var audioQueueDepthSeconds: TimeInterval {
+        guard let audioOutput, audioOutput.sampleRate > 0 else { return 0 }
+        return Double(audioOutput.queuedFrames) / audioOutput.sampleRate
+    }
+    /// The most audio the governor lets wait, in frames at the current timing.
+    public var audioQueueCeilingFrames: Int {
+        audioGovernor.ceilingFrames(sampleRate: audioSampleRate, framesPerSecond: framesPerSecond)
+    }
 
     /// Loads a bundled core, runs its startup and teardown through the real
     /// host callbacks, and unloads it without any ROM content. Exists for
@@ -463,9 +492,11 @@ public final class LibretroSession: ObservableObject {
         romURL: URL,
         systemDirectoryURL: URL,
         coreOptions: [String: String] = [:],
-        inputProfile: LibretroInputProfile = .retroPad
+        inputProfile: LibretroInputProfile = .retroPad,
+        makeAudioOutput: @escaping @MainActor (Double) throws -> LibretroAudioOutput = { try LibretroAudioPlayer(sampleRate: $0) }
     ) throws {
         self.inputProfile = inputProfile
+        self.makeAudioOutput = makeAudioOutput
         var error = Array<CChar>(repeating: 0, count: 1_024)
         // Options are pinned at creation: cores read them anywhere from
         // retro_init to the first retro_run, and the host must already have
@@ -494,11 +525,34 @@ public final class LibretroSession: ObservableObject {
         }
 
         refreshDisplayAspectRatio(created)
+        refreshTiming(created)
+        openAudioOutput(sampleRate: audioSampleRate)
+    }
+
+    private func openAudioOutput(sampleRate: Double) {
         do {
-            audioPlayer = try LibretroAudioPlayer(sampleRate: channel3_libretro_audio_sample_rate(created))
+            audioOutput = try makeAudioOutput(sampleRate)
+            audioOutputError = nil
         } catch {
+            audioOutput = nil
             audioOutputError = error.localizedDescription
         }
+    }
+
+    private func refreshTiming(_ session: OpaquePointer) {
+        framesPerSecond = channel3_libretro_frames_per_second(session)
+        audioSampleRate = channel3_libretro_audio_sample_rate(session)
+    }
+
+    /// Stops playback and discards queued audio. Call when gameplay pauses so
+    /// nothing stale plays on resume and the engine is idle in the background.
+    public func suspendAudio() {
+        audioOutput?.suspend()
+    }
+
+    /// Restarts playback from an empty, re-primed queue.
+    public func resumeAudio() {
+        audioOutput?.resume()
     }
 
     /// Marshals `[key: value]` into C option records whose strings stay
@@ -608,9 +662,13 @@ public final class LibretroSession: ObservableObject {
         let didRun = coreInputs.withUnsafeBufferPointer { buffer in
             channel3_libretro_run_inputs(session, buffer.baseAddress, buffer.count)
         }
+        // The host reports "ran" as "has a frame"; audio is drained
+        // regardless, so a core that produced sound without a picture this
+        // step (or never draws, like the test fixture) is not left queueing.
+        refreshTiming(session)
+        enqueueAudio(session)
         guard didRun else { return }
         publishFrame(session)
-        enqueueAudio(session)
     }
 
     private func publishFrame(_ session: OpaquePointer) {
@@ -662,9 +720,28 @@ public final class LibretroSession: ObservableObject {
             channel3_libretro_copy_audio(session, $0.baseAddress, frames)
         }
         guard copiedFrames > 0 else { return }
-        guard let audioPlayer else { return }
-        audioPlayer.enqueue(interleavedStereoSamples: samples, frames: Int(copiedFrames))
-        audioFramesQueued += UInt64(copiedFrames)
+        // A core that switches timing mid-game (SET_SYSTEM_AV_INFO) can change
+        // its sample rate; the output must be reopened at the new one or
+        // everything plays at the wrong pitch and speed.
+        if let audioOutput, audioSampleRate > 0, audioOutput.sampleRate != audioSampleRate {
+            audioOutput.suspend()
+            openAudioOutput(sampleRate: audioSampleRate)
+        }
+        guard let audioOutput else { return }
+        let incoming = Int(copiedFrames)
+        let plan = audioGovernor.plan(
+            queuedFrames: audioOutput.queuedFrames,
+            incomingFrames: incoming,
+            sampleRate: audioOutput.sampleRate,
+            framesPerSecond: framesPerSecond
+        )
+        if plan.dropFrames > 0 {
+            audioFramesDropped += UInt64(plan.dropFrames)
+        }
+        guard plan.keepFrames > 0 else { return }
+        let kept = plan.dropFrames > 0 ? Array(samples[(plan.dropFrames * 2)..<(incoming * 2)]) : samples
+        audioOutput.schedule(interleavedStereoSamples: kept, frames: plan.keepFrames)
+        audioFramesScheduled += UInt64(plan.keepFrames)
     }
 
     private static func errorMessage(_ bytes: [CChar]) -> String {

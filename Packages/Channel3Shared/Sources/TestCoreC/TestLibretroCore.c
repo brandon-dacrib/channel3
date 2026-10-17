@@ -3,7 +3,7 @@
  * just enough of the libretro C ABI for `channel3_libretro_create` /
  * `channel3_libretro_load_rom` to load it and for the host's battery-SRAM plumbing
  * (retro_get_memory_data / retro_get_memory_size) to be exercised end to end.
- * It renders nothing and plays no audio. No third-party source is copied here;
+ * It renders nothing; it emits one frame of silent audio per retro_run. No third-party source is copied here;
  * the symbol set is the libretro ABI contract already used by LibretroHost.c.
  */
 #include "TestLibretroCore.h"
@@ -122,7 +122,11 @@ static void probe_core_options(void) {
 }
 void retro_set_video_refresh(retro_video_refresh_t cb) { (void)cb; }
 void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
-void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { (void)cb; }
+static retro_audio_sample_batch_t audio_batch_cb;
+void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch_cb = cb; }
+// One video frame of audio at the declared timing (48000 / 50), so a host
+// test can watch its queue governing without any audio hardware.
+#define TEST_CORE_AUDIO_FRAMES_PER_RUN 960
 void retro_set_input_poll(retro_input_poll_t cb) { input_poll_cb = cb; }
 void retro_set_input_state(retro_input_state_t cb) { input_state_cb = cb; }
 
@@ -136,6 +140,10 @@ void retro_deinit(void) {}
 void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }
 void retro_reset(void) {}
 void retro_run(void) {
+    if (audio_batch_cb) {
+        static const int16_t silence[TEST_CORE_AUDIO_FRAMES_PER_RUN * 2];
+        audio_batch_cb(silence, TEST_CORE_AUDIO_FRAMES_PER_RUN);
+    }
     if (input_poll_cb) input_poll_cb();
     if (!input_state_cb) return;
     // Expose a compact snapshot in SRAM so host tests can prove that each
@@ -194,6 +202,8 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
     // A deliberately non-square ratio so tests can tell the reported aspect
     // apart from the 1×1 frame's own pixel aspect.
     info->geometry.aspect_ratio = 4.0f / 3.0f;
-    info->timing.fps = 60.0;
+    // Not 60: a host that reports the real value must be telling it apart
+    // from a default. 50 Hz is what a PAL core declares.
+    info->timing.fps = 50.0;
     info->timing.sample_rate = 48000.0;
 }

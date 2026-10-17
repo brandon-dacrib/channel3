@@ -22,6 +22,7 @@
 #define RETRO_ENVIRONMENT_SET_VARIABLES 16
 #define RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE 17
 #define RETRO_ENVIRONMENT_GET_LOG_INTERFACE 27
+#define RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO 32
 #define RETRO_ENVIRONMENT_SET_GEOMETRY 37
 #define RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS (42 | 0x10000)
 // 0RGB1555 is the libretro default when a core never calls SET_PIXEL_FORMAT
@@ -131,6 +132,11 @@ struct Channel3LibretroSession {
     size_t audio_samples;
     size_t audio_capacity;
     double audio_sample_rate;
+    // The core's declared frame rate (retro_system_timing.fps), refreshed on
+    // SET_SYSTEM_AV_INFO. 0 until content is loaded. The frontend must pace
+    // retro_run from this: a 59.94 Hz core stepped at a flat 60 Hz produces
+    // more audio than wall-clock time and the output queue grows without end.
+    double fps;
     // The core's intended display aspect (retro_game_geometry.aspect_ratio),
     // refreshed on SET_GEOMETRY. 0 when the core leaves it to the frontend,
     // which libretro defines as "use the frame's pixel aspect".
@@ -328,6 +334,18 @@ static bool environment(unsigned command, void *data) {
             if (data && active_session) {
                 const struct retro_game_geometry *geometry = data;
                 active_session->display_aspect_ratio = geometry->aspect_ratio > 0 ? geometry->aspect_ratio : 0;
+            }
+            return true;
+        case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+            // A core that changes timing mid-game (PCSX-ReARMed on a PAL
+            // disc, 50 Hz) re-declares everything here. Timing drives the
+            // frontend's pacing and audio format, so it must follow.
+            if (data && active_session) {
+                const struct retro_system_av_info *av_info = data;
+                active_session->fps = av_info->timing.fps;
+                active_session->audio_sample_rate = av_info->timing.sample_rate;
+                active_session->display_aspect_ratio =
+                    av_info->geometry.aspect_ratio > 0 ? av_info->geometry.aspect_ratio : 0;
             }
             return true;
         case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
@@ -667,6 +685,7 @@ bool channel3_libretro_load_rom(Channel3LibretroSession *session, const char *ro
     struct retro_system_av_info av_info = {0};
     session->get_system_av_info(&av_info);
     session->audio_sample_rate = av_info.timing.sample_rate;
+    session->fps = av_info.timing.fps;
     session->display_aspect_ratio = av_info.geometry.aspect_ratio > 0 ? av_info.geometry.aspect_ratio : 0;
     return true;
 
@@ -741,6 +760,7 @@ unsigned channel3_libretro_frame_height(const Channel3LibretroSession *session) 
 size_t channel3_libretro_frame_pitch(const Channel3LibretroSession *session) { return session ? session->pitch : 0; }
 uint64_t channel3_libretro_frame_count(const Channel3LibretroSession *session) { return session ? session->frame_count : 0; }
 double channel3_libretro_audio_sample_rate(const Channel3LibretroSession *session) { return session ? session->audio_sample_rate : 0; }
+double channel3_libretro_frames_per_second(const Channel3LibretroSession *session) { return session ? session->fps : 0; }
 float channel3_libretro_display_aspect_ratio(const Channel3LibretroSession *session) { return session ? session->display_aspect_ratio : 0; }
 size_t channel3_libretro_pending_audio_frames(const Channel3LibretroSession *session) { return session ? session->audio_samples / 2 : 0; }
 

@@ -166,6 +166,13 @@ size_t channel3_libretro_frame_pitch(const Channel3LibretroSession *session);
 uint64_t channel3_libretro_frame_count(const Channel3LibretroSession *session);
 double channel3_libretro_audio_sample_rate(const Channel3LibretroSession *session);
 /*
+ * The core's declared frame rate (retro_system_timing.fps), 0 before content
+ * loads. Follows SET_SYSTEM_AV_INFO, so re-read it each frame: the frontend
+ * must call retro_run at this rate, not at the display's, or the core's audio
+ * output outruns wall-clock time.
+ */
+double channel3_libretro_frames_per_second(const Channel3LibretroSession *session);
+/*
  * The display aspect ratio (width / height) the core intends its frame to be
  * shown at, from retro_game_geometry.aspect_ratio and any later SET_GEOMETRY.
  * Consoles report 4:3 even though their frames are not (NES 256×240, Genesis

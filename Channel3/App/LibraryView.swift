@@ -1730,6 +1730,10 @@ private struct LibraryGameView: View {
     @FocusState private var gameIsFocused: Bool
     @FocusState private var pauseFocus: PauseAction?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+    /// Runs the core at its own declared rate off the 60 Hz clock: a 59.94 Hz
+    /// console or a 50 Hz PAL disc stepped once per tick overproduces audio and
+    /// the backlog becomes seconds of lag (issue #2).
+    @State private var pacer = FramePacer()
 
     var body: some View {
         ZStack {
@@ -1840,7 +1844,13 @@ private struct LibraryGameView: View {
             recordActiveTick()
             guard startupPhase.advancesFrames, !pauseState.isPaused else { return }
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
-            refreshDisplay(controllerInput.inputsForNextFrame())
+            let frames = pacer.framesToRun(
+                at: ProcessInfo.processInfo.systemUptime,
+                framesPerSecond: session?.framesPerSecond ?? 0
+            )
+            guard frames > 0 else { return }
+            let inputs = controllerInput.inputsForNextFrame()
+            for _ in 0..<frames { refreshDisplay(inputs) }
         }
         .onMoveCommand(perform: handleMove)
         .onPlayPauseCommand { step(start: true) }
@@ -2139,6 +2149,9 @@ private struct LibraryGameView: View {
         slotPicker = nil
         Task { remoteStates = await connection.states(forRomID: game.id) }
         recordActiveTick()
+        // Nothing queued should play over the overlay or after the app is
+        // backgrounded, and nothing stale should play on resume.
+        session?.suspendAudio()
         // Hand input back to the focus engine so the overlay is navigable by the
         // remote and any connected gamepad; emulation frames stop advancing.
         controllerRouting.endGameplay()
@@ -2159,6 +2172,9 @@ private struct LibraryGameView: View {
         controllerInput.prepareForGameplay()
         controllerRouting.beginGameplay()
         gameIsFocused = true
+        session?.resumeAudio()
+        // The paused interval is not owed to the core.
+        pacer.reset()
         beginPlayTiming()
     }
 

@@ -220,6 +220,108 @@ final class ServerRomGameplayTests: XCTestCase {
                 .map(\.rawValue).sorted().joined(separator: ", "))
         XCTAssertTrue(failures.isEmpty, "server-ROM gameplay failures: \(failures.joined(separator: "; "))")
     }
+
+    /// Issue #2: PlayStation audio lagged video by seconds because the frontend
+    /// stepped the core at a flat 60 Hz and queued every sample it produced.
+    /// Runs a server PlayStation title in real time — paced by `FramePacer`
+    /// from the core's declared rate, exactly as the gameplay view does — for
+    /// `TVOS_AUDIO_SYNC_SECONDS` (default 60) and asserts that the audio queue
+    /// stays under the governor's ceiling and that the pacing itself is right:
+    /// the core must have run the expected number of frames, and the governor
+    /// must have had almost nothing to discard. A climbing drop count would
+    /// mean the queue is being held down by trimming rather than by pacing.
+    @MainActor
+    func testPlayStationAudioQueueStaysBoundedInRealTime() async throws {
+        guard let originString = credential("ROMM_ORIGIN"),
+              let baseURL = URL(string: originString) else {
+            throw XCTSkip("Set ROMM_ORIGIN (plus ROMM_TOKEN, or ROMM_USERNAME/ROMM_PASSWORD) to run the PlayStation audio test.")
+        }
+        let client = RomMTestHTTPClient(baseURL: baseURL)
+        let token: String
+        if let suppliedToken = credential("ROMM_TOKEN") {
+            token = suppliedToken
+        } else if let username = credential("ROMM_USERNAME"),
+                  let password = credential("ROMM_PASSWORD") {
+            token = try await client.accessToken(username: username, password: password)
+        } else {
+            throw XCTSkip("Set ROMM_TOKEN, or ROMM_USERNAME and ROMM_PASSWORD, to run the PlayStation audio test.")
+        }
+        let core = BundledLibretroCore.pcsxRearmed
+        try XCTSkipUnless(core.isAvailable(), "PCSX-ReARMed is not bundled in this build.")
+        let roms = try await client.listROMs(accessToken: token)
+        guard let rom = roms.first(where: { bundledCore(forRomMPlatformSlug: $0.platformSlug) == core }) else {
+            XCTFail("The RomM server has no PlayStation ROM; the issue #2 fix stays unverified against real content.")
+            return
+        }
+
+        let systemDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "ps", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: systemDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: systemDirectory) }
+        let data = try await client.downloadROM(rom, accessToken: token)
+        let downloadURL = systemDirectory.appending(path: rom.fileName, directoryHint: .notDirectory)
+        try data.write(to: downloadURL, options: .atomic)
+        let romURL = try ServerConnectionCoordinator.playableURL(
+            forDownloadAt: downloadURL,
+            core: core,
+            stagingDirectory: systemDirectory.appending(path: "x", directoryHint: .isDirectory)
+        )
+
+        let session = try LibretroSession(core: core, romURL: romURL, systemDirectoryURL: systemDirectory)
+        XCTAssertNil(session.audioOutputError, "audio output must open for the queue to be measured")
+        XCTAssertGreaterThan(session.framesPerSecond, 0, "the core must declare its frame rate")
+        XCTAssertGreaterThan(session.audioSampleRate, 0)
+
+        let duration = TimeInterval(credential("TVOS_AUDIO_SYNC_SECONDS").flatMap(Double.init) ?? 60)
+        var pacer = FramePacer()
+        let start = ProcessInfo.processInfo.systemUptime
+        var tick = 0
+        var peakDepth = 0
+        var depthEachSecond: [Int] = []
+        var lastSample = start
+        while true {
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - start >= duration { break }
+            let frames = pacer.framesToRun(at: now, framesPerSecond: session.framesPerSecond)
+            for _ in 0..<frames { session.step(GameInput()) }
+            peakDepth = max(peakDepth, session.audioQueueDepthFrames)
+            if now - lastSample >= 1 {
+                depthEachSecond.append(session.audioQueueDepthFrames)
+                lastSample = now
+            }
+            // Tick at 60 Hz on the same timeline as the gameplay view's clock;
+            // a late tick is caught up by the pacer, not by this loop.
+            tick += 1
+            let nextTick = start + Double(tick) / 60
+            let wait = nextTick - ProcessInfo.processInfo.systemUptime
+            if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+        }
+
+        let ceiling = session.audioQueueCeilingFrames
+        let played = Int(session.audioFramesScheduled) - session.audioQueueDepthFrames
+        let expectedFrames = duration * session.framesPerSecond
+        print("[ServerRomGameplayTests] PlayStation audio: \(rom.fileName) fps=\(session.framesPerSecond) "
+            + "rate=\(session.audioSampleRate) frames=\(session.framesRendered) scheduled=\(session.audioFramesScheduled) "
+            + "played=\(played) dropped=\(session.audioFramesDropped) peakDepth=\(peakDepth) ceiling=\(ceiling) "
+            + "depthEachSecond=\(depthEachSecond)")
+        XCTAssertLessThanOrEqual(peakDepth, ceiling, "the audio queue grew past the governor's ceiling")
+        XCTAssertLessThan(
+            session.audioQueueDepthSeconds, 0.1,
+            "audio is still \(session.audioQueueDepthSeconds) s behind the picture after \(duration) s"
+        )
+        XCTAssertGreaterThan(played, 0, "the player reported nothing played back, so the depth is not being measured")
+        XCTAssertEqual(
+            Double(session.framesRendered), expectedFrames, accuracy: expectedFrames * 0.05,
+            "the core did not run in real time at its declared rate"
+        )
+        // Pacing, not trimming, must be what keeps the queue level: a 60 Hz
+        // ticker on a 59.94 Hz core discards about 0.1 % without pacing.
+        let produced = Double(session.audioFramesScheduled + session.audioFramesDropped)
+        XCTAssertLessThan(
+            Double(session.audioFramesDropped), produced * 0.01,
+            "the governor discarded \(session.audioFramesDropped) of \(Int(produced)) frames; pacing is off"
+        )
+    }
 }
 
 /// Minimal RomM REST client for the test only — deliberately independent of the

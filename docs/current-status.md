@@ -1,8 +1,86 @@
 # Current implementation status
 
-**Updated:** September 25, 2026
+**Updated:** October 17, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## Audio no longer drifts behind the picture — branch `fix/audio-latency-issue-2` (October 17, 2026)
+
+A build 52 tester reported PlayStation sound "delayed several seconds" and
+other consoles "delayed too, but way less"
+([issue #2](https://github.com/brandon-dacrib/channel3/issues/2)). Two
+defects, both fixed; the reasoning is in
+[`audio-learnings.md`](audio-learnings.md).
+
+- **Root cause.** `LibretroAudioPlayer` scheduled every chunk the core
+  produced onto an `AVAudioPlayerNode` with no measurement and no bound, and
+  `GameplayView` stepped every core once per tick of a fixed 60 Hz `Timer`.
+  Any core not at exactly 60 Hz therefore produced more audio than real time
+  (Gambatte 59.73 Hz: +0.45 %; a 50 Hz PAL PlayStation disc: +20 %), and the
+  surplus accumulated as delay for the whole session. PCSX-ReARMed is the
+  worst case even on NTSC because, at its default `fractional_framerate=auto`,
+  it declares an integer 60 while its SPU produces audio for the real
+  59.81 Hz machine.
+- **Fix, pacing.** The host now records `retro_system_timing.fps`
+  (`channel3_libretro_frames_per_second`), follows `SET_SYSTEM_AV_INFO`, and
+  `LibretroSession.framesPerSecond` is refreshed every step. `FramePacer`
+  (pure, EmulatorKit) turns each 60 Hz tick into the nearest whole number of
+  frames the core is owed at its own rate (0–3), so a 59.94 Hz console or a
+  50 Hz disc runs at wall-clock speed from the same timer.
+- **Fix, bounding.** `AudioQueueGovernor` (pure) trims each step's audio so
+  no more than five video frames at the core's timing (83 ms at 60 Hz) are
+  ever unplayed, keeping the newest samples; `audioFramesDropped` counts what
+  it discarded so a pacing regression cannot hide behind it. The player now
+  measures the queue through `.dataPlayedBack` completions (not
+  `playerTime`, which under-reports after any underrun), primes 33 ms of
+  silence on start/resume so the queue never hovers at zero, flushes on
+  pause, reopens at a changed sample rate, and requests a 5 ms I/O buffer.
+  `step` drains audio even when the host reports no frame.
+- **Measurable.** `LibretroSession.audioQueueDepthFrames` /
+  `audioQueueDepthSeconds` / `audioQueueCeilingFrames` expose the live depth.
+
+**Verification performed**
+
+- `swift test --package-path Packages/Channel3Shared`: 83 XCTest and 65 Swift
+  Testing tests pass, including the new `AudioQueueGovernorTests` (ceilings at
+  PlayStation/48 kHz/PAL timing, trim-to-fit, drop-when-full, and a
+  five-minute simulation of the shipped 59.94-on-60 failure staying under
+  the ceiling with 0.1 % discarded), `FramePacerTests` (60/60, 50 Hz and
+  59.94 Hz long-run counts, ±1 ms jitter without skips or doubles, catch-up,
+  stall cap, restart) and `SessionAudioTimingTests` (real host + session
+  against the fixture core, which now declares 50 Hz and emits a frame of
+  silence per run, with a fake output: timing reported, audio scheduled per
+  step, 600 steps ahead of real time trimmed at exactly the ceiling,
+  suspend/resume reach the output).
+- tvOS simulator Debug build (`-derivedDataPath /tmp/dd-issue2`):
+  `Channel3Tests` `GameplayPauseStateTests`, `BundledCoreSmokeTests` (all 24
+  cores load and initialise through the modified host) and
+  `ServerRomGameplayTests` — 25 tests, 2 skipped (no RomM credentials),
+  0 failures.
+- `GameplayFullscreenUITests`: `testAddressTypedWithoutASchemeConnectsOverPlainHTTP`,
+  `testAutomaticDiscoveryConnectsToRommLocal`,
+  `testCardStyledHeroTakesFocusAndActivates` and
+  `testDevicePairingPresentsQRCodeAndShortCode` passed; the run then hit
+  "unexpected exit, crash, or test timeout" on
+  `testLegalInformationIsAccessibleBeforePairing` and
+  `testServerConnectionScreenValidatesAnEmptyAddress` while another branch's
+  build was being installed on the same shared simulator under the same
+  bundle id. A re-run on a private simulator could not install the app at all:
+  **the Mac had 611 MiB free** ("No space left on device"). Neither test
+  touches gameplay; re-run the class once the disk has room.
+- **Not verified on the Apple TV.** The new
+  `ServerRomGameplayTests.testPlayStationAudioQueueStaysBoundedInRealTime`
+  (a server PlayStation title, paced, 60 s; asserts peak depth ≤ ceiling,
+  final depth < 100 ms, frames = duration × fps ± 5 %, < 1 % discarded) has
+  not run: the "Living Room" Apple TV stayed under `== Devices Offline ==` in
+  `xctrace` for the whole session with Xcode and its Devices window open
+  (CoreDevice had a live tunnel to it), and no `ROMM_TOKEN` was available.
+  Qualification step for the maintainer, with Xcode open and the device
+  online: `TVOS_DEVICE_ID=00008110-000528880E2A801E ROMM_ORIGIN=https://romm.dacrib.net ROMM_TOKEN=… TVOS_CORE_TEST_SELECTION=-only-testing:Channel3Tests/ServerRomGameplayTests/testPlayStationAudioQueueStaysBoundedInRealTime bash Scripts/test-tvos-device-cores.sh`,
+  then play a PlayStation title for five minutes and listen. Until then the
+  "verified on the Apple TV" box in issue #2 stays open.
+- Build number not bumped and not merged: this branch is one of several
+  being merged together by the coordinator.
 
 ## 1.0 (52) resubmitted to App Review (September 25, 2026)
 

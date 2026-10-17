@@ -43,6 +43,9 @@ final class Channel3App: UIResponder, UIApplicationDelegate {
         if let address = ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_SERVER_ADDRESS"] {
             serverConnection.prefillAddressForUITesting(address)
         }
+        if ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_RESET_PROFILES"] == "1" {
+            controllerInput.profileStore.removeAllOverrides()
+        }
         #endif
         Analytics.shared.start()
         Analytics.shared.trackAppLaunched()

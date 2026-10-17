@@ -260,3 +260,23 @@ Two consequences:
   Start) only while no extended gamepad is connected, and qualify it on a real
   Apple TV: the simulator's remote is a UIKit press and would make the dead
   SwiftUI handlers look alive.
+
+## 14. A screen that dismisses on `remoteBackCount` must stand down while it has pushed a child
+
+`ControllerRoutingCoordinator.remoteBackCount` ticks on every Siri Remote
+Menu press, in and out of gameplay, because the root `GCEventViewController`
+installs the microGamepad handler for the whole process. The Controller
+Settings screen dismisses itself when the count changes (its gameplay-era
+exit path) *and* on `onExitCommand`. That was fine while it was a leaf. Once
+it pushes the profile screens (Per platform → a platform → its editor), a
+Menu press on the deepest screen pops it through the stack as usual — and
+the parent's `onChange(of: remoteBackCount)` fires too, because a covered
+view is still in the hierarchy, dismissing the parent along with the child.
+
+Gate the count-driven dismiss on "nothing pushed" (`pushedScreen == nil`),
+and do not give pushed children a `remoteBackCount` handler at all; the
+stack's own pop is enough for them. Verified in the simulator only, whose
+remote is a UIKit press (§6, §13): the double pop is a code-reading
+conclusion that still needs a Menu press on the real remote to prove either
+way.
+

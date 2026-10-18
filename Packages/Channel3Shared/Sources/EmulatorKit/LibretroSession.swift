@@ -356,6 +356,9 @@ public final class LibretroSession: ObservableObject {
     // main actor; `unsafe` permits its deterministic teardown from deinit.
     /// How this core reads the RetroPad; every `step` translates through it.
     public let inputProfile: LibretroInputProfile
+    /// The player's stick/D-pad override from the resolved controller
+    /// profile; `.automatic` leaves the decision to `inputProfile`.
+    public var stickMode: ControllerStickMode = .automatic
     private nonisolated(unsafe) var session: OpaquePointer?
     private var audioOutput: LibretroAudioOutput?
     private let makeAudioOutput: @MainActor (Double) throws -> LibretroAudioOutput
@@ -645,7 +648,7 @@ public final class LibretroSession: ObservableObject {
     public func step(_ inputs: [GameInput]) {
         guard let session else { return }
         let coreInputs = inputs.prefix(4).map { playerInput in
-            let input = inputProfile.retroPadInput(for: playerInput)
+            let input = inputProfile.retroPadInput(for: playerInput, stickMode: stickMode)
             return Channel3LibretroInput(
                 up: input.up, down: input.down, left: input.left, right: input.right,
                 primary: input.primary, secondary: input.secondary,

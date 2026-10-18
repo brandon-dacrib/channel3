@@ -46,20 +46,27 @@ public enum LibretroInputProfile: String, Sendable, Equatable, CaseIterable {
     /// The controller framework has already applied the pad's own dead zone.
     static let dpadSynthesisThreshold: Float = 0.35
 
+    /// Whether the left stick also presses the D-pad under this profile when
+    /// the player leaves the choice to the core.
+    var synthesisesDPadFromStick: Bool {
+        switch self {
+        case .retroPad: true
+        case .nintendo64: false
+        }
+    }
+
     /// Returns the snapshot the core should see for this profile, expressed
     /// in RetroPad ids (`GameInput.primary` is libretro A, and so on).
-    public func retroPadInput(for input: GameInput) -> GameInput {
+    /// `stickMode` is the player's profile setting; `.automatic` keeps the
+    /// core's own choice, the others override it in either direction.
+    public func retroPadInput(for input: GameInput, stickMode: ControllerStickMode = .automatic) -> GameInput {
+        let prepared = Self.applyingStickMode(stickMode, to: input, coreSynthesises: synthesisesDPadFromStick)
         switch self {
         case .retroPad:
-            var output = input
-            let threshold = Self.dpadSynthesisThreshold
-            output.up = input.up || input.leftStickY > threshold
-            output.down = input.down || input.leftStickY < -threshold
-            output.left = input.left || input.leftStickX < -threshold
-            output.right = input.right || input.leftStickX > threshold
-            return output
+            return prepared
 
         case .nintendo64:
+            let input = prepared
             var output = GameInput()
             output.up = input.up
             output.down = input.down
@@ -81,5 +88,36 @@ public enum LibretroInputProfile: String, Sendable, Equatable, CaseIterable {
             output.rightStickY = input.rightStickY
             return output
         }
+    }
+
+    /// The stick/D-pad relation as a pure step before the per-core table:
+    /// stick travel beyond the threshold presses the D-pad when either the
+    /// core wants it (`.automatic`) or the player forces it; `.dPadOnly`
+    /// never does; `.dPadAlsoStick` additionally drives a centred left stick
+    /// to full deflection from the D-pad (and still synthesises when the
+    /// core wants it, which is harmless: the D-pad is already pressed).
+    static func applyingStickMode(
+        _ mode: ControllerStickMode,
+        to input: GameInput,
+        coreSynthesises: Bool
+    ) -> GameInput {
+        var output = input
+        let threshold = dpadSynthesisThreshold
+        let synthesise: Bool = switch mode {
+        case .automatic, .dPadAlsoStick: coreSynthesises
+        case .stickAlsoDPad: true
+        case .dPadOnly: false
+        }
+        if synthesise {
+            output.up = input.up || input.leftStickY > threshold
+            output.down = input.down || input.leftStickY < -threshold
+            output.left = input.left || input.leftStickX < -threshold
+            output.right = input.right || input.leftStickX > threshold
+        }
+        if mode == .dPadAlsoStick, input.leftStickX == 0, input.leftStickY == 0 {
+            output.leftStickX = input.right ? 1 : (input.left ? -1 : 0)
+            output.leftStickY = input.up ? 1 : (input.down ? -1 : 0)
+        }
+        return output
     }
 }

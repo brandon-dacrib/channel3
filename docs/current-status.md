@@ -128,6 +128,59 @@ default, selects 4:3, relaunches and asserts it persisted. **Not yet
 verified:** the PlayStation picture on the Apple TV itself (the simulator has
 no paired library in the test run); the issue's device checklist item stays
 open until a PS1 title has been played there under Core-reported and 4:3.
+## Per-platform and per-game controller profiles — issue #4, branch `feat/input-profiles-issue-4` (October 17, 2026)
+
+**What changed.** Tester feedback on build 52 asked for input settings per
+platform and per game with more options. The single global mapping is now the
+*default profile* of a three-level model in EmulatorKit
+(`Packages/Channel3Shared/Sources/EmulatorKit/ControllerProfile.swift`):
+
+- `ControllerProfile` holds the button map, Start and Select, a face-button
+  layout preset (Nintendo keeps the emulator's labels; Xbox swaps A↔B and X↔Y
+  on top of the map), a shoulder/trigger swap, the stick/D-pad mode (core
+  decides — the prior behaviour — / left stick also D-pad / D-pad only / D-pad
+  also drives the stick), a radial stick dead zone with rescaling, and the
+  libretro port each connected controller plays on (always a permutation; a
+  controller assigned Player 2 leaves port 0 silent).
+- `ControllerProfileSet.resolve(platformSlug:romID:)` is the pure resolution:
+  game override, else platform override (slugs normalised the way the core
+  resolver spells them), else default. Overrides are whole profiles, created as
+  a copy of what the scope resolved to, and carry the name they are listed
+  under.
+- `ControllerProfileStore` persists the set as one JSON blob in
+  `UserDefaults` (the durable store that is writable on a real Apple TV) and
+  seeds the default profile from the build ≤ 52 per-key bindings on first run.
+- `ControllerInputProvider` keeps being the one instance the app owns:
+  `activate(platformSlug:romID:)` resolves and applies a profile to it,
+  `activateDefaultProfile()` puts the default back, and the existing setters
+  edit the active scope (the default outside gameplay). Its published
+  `buttonMap`/`startBinding`/`selectBinding` are now the *effective* bindings
+  with the layout transforms applied; `inputsForNextFrame()` applies the dead
+  zone and reorders controllers onto their ports. `LibretroSession.stickMode`
+  carries the stick/D-pad override into `LibretroInputProfile.retroPadInput`.
+- UI: Controller Settings gains a *Profiles* section — *Default profile
+  options* (the new options for the default), *Per platform* (the library's
+  platforms, or a bundled catalogue when unpaired, each marked Default /
+  Customized) and *Per game* (the games that have one). The ROM detail screen
+  gains a *Controller* action beside *More* that opens the same editor for
+  that game (`Channel3/App/ControllerProfileViews.swift`). `LibraryGameView`
+  resolves the profile at launch and restores the default on exit.
+
+**Verification.** `swift test --package-path Packages/Channel3Shared`: all
+suites pass, including the new `ControllerProfileTests` (resolution
+precedence, slug normalisation, removal fall-through, Xbox and shoulder/trigger
+presets, dead zone, port assignment, stick-mode overrides against both core
+profiles, JSON round trip, tolerant decoding, store persistence and reload,
+legacy-key migration, and the provider applying/editing the active scope).
+tvOS simulator (Apple TV 4K 3rd generation): `Channel3Tests` and
+`Channel3UITests`, including the new
+`ControllerProfilesUITests/testCreatingAPlatformOverrideListsItAsCustomized`,
+which walks Controller Settings → Per platform → NES → Customize and checks
+the list marks NES as customized on return. **Not yet verified on the Apple
+TV:** that a per-game override takes effect only for that game in play, the
+Siri Remote's Menu press popping one profile screen at a time (§14 of
+`tvos-ui-learnings.md`), and dead zone / port assignment feel with real pads.
+The in-game overlay link (issue #5) is not part of this change.
 
 ## 1.0 (52) resubmitted to App Review (September 25, 2026)
 

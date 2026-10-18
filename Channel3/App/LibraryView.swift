@@ -529,6 +529,9 @@ struct LibraryView: View {
         _showingServerConnection = State(
             initialValue: ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_SHOW_CONNECTION"] == "1"
         )
+        _showingControllerSettings = State(
+            initialValue: ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_SHOW_CONTROLLER_SETTINGS"] == "1"
+        )
     }
 
     var body: some View {
@@ -2017,6 +2020,12 @@ private struct LibraryGameView: View {
             }
         }
 
+        // Resolve the controller profile for this launch — the game's own,
+        // else its platform's, else the default — on the one provider the
+        // app owns, and hand the session the stick/D-pad override.
+        let profile = controllerInput.activate(platformSlug: game.platformSlug, romID: game.id)
+        created.stickMode = profile.stickMode
+
         session = created
         startupPhase = .running
         Analytics.shared.trackCoreLaunched(core)
@@ -2035,6 +2044,9 @@ private struct LibraryGameView: View {
         hasEndedSession = true
         recordActiveTick()
         autoSaveIfEnabled()
+        // Settings edits the default profile; put it back once the game is
+        // over so a per-game layout never leaks into the next screen.
+        controllerInput.activateDefaultProfile()
         if let session, let plan = batteryPlan {
             connection.commitBatterySave(
                 session.batterySave(),
@@ -3104,6 +3116,23 @@ struct ROMDetailView: View {
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
+                // Per-game controller profile (issue #4). The editor edits
+                // the single provider's store; the launch path resolves it.
+                NavigationLink {
+                    ControllerProfileEditorView(
+                        store: controllerInput.profileStore,
+                        scope: .game(romID: game.id),
+                        title: game.displayName,
+                        platformSlug: game.platformSlug,
+                        platformName: game.platformName
+                    )
+                } label: {
+                    Label(
+                        controllerInput.profileStore.profiles.hasOverride(for: .game(romID: game.id)) ? "Controller ✓" : "Controller",
+                        systemImage: "gamecontroller"
+                    )
+                }
+                .accessibilityIdentifier("rom-detail-controller-profile")
             }
         }
     }

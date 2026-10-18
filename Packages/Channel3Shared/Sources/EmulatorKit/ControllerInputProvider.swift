@@ -84,7 +84,7 @@ public enum GameButton: String, CaseIterable, Identifiable, Sendable, Codable {
 
 /// A pure mapping from emulator buttons to physical controls. Missing entries
 /// fall back to each button's default so the map is always complete.
-public struct ControllerButtonMap: Equatable, Sendable {
+public struct ControllerButtonMap: Equatable, Sendable, Codable {
     private var bindings: [GameButton: ControllerBinding]
 
     public init(bindings: [GameButton: ControllerBinding] = [:]) {
@@ -92,6 +92,37 @@ public struct ControllerButtonMap: Equatable, Sendable {
     }
 
     public static let `default` = ControllerButtonMap()
+
+    /// Encoded as `{"primary": "buttonA", …}`: Swift would otherwise write
+    /// an enum-keyed dictionary as a flat array, which is unreadable in the
+    /// stored JSON and brittle across key changes. Unknown keys and values
+    /// are skipped so an older build's map still loads.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode([String: String].self)
+        var bindings = [GameButton: ControllerBinding]()
+        for (key, value) in raw {
+            if let button = GameButton(rawValue: key), let binding = ControllerBinding(rawValue: value) {
+                bindings[button] = binding
+            }
+        }
+        self.bindings = bindings
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(Dictionary(uniqueKeysWithValues: bindings.map { ($0.key.rawValue, $0.value.rawValue) }))
+    }
+
+    /// Whether every button is on its out-of-the-box control.
+    public var isDefault: Bool {
+        GameButton.allCases.allSatisfy { binding(for: $0) == $0.defaultBinding }
+    }
+
+    /// Two maps are equal when every button resolves to the same control,
+    /// whether or not the defaults were written out explicitly.
+    public static func == (lhs: ControllerButtonMap, rhs: ControllerButtonMap) -> Bool {
+        GameButton.allCases.allSatisfy { lhs.binding(for: $0) == rhs.binding(for: $0) }
+    }
 
     public func binding(for button: GameButton) -> ControllerBinding {
         bindings[button] ?? button.defaultBinding
@@ -205,9 +236,17 @@ public final class ControllerInputProvider: ObservableObject {
     @Published public private(set) var inputs = [GameInput]()
     @Published public private(set) var controllerName: String?
     @Published public private(set) var controllerNames = [String]()
+    /// The effective Start, Select, and button map of the active profile —
+    /// what the pad is actually read through, with the face layout and the
+    /// shoulder/trigger swap already applied.
     @Published public private(set) var startBinding: ControllerBinding
     @Published public private(set) var selectBinding: ControllerBinding
     @Published public private(set) var buttonMap: ControllerButtonMap
+    /// The profile in force, as stored (before the layout transforms).
+    @Published public private(set) var profile: ControllerProfile
+    /// Which scope `profile` came from: `.default` outside gameplay, the
+    /// resolved scope while a game runs.
+    @Published public private(set) var activeScope: ControllerProfileScope = .default
     @Published public private(set) var shortcuts: [ControllerShortcutAction: ControllerShortcut]
     @Published public private(set) var lastDetectedBinding: ControllerBinding?
     @Published public private(set) var captureTarget: ControllerMappingTarget?
@@ -232,9 +271,12 @@ public final class ControllerInputProvider: ObservableObject {
     private var shortcutDetector = ControllerShortcutDetector()
     private var pendingShortcutActions: [ControllerShortcutAction] = []
     private var activeShortcutBindings = Set<ControllerBinding>()
+    private var storeObserver: AnyCancellable?
 
-    private static let startBindingKey = "games.channel3.atv.controller.startBinding"
-    private static let selectBindingKey = "games.channel3.atv.controller.selectBinding"
+    /// Where profiles live. The provider reads the default profile from it
+    /// at start, writes the active scope's profile back through it when a
+    /// binding is edited here, and resolves gameplay scopes from it.
+    public let profileStore: ControllerProfileStore
 
     private static let defaultShortcuts: [ControllerShortcutAction: ControllerShortcut] = [
         .exitGame: ControllerShortcut(first: .menu, second: .options),
@@ -242,14 +284,21 @@ public final class ControllerInputProvider: ObservableObject {
         .loadState: ControllerShortcut(first: .leftTrigger, second: .rightTrigger)
     ]
 
-    public init() {
-        startBinding = Self.binding(for: Self.startBindingKey, default: .menu)
-        selectBinding = Self.binding(for: Self.selectBindingKey, default: .options)
-        buttonMap = Self.loadButtonMap()
+    public init(profileStore: ControllerProfileStore? = nil) {
+        let store = profileStore ?? ControllerProfileStore()
+        self.profileStore = store
+        let initial = store.profile(for: .default)
+        profile = initial
+        startBinding = initial.effectiveStartBinding
+        selectBinding = initial.effectiveSelectBinding
+        buttonMap = initial.effectiveButtonMap
         shortcuts = Dictionary(uniqueKeysWithValues: ControllerShortcutAction.allCases.map { action in
             let fallback = Self.defaultShortcuts[action]!
             return (action, Self.shortcut(for: action, default: fallback))
         })
+        // Screens observe the provider; an override added or removed in the
+        // store must redraw their counts and badges too.
+        storeObserver = store.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         didConnectObserver = NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect,
             object: nil,
@@ -306,13 +355,58 @@ public final class ControllerInputProvider: ObservableObject {
     /// controllers remain connected to the system but are not assigned here.
     public func inputsForNextFrame() -> [GameInput] {
         poll()
-        return players.enumerated().map { index, player in
+        let perController = players.enumerated().map { index, player in
             var frameInput = player.input
             frameInput.start = player.startPressLatch.consume()
             frameInput.select = player.selectPressLatch.consume()
             if index == 0 { suppressShortcutBindings(in: &frameInput) }
-            return frameInput
+            return profile.applyingDeadzone(to: frameInput)
         }
+        return profile.portInputs(from: perController)
+    }
+
+    // MARK: Profiles
+
+    /// Makes `profile` the one the pad is read through. The single provider
+    /// instance is what every screen observes (CLAUDE.md), so profiles are
+    /// swapped on it rather than by creating another provider.
+    public func apply(_ newProfile: ControllerProfile, scope: ControllerProfileScope = .default) {
+        profile = newProfile
+        activeScope = scope
+        startBinding = newProfile.effectiveStartBinding
+        selectBinding = newProfile.effectiveSelectBinding
+        buttonMap = newProfile.effectiveButtonMap
+        players.forEach {
+            $0.startPressLatch = FramePressLatch()
+            $0.selectPressLatch = FramePressLatch()
+        }
+        poll()
+    }
+
+    /// Resolves and applies the profile for a launch: the game's override,
+    /// else its platform's, else the default. Returns what was applied so
+    /// the session can take its stick mode.
+    @discardableResult
+    public func activate(platformSlug: String?, romID: Int?) -> ControllerProfile {
+        let resolution = profileStore.profiles.resolution(platformSlug: platformSlug, romID: romID)
+        apply(resolution.profile, scope: resolution.scope)
+        return resolution.profile
+    }
+
+    /// Back to the default profile when gameplay ends, so Settings edits
+    /// what every game starts from.
+    public func activateDefaultProfile() {
+        apply(profileStore.profile(for: .default), scope: .default)
+    }
+
+    /// Re-reads the active scope from the store, for when a screen edited
+    /// that scope's profile directly.
+    public func reloadActiveProfile() {
+        apply(profileStore.profile(for: activeScope), scope: activeScope)
+    }
+
+    private func persistActiveProfile() {
+        profileStore.set(profile, for: activeScope)
     }
 
     /// Returns gameplay commands once, in the order their chords were detected.
@@ -322,32 +416,36 @@ public final class ControllerInputProvider: ObservableObject {
         return actions
     }
 
+    /// The setters below edit the active profile's *stored* bindings and
+    /// persist them at the active scope. Outside gameplay that scope is the
+    /// default profile, so the Settings screen keeps editing what it always
+    /// did.
     public func setStartBinding(_ binding: ControllerBinding) {
-        startBinding = binding
-        UserDefaults.standard.set(binding.rawValue, forKey: Self.startBindingKey)
-        players.forEach { $0.startPressLatch = FramePressLatch() }
-        poll()
+        var edited = profile
+        edited.startBinding = binding
+        apply(edited, scope: activeScope)
+        persistActiveProfile()
     }
 
     public func setSelectBinding(_ binding: ControllerBinding) {
-        selectBinding = binding
-        UserDefaults.standard.set(binding.rawValue, forKey: Self.selectBindingKey)
-        players.forEach { $0.selectPressLatch = FramePressLatch() }
-        poll()
+        var edited = profile
+        edited.selectBinding = binding
+        apply(edited, scope: activeScope)
+        persistActiveProfile()
     }
 
     public func setButtonBinding(_ binding: ControllerBinding, for button: GameButton) {
-        buttonMap.setBinding(binding, for: button)
-        UserDefaults.standard.set(binding.rawValue, forKey: Self.buttonMapKey(for: button))
-        poll()
+        var edited = profile
+        edited.buttonMap.setBinding(binding, for: button)
+        apply(edited, scope: activeScope)
+        persistActiveProfile()
     }
 
     public func resetButtonMap() {
-        buttonMap = .default
-        for button in GameButton.allCases {
-            UserDefaults.standard.removeObject(forKey: Self.buttonMapKey(for: button))
-        }
-        poll()
+        var edited = profile
+        edited.buttonMap = .default
+        apply(edited, scope: activeScope)
+        persistActiveProfile()
     }
 
     public func setShortcut(_ shortcut: ControllerShortcut, for action: ControllerShortcutAction) {
@@ -470,18 +568,6 @@ public final class ControllerInputProvider: ObservableObject {
 
     private static func shortcutKey(for action: ControllerShortcutAction, part: String) -> String {
         "games.channel3.atv.controller.shortcut.\(action.rawValue).\(part)"
-    }
-
-    private static func buttonMapKey(for button: GameButton) -> String {
-        "games.channel3.atv.controller.buttonMap.\(button.rawValue)"
-    }
-
-    private static func loadButtonMap() -> ControllerButtonMap {
-        var map = ControllerButtonMap.default
-        for button in GameButton.allCases {
-            map.setBinding(binding(for: buttonMapKey(for: button), default: button.defaultBinding), for: button)
-        }
-        return map
     }
 
     private func suppressShortcutBindings(in frameInput: inout GameInput) {

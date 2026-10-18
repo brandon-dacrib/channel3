@@ -24,7 +24,9 @@
 		A000000000000000000000C1 /* VideoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000C2 /* VideoSettingsView.swift */; };
 		B00000000000000000000002 /* VideoSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000012 /* VideoSettingsUITests.swift */; };
 		A0000000000000000000000D /* ControllerRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001D /* ControllerRouting.swift */; };
+		A0000000000000000000F001 /* ControllerProfileViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F002 /* ControllerProfileViews.swift */; };
 		B00000000000000000000001 /* GameplayFullscreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000011 /* GameplayFullscreenUITests.swift */; };
+		B0000000000000000000F001 /* ControllerProfilesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F002 /* ControllerProfilesUITests.swift */; };
 		D00000000000000000000001 /* BundledCoreSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000011 /* BundledCoreSmokeTests.swift */; };
 		D00000000000000000000004 /* ROMPreparationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000014 /* ROMPreparationTests.swift */; };
 		D00000000000000000000005 /* Channel3Domain in Frameworks */ = {isa = PBXBuildFile; productRef = D00000000000000000000094 /* Channel3Domain */; };
@@ -80,7 +82,9 @@
 		A0000000000000000000001B /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
 		A0000000000000000000001C /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = text.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		A0000000000000000000001D /* ControllerRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerRouting.swift; sourceTree = "<group>"; };
+		A0000000000000000000F002 /* ControllerProfileViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerProfileViews.swift; sourceTree = "<group>"; };
 		B00000000000000000000011 /* GameplayFullscreenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplayFullscreenUITests.swift; sourceTree = "<group>"; };
+		B0000000000000000000F002 /* ControllerProfilesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerProfilesUITests.swift; sourceTree = "<group>"; };
 		D00000000000000000000011 /* BundledCoreSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledCoreSmokeTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000014 /* ROMPreparationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ROMPreparationTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000012 /* AnalyticsPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsPrivacyTests.swift; sourceTree = "<group>"; };
@@ -176,6 +180,7 @@
 				A00000000000000000000016 /* ControllerSettingsView.swift */,
 				A000000000000000000000C2 /* VideoSettingsView.swift */,
 				A0000000000000000000001D /* ControllerRouting.swift */,
+				A0000000000000000000F002 /* ControllerProfileViews.swift */,
 				A0000000000000000000001F /* PrivacyInfo.xcprivacy */,
 			);
 			path = App;
@@ -205,6 +210,7 @@
 			children = (
 				B00000000000000000000011 /* GameplayFullscreenUITests.swift */,
 				B00000000000000000000012 /* VideoSettingsUITests.swift */,
+				B0000000000000000000F002 /* ControllerProfilesUITests.swift */,
 			);
 			path = Channel3UITests;
 			sourceTree = "<group>";
@@ -412,6 +418,7 @@
 				A0000000000000000000000C /* ControllerSettingsView.swift in Sources */,
 				A000000000000000000000C1 /* VideoSettingsView.swift in Sources */,
 				A0000000000000000000000D /* ControllerRouting.swift in Sources */,
+				A0000000000000000000F001 /* ControllerProfileViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -440,6 +447,7 @@
 			files = (
 				B00000000000000000000001 /* GameplayFullscreenUITests.swift in Sources */,
 				B00000000000000000000002 /* VideoSettingsUITests.swift in Sources */,
+				B0000000000000000000F001 /* ControllerProfilesUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

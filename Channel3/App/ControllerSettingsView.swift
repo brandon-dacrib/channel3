@@ -18,6 +18,7 @@ struct ControllerSettingsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 42) {
                     header
+                    profilesSection
                     rawInputSection
                     buttonMappingSection
                     shortcutsSection
@@ -35,12 +36,105 @@ struct ControllerSettingsView: View {
         }
         .onDisappear { controllerRouting.endGameplay() }
         .onReceive(inputClock) { _ in controllerInput.poll() }
-        .onChange(of: controllerRouting.remoteBackCount) { _, _ in dismiss() }
+        // A pushed profile screen receives the remote's Menu press itself
+        // (the stack pops it); this view must not also dismiss, or both
+        // screens go at once.
+        .onChange(of: controllerRouting.remoteBackCount) { _, _ in
+            if pushedScreen == nil { dismiss() }
+        }
         .onExitCommand {
             if !controllerInput.isSystemBackControlPressed() {
                 dismiss()
             }
         }
+        .navigationDestination(item: $pushedScreen) { screen in
+            switch screen {
+            case .defaultOptions:
+                ControllerProfileEditorView(
+                    store: controllerInput.profileStore,
+                    scope: .default,
+                    title: "Default controller profile"
+                )
+            case .perPlatform:
+                PlatformProfilesView(store: controllerInput.profileStore)
+            case .perGame:
+                GameProfilesView(store: controllerInput.profileStore)
+            }
+        }
+    }
+
+    private enum ProfileScreen: String, Identifiable {
+        case defaultOptions, perPlatform, perGame
+        var id: String { rawValue }
+    }
+
+    @State private var pushedScreen: ProfileScreen?
+
+    private var profilesSection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            sectionHeading(
+                "Profiles",
+                subtitle: "The mapping below is the default profile. Give a platform or a single game its own layout, stick behaviour, dead zone, and player order; a game's profile wins over its platform's, which wins over the default."
+            )
+            profileRow(
+                icon: "slider.horizontal.3",
+                title: "Default profile options",
+                subtitle: "Face layout, shoulder/trigger swap, stick mode, dead zone, players",
+                identifier: "controller-profiles-default-options"
+            ) { pushedScreen = .defaultOptions }
+            profileRow(
+                icon: "square.grid.2x2.fill",
+                title: "Per platform",
+                subtitle: platformSummary,
+                identifier: "controller-profiles-per-platform"
+            ) { pushedScreen = .perPlatform }
+            profileRow(
+                icon: "gamecontroller.fill",
+                title: "Per game",
+                subtitle: gameSummary,
+                identifier: "controller-profiles-per-game"
+            ) { pushedScreen = .perGame }
+        }
+    }
+
+    private var platformSummary: String {
+        let count = controllerInput.profileStore.profiles.platformOverrides.count
+        return count == 0 ? "No platform has its own profile" : "\(count) platform\(count == 1 ? "" : "s") customized"
+    }
+
+    private var gameSummary: String {
+        let count = controllerInput.profileStore.profiles.gameOverrides.count
+        return count == 0 ? "No game has its own profile — choose Controller on a game's page" : "\(count) game\(count == 1 ? "" : "s") customized"
+    }
+
+    private func profileRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                Image(systemName: icon)
+                    .font(.system(size: 34))
+                    .frame(width: 72, height: 72)
+                    .background(BrandPalette.accent.opacity(0.25), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(BrandPalette.accent)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.title3.bold())
+                    Text(subtitle).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(22)
+            .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .focusRing(cornerRadius: 24)
+        }
+        .buttonStyle(CardFocusStyle(scale: 1.03))
+        .raisedWhenFocused()
+        .accessibilityIdentifier(identifier)
     }
 
     private var pageBackground: some View {

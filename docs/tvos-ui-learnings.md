@@ -297,3 +297,48 @@ remote is a UIKit press (§6, §13): the double pop is a code-reading
 conclusion that still needs a Menu press on the real remote to prove either
 way.
 
+
+## 16. A page opened from gameplay lives in the overlay, not on the navigation stack
+
+`LibraryGameView` is drawn *beside* the library's `NavigationStack` (a
+sibling in the root `ZStack`, so controller input stays inside the one
+`GCEventViewController`, §13). A `NavigationLink` from the pause menu would
+push onto the library's stack underneath the game, and the moment anything
+covers the gameplay view its `onDisappear` ends the session and uploads the
+battery save. The in-game menu (issue #5) therefore hosts
+`ControllerProfileEditorView` inside the overlay with its own Back button,
+and the Video page is a panel of the same chips Settings › Video uses, not a
+push to that screen.
+
+Two rules follow for anything else that joins the menu:
+
+- **One level per press.** The remote's Menu and the "open game menu" chord
+  both reach `handleMenuPress()`, which already debounces the remote's two
+  delivery paths. While the menu is up that press closes a confirmation,
+  else a page, else resumes — never two of those at once — the same
+  stand-down rule as §14. `GameplayOverlayState.back()` is the pure form.
+- **Drive sections from a probe, not a server.** The simulator cannot press
+  a chord and no UI test should need a RomM server to reach gameplay.
+  `CHANNEL3_UI_TEST_GAMEPLAY_PROBE=stella2014:a26:4096` starts the app on a
+  zero-filled file the Atari 2600 core accepts as a 4K cartridge; the test
+  then uses `XCUIRemote` Menu to open the menu and the pages' Back buttons
+  to leave them. Use Back rather than Menu to leave a page in a test: if
+  focus is lost inside a hosted page, a Menu press falls through to the
+  app's root and backgrounds it.
+- **The library underneath must not take focus.** The game is a sibling of
+  the library's `NavigationStack`, which stays in the hierarchy so the round
+  trip lands on the same card — and the focus engine does not know it is
+  covered. From the top chip of the Video page one Up press landed on the
+  sidebar's Settings entry behind the game (the UI test found it: the
+  "focused" element in the hierarchy dump was `nav-settings`). The stack is
+  `.disabled` and `.accessibilityHidden` while `activeGame` is set.
+- **A container the test looks up needs `.accessibilityElement(children:
+  .contain)`.** An `accessibilityIdentifier` on a plain `VStack` creates no
+  element, so `app.otherElements["gameplay-pause-overlay"]` never existed
+  even with the menu on screen. Every page root in the overlay carries the
+  `.contain` modifier, as `gameplay-surface` already did.
+- **Focus walks in a test need to sweep both ways on every row.** The menu's
+  Save/Load/All slots row is reachable only by Down then Right, and each
+  page's Back is at a different corner (top-left on Controller, bottom on
+  the rest), so `GameplayOverlayUITests.focus` tries the corners first and
+  then a row-by-row snake long enough to pass Stella's sixteen core options.

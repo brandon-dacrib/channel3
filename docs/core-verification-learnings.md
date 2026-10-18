@@ -222,3 +222,35 @@ Pinning `mupen64plus-rdp-plugin=angrylion` let the core be built, licensed,
 input-tested, and shipped to internal testers before a single line of GL
 existed, and once the GL host lands it stays the way to tell a GL-context
 fault from an emulation fault. Keep it selectable.
+
+## 15. Listing options means keeping the whole declaration, and v1/v2 never arrive
+
+The host answered `GET_VARIABLE` from a table that kept only each option's
+key and default; the description and the other choices were parsed away in
+`record_core_options`. The in-game menu (issue #5) needs all of it, so the
+table now holds the declaration whole (`Channel3CoreOptionDeclaration`:
+key, description, the unsplit `a|b|c` list, default) and two accessors
+enumerate it with the value `GET_VARIABLE` would answer right now. Three
+things to keep straight when touching this:
+
+- **The strings belong to the session.** They live until the core next
+  calls `SET_VARIABLES` (some cores re-declare after load) or the session is
+  destroyed. `LibretroSession.refreshCoreOptions` copies them into Swift
+  immediately; never hand the raw pointers up.
+- **v1/v2 options reach the host as v0.** The host does not answer
+  `GET_CORE_OPTIONS_VERSION` (52), so a core built with libretro-common's
+  `libretro_set_core_options` helper treats the frontend as version 0 and
+  converts its `retro_core_option_definition`/`_v2` table into
+  `retro_variable`s before calling `SET_VARIABLES`. That is why the fixture
+  core and every bundled core so far list their options with the v0
+  "Description; a|b|c" strings. Answering version 1 or 2 would stop that
+  fallback, and until the host also parses the v1/v2 structs every option
+  list would silently become empty — the C64-goes-black defect of §4 again.
+  Categories and sublabels from v2 are the price of staying at v0.
+- **`set_option` on a live core is not the whole story.** It pins the value
+  and raises `GET_VARIABLE_UPDATE` once, which is enough for options a core
+  re-reads per frame or on the next `retro_run`. Options read only during
+  `retro_init` (§12) change nothing until the next launch; `CoreOptionStore`
+  keeps the choice and `init(core:…)` pins it before `retro_init`, which is
+  the same path `launchCoreOptions` uses. The menu says so rather than
+  pretending every change is immediate.

@@ -345,6 +345,11 @@ public final class LibretroSession: ObservableObject {
     /// means the frontend is stepping faster than `framesPerSecond`.
     @Published public private(set) var audioFramesDropped: UInt64 = 0
     @Published public private(set) var audioOutputError: String?
+    /// The options the core declared, with the value each currently has.
+    /// Complete once the session exists (cores declare them in
+    /// `retro_set_environment`); refreshed after `setOption`. Keys the app
+    /// pins at launch are listed with `isPinnedByApp` set.
+    @Published public private(set) var coreOptions: [CoreOption] = []
     /// The core's declared frame rate (`retro_system_timing.fps`), refreshed
     /// every step so a mid-game timing change (a PAL disc) is followed. The
     /// frontend must run `step` at this rate, not the display's.
@@ -360,6 +365,11 @@ public final class LibretroSession: ObservableObject {
     /// profile; `.automatic` leaves the decision to `inputProfile`.
     public var stickMode: ControllerStickMode = .automatic
     private nonisolated(unsafe) var session: OpaquePointer?
+    /// Where `setOption` persists, and the core it persists under; nil for
+    /// a session opened from a bare module path (tests), which keeps nothing.
+    private let coreOptionStore: CoreOptionStore?
+    private let coreIdentifier: String?
+    private let pinnedOptionKeys: Set<String>
     private var audioOutput: LibretroAudioOutput?
     private let makeAudioOutput: @MainActor (Double) throws -> LibretroAudioOutput
     private let audioGovernor = AudioQueueGovernor()
@@ -463,12 +473,16 @@ public final class LibretroSession: ObservableObject {
     ///
     /// `coreOptions` are pinned on top of the core's `launchCoreOptions`
     /// before the ROM loads, so a caller can override a single option (a test
-    /// selecting a renderer) without restating the core's defaults.
+    /// selecting a renderer) without restating the core's defaults. Between
+    /// the two sit the values the player chose in the gameplay menu on an
+    /// earlier launch (`coreOptionStore`, minus the app-pinned keys), and
+    /// `setOption` writes back to the same store.
     public convenience init(
         core: BundledLibretroCore,
         romURL: URL,
         systemDirectoryURL: URL,
         coreOptions: [String: String] = [:],
+        coreOptionStore: CoreOptionStore? = CoreOptionStore(),
         bundle: Bundle = .main
     ) throws {
         guard core.isAvailable(in: bundle) else {
@@ -478,12 +492,18 @@ public final class LibretroSession: ObservableObject {
             .appending(path: "Frameworks", directoryHint: .isDirectory)
             .appending(path: "\(core.frameworkName).framework", directoryHint: .isDirectory)
             .appending(path: core.frameworkName, directoryHint: .notDirectory)
+        let stored = coreOptionStore?.launchValues(for: core) ?? [:]
         try self.init(
             bundledCoreURL: executableURL,
             romURL: romURL,
             systemDirectoryURL: systemDirectoryURL,
-            coreOptions: core.launchCoreOptions.merging(coreOptions) { _, override in override },
-            inputProfile: core.inputProfile
+            coreOptions: core.launchCoreOptions
+                .merging(stored) { _, chosen in chosen }
+                .merging(coreOptions) { _, override in override },
+            inputProfile: core.inputProfile,
+            coreOptionStore: coreOptionStore,
+            coreIdentifier: core.rawValue,
+            pinnedOptionKeys: Set(core.launchCoreOptions.keys)
         )
     }
 
@@ -496,10 +516,16 @@ public final class LibretroSession: ObservableObject {
         systemDirectoryURL: URL,
         coreOptions: [String: String] = [:],
         inputProfile: LibretroInputProfile = .retroPad,
-        makeAudioOutput: @escaping @MainActor (Double) throws -> LibretroAudioOutput = { try LibretroAudioPlayer(sampleRate: $0) }
+        makeAudioOutput: @escaping @MainActor (Double) throws -> LibretroAudioOutput = { try LibretroAudioPlayer(sampleRate: $0) },
+        coreOptionStore: CoreOptionStore? = nil,
+        coreIdentifier: String? = nil,
+        pinnedOptionKeys: Set<String> = []
     ) throws {
         self.inputProfile = inputProfile
         self.makeAudioOutput = makeAudioOutput
+        self.coreOptionStore = coreOptionStore
+        self.coreIdentifier = coreIdentifier
+        self.pinnedOptionKeys = pinnedOptionKeys
         var error = Array<CChar>(repeating: 0, count: 1_024)
         // Options are pinned at creation: cores read them anywhere from
         // retro_init to the first retro_run, and the host must already have
@@ -529,7 +555,60 @@ public final class LibretroSession: ObservableObject {
 
         refreshDisplayAspectRatio(created)
         refreshTiming(created)
+        refreshCoreOptions(created)
         openAudioOutput(sampleRate: audioSampleRate)
+    }
+
+    /// Re-reads the declared options and their current answers from the
+    /// host. The host's strings are copied out here; they are only promised
+    /// to live until the core next declares its options.
+    private func refreshCoreOptions(_ session: OpaquePointer) {
+        var options: [CoreOption] = []
+        let count = channel3_libretro_core_option_count(session)
+        var info = Channel3LibretroCoreOptionInfo()
+        for index in 0..<count where channel3_libretro_core_option_at(session, index, &info) {
+            guard let key = info.key, let defaultValue = info.default_value else { continue }
+            options.append(CoreOption(
+                key: String(cString: key),
+                description: info.description.map { String(cString: $0) } ?? "",
+                choices: CoreOption.parseChoices(info.choices.map { String(cString: $0) } ?? ""),
+                defaultValue: String(cString: defaultValue),
+                value: info.current_value.map { String(cString: $0) } ?? String(cString: defaultValue),
+                isPinnedByApp: pinnedOptionKeys.contains(String(cString: key))
+            ))
+        }
+        coreOptions = options
+    }
+
+    /// Changes a declared option on the running core and remembers the
+    /// choice for the core's next launch. The host reports the change through
+    /// `GET_VARIABLE_UPDATE`, so a core that caches its options re-reads
+    /// them on its next frame; options a core reads only during `retro_init`
+    /// take effect on the next launch. Refuses keys the core did not declare,
+    /// values it did not offer, and keys the app pins.
+    @discardableResult
+    public func setOption(key: String, value: String) -> Bool {
+        guard let session, let option = coreOptions.first(where: { $0.key == key }) else { return false }
+        guard !option.isPinnedByApp, option.choices.contains(value) else { return false }
+        guard channel3_libretro_set_option(session, key, value) else { return false }
+        if let coreOptionStore, let coreIdentifier {
+            coreOptionStore.set(value == option.defaultValue ? nil : value, forKey: key, core: coreIdentifier)
+        }
+        refreshCoreOptions(session)
+        return true
+    }
+
+    /// Puts every changeable option back to the core's default and forgets
+    /// the stored choices.
+    public func resetOptionsToDefaults() {
+        guard let session else { return }
+        for option in coreOptions where !option.isPinnedByApp && !option.isDefault {
+            _ = channel3_libretro_set_option(session, option.key, option.defaultValue)
+        }
+        if let coreOptionStore, let coreIdentifier {
+            coreOptionStore.removeAll(forCore: coreIdentifier)
+        }
+        refreshCoreOptions(session)
     }
 
     private func openAudioOutput(sampleRate: Double) {

@@ -142,3 +142,34 @@ private final class BundleMarker {}
     session.step()
     #expect(session.displayAspectRatio == ratio)
 }
+
+@MainActor
+@Test func openOverlayChordIsSelectPlusStartByDefaultAndExitMovedOffIt() {
+    let defaults = ControllerInputProvider.defaultShortcuts
+    #expect(defaults[.openOverlay]?.isSameChord(as: ControllerShortcut(first: .menu, second: .options)) == true)
+    #expect(defaults[.exitGame]?.isSameChord(as: ControllerShortcut(first: .options, second: .menu)) == false)
+    // Every default chord is distinct from every other, in either order.
+    for (action, chord) in defaults {
+        for (other, otherChord) in defaults where other != action {
+            #expect(!chord.isSameChord(as: otherChord), "\(action) and \(other) share a chord")
+        }
+    }
+    #expect(ControllerShortcutAction.allCases.first == .openOverlay)
+}
+
+@Test func openOverlayChordFiresOnceAndWinsOverAnActionBoundToTheSameChord() {
+    var detector = ControllerShortcutDetector()
+    let chord = ControllerShortcut(first: .options, second: .menu)
+    let shortcuts: [ControllerShortcutAction: ControllerShortcut] = [
+        .openOverlay: chord,
+        .exitGame: ControllerShortcut(first: .menu, second: .options),
+        .saveState: ControllerShortcut(first: .leftShoulder, second: .rightShoulder)
+    ]
+
+    #expect(detector.update(pressedBindings: [.options], shortcuts: shortcuts).isEmpty)
+    #expect(detector.update(pressedBindings: [.options, .menu], shortcuts: shortcuts) == [.openOverlay])
+    #expect(detector.update(pressedBindings: [.options, .menu], shortcuts: shortcuts).isEmpty)
+    #expect(detector.update(pressedBindings: [], shortcuts: shortcuts).isEmpty)
+    // A different chord still fires alongside.
+    #expect(detector.update(pressedBindings: [.options, .menu, .leftShoulder, .rightShoulder], shortcuts: shortcuts) == [.openOverlay, .saveState])
+}

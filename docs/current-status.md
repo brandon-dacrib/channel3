@@ -4,6 +4,94 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## In-game menu: controller chord, slot ring, core options, controller and video pages — issue #5, branch `feat/gameplay-overlay-issue-5` (October 17, 2026)
+
+**What changed.** A build-52 tester asked for an in-game overlay reachable by
+a controller combination that handles save states, restarts, core options
+and input settings ([issue #5](https://github.com/brandon-dacrib/channel3/issues/5)).
+The pause overlay in `LibraryGameView` is now that menu, built on the three
+sibling fixes rather than beside them:
+
+- **Chord.** `ControllerShortcutAction.openOverlay` ("Open game menu") joins
+  the Controller Settings shortcuts, default **Select + Start** (the pad's
+  Options and Menu buttons). That chord was *Exit game*'s default in build
+  52; Exit moves to **L3 + R3** (stick clicks), and a chord a player set
+  themselves is kept over either default. The menu offers Exit, so the direct
+  exit chord is the rarer need. `ControllerShortcutDetector` now fires only
+  the first action (in `allCases` order, where `openOverlay` is first) when
+  two actions share a chord, so a player who binds both to the same buttons
+  gets the menu, not the menu and an exit. The chord and the remote's Menu
+  press both go through `GameplayPauseState.menuPress()`, so one press is
+  one decision whichever path delivers it; while the menu is up the chord
+  backs out one page at a time, exactly like Menu.
+- **Pause.** Opening the menu still calls `session.suspendAudio()` and
+  `controllerRouting.endGameplay()`; resuming calls `resumeAudio()`, resets
+  the `FramePacer`, drops any chords pressed over the menu, and re-resolves
+  the controller profile (`controllerInput.activate(platformSlug:romID:)`,
+  `session.stickMode`) because the Controller page may have changed scope.
+- **Slots.** The menu shows the *current slot* — "New slot", or
+  "Slot N · date" — with previous/next arrows that walk a ring of New slot
+  plus every RomM state for this core, newest first. **Save** writes into
+  the current slot (creating one at the New slot position) and **Load**
+  restores it (the local save point at the New slot position, when there is
+  one); **All slots** opens the card picker (`SaveSlotCard`), where a card
+  becomes the current slot. Saving or loading from the picker used to be two
+  modes of one screen; it is now one chooser plus the two buttons.
+  `GameplayOverlayState` (pure) owns the page and the ring.
+- **Restart** keeps the existing confirmation (focus on Cancel; Menu cancels).
+- **Core options** (`CoreOptionsOverlayPanel`). The libretro host now keeps
+  each `SET_VARIABLES` declaration whole — description, the unsplit `a|b|c`
+  list, and the default — and enumerates them
+  (`channel3_libretro_core_option_count` / `_core_option_at`, reporting the
+  value `GET_VARIABLE` answers now). `LibretroSession.coreOptions:
+  [CoreOption]` (key, description, choices, default, value,
+  `isPinnedByApp`) is published; `setOption(key:value:)` pins the value on
+  the live core (`channel3_libretro_set_option`, so `GET_VARIABLE_UPDATE`
+  reports it) and persists it through `CoreOptionStore` under
+  `channel3.core-options.<core>` as a `[key: value]` dictionary of non-default
+  values; `init(core:…)` pins the stored values before `retro_init` on the
+  next launch, beneath the app's own `launchCoreOptions` (which the menu
+  shows locked: the N64 software renderer is a requirement, not a
+  preference) and above nothing else. `resetOptionsToDefaults()` clears
+  both. Each option is one focus stop that steps to the next choice.
+  **Gap noted, not expanded:** the host never answers
+  `GET_CORE_OPTIONS_VERSION`, so cores built with libretro-common fall back
+  from the v1/v2 `SET_CORE_OPTIONS` calls to `SET_VARIABLES` and are listed
+  with their v0 descriptions; a core that declares *only* through v1/v2 (none
+  of the bundled ones, by the fixture and smoke evidence so far) would list
+  nothing, and categories/sublabels from v2 are not shown.
+- **Controller** hosts `ControllerProfileEditorView` for the game scope
+  inside the menu, not on a navigation stack: the gameplay view sits beside
+  the library's `NavigationStack`, and a push would cover it and end the
+  session through `onDisappear`. Edits go to the single provider's store.
+- **Video** (`VideoOverlayPanel`) edits the platform's `VideoSettingsOverride`
+  (aspect, integer scaling, smoothing, each with Default) through
+  `VideoPreferenceStore` and re-resolves the running picture at once, so the
+  change is visible behind the menu. Per platform, not per game: a console's
+  aspect is a property of the console, and Settings › Video edits the same
+  keys. A per-game layer was not added.
+- **UI-test entry.** `CHANNEL3_UI_TEST_GAMEPLAY_PROBE=core:ext:bytes` (DEBUG
+  only) starts the app in gameplay on a zero-filled, content-free file —
+  the smoke tests' probe technique — with no server paired, so the menu can
+  be driven in the simulator. Stella loads a 4 KB file as a plain cartridge.
+
+**Verification.** `swift test --package-path Packages/Channel3Shared`: 83
+XCTest + 76 and 29 Swift Testing tests, 0 failures (`CoreOptionTests`,
+`LibretroSessionTests`, the overlay chord tests). Apple TV 4K (3rd
+generation) simulator, Debug: `Channel3Tests` 102 tests (2 skipped, 0
+failures, `GameplayOverlayStateTests` among them); `GameplayFullscreenUITests`
+7 tests (1 skipped, 0 failures); `GameplayOverlayUITests` 1 test passed in
+165 s — Menu opens the menu with Resume focused, "New slot" is the current
+slot, and Slots, Core options (an option steps its value), Controller (the
+override editor is hosted) and Video (4:3 applies, Default restores) each
+open and Back out to the menu, which then resumes and finally exits. The
+UI test found two real faults before it passed: the overlay's page roots
+had no accessibility element, and a press at the top of the Video page
+moved focus into the library sidebar behind the game — both fixed and
+recorded in `docs/tvos-ui-learnings.md` §16. Not verified: the controller
+chord, Save/Load against a RomM server, and anything on the paired Apple
+TV; this build has not run on the device.
+
 ## Audio no longer drifts behind the picture — branch `fix/audio-latency-issue-2` (October 17, 2026)
 
 A build 52 tester reported PlayStation sound "delayed several seconds" and

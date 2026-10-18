@@ -181,7 +181,7 @@ struct PlatformVideoSettingsView: View {
 
 /// The aspect-ratio choice as a titled row of chips. `selection` nil means
 /// "Default" (only offered when `allowsDefault`).
-private struct VideoAspectChips: View {
+struct VideoAspectChips: View {
     let selection: VideoAspectMode?
     let allowsDefault: Bool
     let identifierPrefix: String
@@ -212,7 +212,7 @@ private struct VideoAspectChips: View {
 
 /// Default / On / Off as chips: a tvOS toggle has no third state, and a
 /// per-platform override needs one for "use the global value".
-private struct VideoTriStateChips: View {
+struct VideoTriStateChips: View {
     let title: String
     let selection: Bool?
     let identifierPrefix: String

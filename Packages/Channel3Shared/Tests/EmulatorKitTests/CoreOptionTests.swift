@@ -100,3 +100,137 @@ struct CoreOptionTests {
         }
     }
 }
+
+/// The gameplay menu's view of core options: what the host enumerates, what
+/// `setOption` changes, and what survives to the next launch.
+@MainActor
+struct CoreOptionMenuTests {
+    private static func fixtureCoreURL() throws -> URL {
+        let marker = unsafeBitCast(
+            channel3_test_core_marker as (@convention(c) () -> Void),
+            to: UnsafeRawPointer.self
+        )
+        var info = Dl_info()
+        try #require(dladdr(marker, &info) != 0)
+        return URL(filePath: String(cString: info.dli_fname))
+    }
+
+    private static func makeROM() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "channel3-option-menu-\(UUID().uuidString).bin")
+        try Data([0x01, 0x02, 0x03, 0x04]).write(to: url)
+        return url
+    }
+
+    private static func privateDefaults() throws -> UserDefaults {
+        let suite = "channel3.tests.core-options.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    @Test func declaredOptionsAreListedWithDescriptionChoicesAndDefault() throws {
+        let session = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: Self.makeROM(),
+            systemDirectoryURL: FileManager.default.temporaryDirectory
+        )
+        let colour = try #require(session.coreOptions.first { $0.key == "channel3_test_colour" })
+        #expect(colour.description == "Colour")
+        #expect(colour.title == "Colour")
+        #expect(colour.choices == ["bright", "dark"])
+        #expect(colour.defaultValue == "bright")
+        #expect(colour.value == "bright")
+        #expect(colour.isDefault)
+        #expect(!colour.isPinnedByApp)
+
+        // A bare declaration has no description: the key stands in.
+        let bare = try #require(session.coreOptions.first { $0.key == "channel3_test_bare" })
+        #expect(bare.description.isEmpty)
+        #expect(bare.title == "channel3_test_bare")
+        #expect(bare.choices.first == "plain")
+    }
+
+    @Test func pinnedOverridesShowAsTheCurrentValueAndStayLocked() throws {
+        let session = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: Self.makeROM(),
+            systemDirectoryURL: FileManager.default.temporaryDirectory,
+            coreOptions: ["channel3_test_colour": "dark"],
+            pinnedOptionKeys: ["channel3_test_colour"]
+        )
+        let colour = try #require(session.coreOptions.first { $0.key == "channel3_test_colour" })
+        #expect(colour.value == "dark")
+        #expect(colour.isPinnedByApp)
+        #expect(!session.setOption(key: "channel3_test_colour", value: "bright"))
+        #expect(session.coreOptions.first { $0.key == "channel3_test_colour" }?.value == "dark")
+    }
+
+    @Test func settingAnOptionChangesTheAnswerPersistsItAndReappliesOnTheNextLaunch() throws {
+        let defaults = try Self.privateDefaults()
+        let store = CoreOptionStore(defaults: defaults)
+        let rom = try Self.makeROM()
+
+        do {
+            let session = try LibretroSession(
+                bundledCoreURL: Self.fixtureCoreURL(),
+                romURL: rom,
+                systemDirectoryURL: FileManager.default.temporaryDirectory,
+                coreOptionStore: store,
+                coreIdentifier: "fixture"
+            )
+            #expect(session.setOption(key: "channel3_test_colour", value: "dark"))
+            #expect(session.coreOptions.first { $0.key == "channel3_test_colour" }?.value == "dark")
+            #expect(store.values(forCore: "fixture") == ["channel3_test_colour": "dark"])
+
+            // Values the core never offered, and keys it never declared, are refused.
+            #expect(!session.setOption(key: "channel3_test_colour", value: "sepia"))
+            #expect(!session.setOption(key: "channel3_test_undeclared", value: "dark"))
+
+            // Back to the default: the stored choice is forgotten, not stored.
+            #expect(session.setOption(key: "channel3_test_colour", value: "bright"))
+            #expect(store.values(forCore: "fixture").isEmpty)
+            #expect(session.setOption(key: "channel3_test_colour", value: "dark"))
+        }
+
+        // The next launch pins the stored value before the core first reads
+        // it, the way `init(core:)` does through `launchValues`.
+        let relaunched = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: rom,
+            systemDirectoryURL: FileManager.default.temporaryDirectory,
+            coreOptions: store.values(forCore: "fixture"),
+            coreOptionStore: store,
+            coreIdentifier: "fixture"
+        )
+        let sram = try #require(relaunched.batterySave())
+        #expect(sram[16] == 0, "the core read the default instead of the stored choice during retro_init")
+        #expect(relaunched.coreOptions.first { $0.key == "channel3_test_colour" }?.value == "dark")
+
+        relaunched.resetOptionsToDefaults()
+        #expect(relaunched.coreOptions.allSatisfy { $0.isDefault })
+        #expect(store.values(forCore: "fixture").isEmpty)
+    }
+
+    @Test func storedChoicesNeverDisplaceAnAppPinnedLaunchOption() throws {
+        let store = CoreOptionStore(defaults: try Self.privateDefaults())
+        store.set("gliden64", forKey: "mupen64plus-rdp-plugin", core: BundledLibretroCore.mupen64plusNext.rawValue)
+        store.set("4", forKey: "mupen64plus-43screensize", core: BundledLibretroCore.mupen64plusNext.rawValue)
+        let launch = store.launchValues(for: .mupen64plusNext)
+        #expect(launch["mupen64plus-rdp-plugin"] == nil)
+        #expect(launch["mupen64plus-43screensize"] == "4")
+    }
+
+    @Test func choiceSteppingWrapsInBothDirections() {
+        var option = CoreOption(key: "k", description: "", choices: ["a", "b", "c"], defaultValue: "a", value: "a")
+        #expect(option.choice(offset: 1) == "b")
+        #expect(option.choice(offset: -1) == "c")
+        option.value = "c"
+        #expect(option.choice(offset: 1) == "a")
+        option.value = "stale"
+        #expect(option.choice(offset: 1) == "b")
+        #expect(CoreOption(key: "k", description: "", choices: [], defaultValue: "", value: "").choice(offset: 1) == nil)
+        #expect(CoreOption.parseChoices("x|y||z") == ["x", "y", "z"])
+        #expect(CoreOption.parseChoices("").isEmpty)
+    }
+}

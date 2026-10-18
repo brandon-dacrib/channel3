@@ -99,6 +99,17 @@ typedef struct {
     char *value;
 } Channel3CoreOption;
 
+// One option as the core declared it, kept whole so the app can list it:
+// the human description, the "a|b|c" choice list, and the default (the
+// first choice). `description` and `choices` are "" when the core omitted
+// them, never NULL.
+typedef struct {
+    char *key;
+    char *description;
+    char *choices;
+    char *default_value;
+} Channel3CoreOptionDeclaration;
+
 struct Channel3LibretroSession {
     void *module;
     retro_set_environment_t set_environment;
@@ -144,7 +155,7 @@ struct Channel3LibretroSession {
     Channel3LibretroInput inputs[4];
     bool loaded;
     char system_directory[1024];
-    Channel3CoreOption *options;
+    Channel3CoreOptionDeclaration *options;
     size_t option_count;
     // Host-pinned option values (channel3_libretro_set_option). Consulted
     // before the declared defaults so the app can select, for example, a
@@ -192,8 +203,12 @@ static void host_log(int level, const char *format, ...) {
 static void release_core_options(Channel3LibretroSession *session) {
     if (!session || !session->options) return;
     for (size_t index = 0; index < session->option_count; index++) {
+        free(session->options[index].description);
+        free(session->options[index].choices);
+    }
+    for (size_t index = 0; index < session->option_count; index++) {
         free(session->options[index].key);
-        free(session->options[index].value);
+        free(session->options[index].default_value);
     }
     free(session->options);
     session->options = NULL;
@@ -220,6 +235,30 @@ static char *copy_default_choice(const char *value) {
     return copy;
 }
 
+// The description half of "Description; a|b|c", or "" when the core supplied
+// only the choice list. Returns NULL only when memory is exhausted.
+static char *copy_description(const char *value) {
+    if (!value) return strdup("");
+    const char *separator = strstr(value, "; ");
+    if (!separator) return strdup("");
+    const size_t length = (size_t)(separator - value);
+    char *copy = malloc(length + 1);
+    if (!copy) return NULL;
+    memcpy(copy, value, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+// The raw "a|b|c" choice list after "; " (or the whole string when there is
+// no description), left for the app to split: the host never needs more than
+// the default, and splitting here would mean one more array to own.
+static char *copy_choice_list(const char *value) {
+    if (!value) return strdup("");
+    const char *choices = strstr(value, "; ");
+    choices = choices ? choices + 2 : value;
+    return strdup(choices);
+}
+
 // Records the options a core declares, keeping each option's default. Without
 // this the host answered GET_VARIABLE with `false` and cores fell back to
 // whatever their own option struct happened to hold — for VICE that was a
@@ -240,12 +279,19 @@ static void record_core_options(Channel3LibretroSession *session, const struct r
         char *value = copy_default_choice(variables[index].value);
         if (!value) continue;
         char *key = strdup(variables[index].key);
-        if (!key) {
+        char *description = copy_description(variables[index].value);
+        char *choices = copy_choice_list(variables[index].value);
+        if (!key || !description || !choices) {
             free(value);
+            free(key);
+            free(description);
+            free(choices);
             continue;
         }
         session->options[session->option_count].key = key;
-        session->options[session->option_count].value = value;
+        session->options[session->option_count].description = description;
+        session->options[session->option_count].choices = choices;
+        session->options[session->option_count].default_value = value;
         session->option_count++;
     }
 }
@@ -270,10 +316,29 @@ static const char *lookup_core_option(const Channel3LibretroSession *session, co
     }
     for (size_t index = 0; index < session->option_count; index++) {
         if (strcmp(session->options[index].key, key) == 0) {
-            return session->options[index].value;
+            return session->options[index].default_value;
         }
     }
     return NULL;
+}
+
+size_t channel3_libretro_core_option_count(const Channel3LibretroSession *session) {
+    return session ? session->option_count : 0;
+}
+
+bool channel3_libretro_core_option_at(const Channel3LibretroSession *session,
+                                      size_t index,
+                                      Channel3LibretroCoreOptionInfo *info) {
+    if (!session || !info || index >= session->option_count) return false;
+    const Channel3CoreOptionDeclaration *declaration = &session->options[index];
+    info->key = declaration->key;
+    info->description = declaration->description;
+    info->choices = declaration->choices;
+    info->default_value = declaration->default_value;
+    // What GET_VARIABLE would answer right now: a pinned override wins.
+    const char *current = lookup_core_option(session, declaration->key);
+    info->current_value = current ? current : declaration->default_value;
+    return true;
 }
 
 static void set_error(char *error, size_t length, const char *format, ...) {

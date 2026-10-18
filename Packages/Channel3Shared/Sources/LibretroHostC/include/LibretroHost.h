@@ -136,6 +136,34 @@ bool channel3_libretro_probe_load_with_options(const char *core_path,
  * Returns false when the session is not active or memory is exhausted.
  */
 bool channel3_libretro_set_option(Channel3LibretroSession *session, const char *key, const char *value);
+
+/*
+ * One option as the core declared it through SET_VARIABLES. `description`
+ * and `choices` ("a|b|c", unsplit) are "" when the core omitted them;
+ * `current_value` is what GET_VARIABLE answers now (a pinned override, else
+ * the declared default). The strings belong to the session and stay valid
+ * until the core declares its options again or the session is destroyed, so
+ * copy them out before the next retro_run.
+ */
+typedef struct {
+    const char *key;
+    const char *description;
+    const char *choices;
+    const char *default_value;
+    const char *current_value;
+} Channel3LibretroCoreOptionInfo;
+
+/*
+ * Enumerates the options the core has declared so far (cores declare in
+ * retro_set_environment, so the list is complete once the session exists).
+ * Options a core declares only through the v1/v2 SET_CORE_OPTIONS calls are
+ * not recorded: the host never answers GET_CORE_OPTIONS_VERSION, so cores
+ * built with libretro-common fall back to SET_VARIABLES and land here.
+ */
+size_t channel3_libretro_core_option_count(const Channel3LibretroSession *session);
+bool channel3_libretro_core_option_at(const Channel3LibretroSession *session,
+                                      size_t index,
+                                      Channel3LibretroCoreOptionInfo *info);
 bool channel3_libretro_load_rom(Channel3LibretroSession *session,
                              const char *rom_path,
                              char *error,

@@ -430,6 +430,7 @@ struct ControllerSettingsView: View {
 
     private func shortcutIcon(for action: ControllerShortcutAction) -> String {
         switch action {
+        case .openOverlay: "list.bullet.rectangle"
         case .exitGame: "rectangle.portrait.and.arrow.right"
         case .saveState: "bookmark.fill"
         case .loadState: "arrow.counterclockwise"
@@ -438,6 +439,7 @@ struct ControllerSettingsView: View {
 
     private func shortcutColor(for action: ControllerShortcutAction) -> Color {
         switch action {
+        case .openOverlay: .green
         case .exitGame: .orange
         case .saveState: .blue
         case .loadState: .pink
@@ -446,6 +448,7 @@ struct ControllerSettingsView: View {
 
     private func shortcutSubtitle(for action: ControllerShortcutAction) -> String {
         switch action {
+        case .openOverlay: "Pause into the game menu: slots, restart, core options, controller, video"
         case .exitGame: "Return to your library"
         case .saveState: "Store your current progress"
         case .loadState: "Resume from your save point"

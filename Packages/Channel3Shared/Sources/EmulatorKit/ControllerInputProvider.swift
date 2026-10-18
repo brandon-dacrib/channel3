@@ -144,6 +144,11 @@ public struct ControllerButtonMap: Equatable, Sendable, Codable {
 }
 
 public enum ControllerShortcutAction: String, CaseIterable, Identifiable, Sendable {
+    /// Opens the in-game menu (the same overlay the remote's Menu button
+    /// pauses into). Listed first so that, when a player has bound two
+    /// actions to the same chord, the menu — which offers the others — is
+    /// the one that fires (`ControllerShortcutDetector`).
+    case openOverlay
     case exitGame
     case saveState
     case loadState
@@ -152,6 +157,7 @@ public enum ControllerShortcutAction: String, CaseIterable, Identifiable, Sendab
 
     public var label: String {
         switch self {
+        case .openOverlay: "Open game menu"
         case .exitGame: "Exit game"
         case .saveState: "Create save point"
         case .loadState: "Load save point"
@@ -171,13 +177,20 @@ public struct ControllerShortcut: Equatable, Sendable {
     public var label: String { "\(first.label) + \(second.label)" }
     public var isValid: Bool { first != second }
 
+    /// The same two buttons, in either order.
+    public func isSameChord(as other: ControllerShortcut) -> Bool {
+        (first == other.first && second == other.second) || (first == other.second && second == other.first)
+    }
+
     func isPressed(in pressedBindings: Set<ControllerBinding>) -> Bool {
         isValid && pressedBindings.contains(first) && pressedBindings.contains(second)
     }
 }
 
 /// Turns held two-button chords into one command per press. A shortcut must be
-/// released before it can fire again.
+/// released before it can fire again. Two actions bound to the same chord
+/// fire only the first in `ControllerShortcutAction.allCases` order, so a
+/// player who maps the game menu over Exit gets the menu, not both.
 struct ControllerShortcutDetector {
     private var activeActions = Set<ControllerShortcutAction>()
 
@@ -188,8 +201,12 @@ struct ControllerShortcutDetector {
         let nowActive = Set(ControllerShortcutAction.allCases.filter {
             shortcuts[$0]?.isPressed(in: pressedBindings) == true
         })
-        let triggered = ControllerShortcutAction.allCases.filter {
-            nowActive.contains($0) && !activeActions.contains($0)
+        var triggered: [ControllerShortcutAction] = []
+        var chordsTaken: [ControllerShortcut] = []
+        for action in ControllerShortcutAction.allCases where nowActive.contains(action) && !activeActions.contains(action) {
+            guard let chord = shortcuts[action], !chordsTaken.contains(where: { $0.isSameChord(as: chord) }) else { continue }
+            chordsTaken.append(chord)
+            triggered.append(action)
         }
         activeActions = nowActive
         return triggered
@@ -278,8 +295,14 @@ public final class ControllerInputProvider: ObservableObject {
     /// binding is edited here, and resolves gameplay scopes from it.
     public let profileStore: ControllerProfileStore
 
-    private static let defaultShortcuts: [ControllerShortcutAction: ControllerShortcut] = [
-        .exitGame: ControllerShortcut(first: .menu, second: .options),
+    /// Select + Start (the pad's Options and Menu buttons) opened nothing
+    /// before build 52 and exited the game from build 52; it now opens the
+    /// game menu, which offers Exit among everything else, and the direct
+    /// exit chord moves to the stick clicks. A chord a player set in
+    /// Controller Settings is kept over either default.
+    static let defaultShortcuts: [ControllerShortcutAction: ControllerShortcut] = [
+        .openOverlay: ControllerShortcut(first: .options, second: .menu),
+        .exitGame: ControllerShortcut(first: .leftThumbstickButton, second: .rightThumbstickButton),
         .saveState: ControllerShortcut(first: .leftShoulder, second: .rightShoulder),
         .loadState: ControllerShortcut(first: .leftTrigger, second: .rightTrigger)
     ]

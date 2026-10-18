@@ -532,7 +532,42 @@ struct LibraryView: View {
         _showingControllerSettings = State(
             initialValue: ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_SHOW_CONTROLLER_SETTINGS"] == "1"
         )
+        #if DEBUG
+        if let probe = ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_GAMEPLAY_PROBE"],
+           let launch = Self.uiTestGameplayProbe(probe) {
+            _activeGame = State(initialValue: launch)
+        }
+        #endif
     }
+
+    #if DEBUG
+    /// Starts straight into gameplay for the UI tests, with no server and no
+    /// ROM: `core:extension:bytes` (for example `stella2014:a26:4096`) names
+    /// a bundled core and the size of the zero-filled, content-free file to
+    /// hand it — the same probe the core smoke tests use. Nothing here ships:
+    /// the file is written under Caches and the game record never reaches a
+    /// server because none is paired.
+    private static func uiTestGameplayProbe(_ spec: String) -> GameLaunch? {
+        let parts = spec.split(separator: ":").map(String.init)
+        guard parts.count == 3, let core = BundledLibretroCore(rawValue: parts[0]), let bytes = Int(parts[2]), bytes > 0 else {
+            return nil
+        }
+        let directory = LibraryGameView.emulatorStorageDirectory(named: "UITestProbes")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let romURL = directory.appending(path: "probe.\(parts[1])", directoryHint: .notDirectory)
+        do {
+            try Data(repeating: 0, count: bytes).write(to: romURL, options: .atomic)
+        } catch {
+            return nil
+        }
+        let json = """
+        {"id": 424242, "name": "Probe Cartridge", "fs_name_no_tags": "probe.\(parts[1])",
+         "platform_display_name": "Probe Platform", "platform_slug": "ui-test-probe", "created_at": "", "files": []}
+        """
+        guard let game = try? JSONDecoder().decode(RomMGame.self, from: Data(json.utf8)) else { return nil }
+        return GameLaunch(game: game, core: core, romURL: romURL, resumeState: nil)
+    }
+    #endif
 
     var body: some View {
         ZStack {
@@ -570,6 +605,12 @@ struct LibraryView: View {
                     }
                 }
             }
+            // The library stays in the hierarchy under a running game so the
+            // round trip back lands on the same card, but it must not take
+            // focus: the pause menu's pages have an edge the focus engine would
+            // otherwise step past, straight into the hidden sidebar.
+            .disabled(activeGame != nil)
+            .accessibilityHidden(activeGame != nil)
 
             // Keep gameplay inside the root GCEventViewController's hosted
             // hierarchy. A SwiftUI fullScreenCover creates another hosting
@@ -1684,20 +1725,19 @@ public func bundledCore(forRomMPlatformSlug platformSlug: String) -> BundledLibr
 }
 
 private struct LibraryGameView: View {
-    /// Actions offered by the in-gameplay pause overlay.
+    /// Focus stops of the in-game menu (the pause overlay).
     private enum PauseAction: Hashable {
         case resume
+        case slotPrevious
+        case slotNext
         case save
         case load
+        case slots
         case reset
+        case coreOptions
+        case controller
+        case video
         case exit
-    }
-
-    /// Which way the slot picker is open: writing the current moment into a
-    /// slot, or loading one.
-    private enum SlotPickerMode {
-        case save
-        case load
     }
 
     let game: RomMGame
@@ -1731,7 +1771,8 @@ private struct LibraryGameView: View {
     @State private var hasSavePoint = false
     /// RomM's slots for this game, fetched when the pause menu opens.
     @State private var remoteStates: [RomMState] = []
-    @State private var slotPicker: SlotPickerMode?
+    /// Which page of the in-game menu is up and which slot Save/Load use.
+    @State private var overlay = GameplayOverlayState()
     @State private var slotPickerBusy = false
     @AppStorage(StorageKey.autoSaveResume) private var autoSaveResume = true
     /// RomM's scraped bezel for this title, decoded once at screen width.
@@ -1743,8 +1784,8 @@ private struct LibraryGameView: View {
     @State private var bezelWindow: BezelWindow?
     @AppStorage(StorageKey.showBezels) private var showBezels = true
     /// The video settings this game plays with: the global defaults with the
-    /// platform's override on top, read once at launch (the settings screen
-    /// is not reachable from gameplay).
+    /// platform's override on top, read at launch and again whenever the
+    /// in-game menu's Video page changes the override.
     @State private var video = VideoSettings.default
     @FocusState private var gameIsFocused: Bool
     @FocusState private var pauseFocus: PauseAction?
@@ -1838,6 +1879,9 @@ private struct LibraryGameView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gameplay-surface")
+        // "running" once the core is stepping: the UI tests wait for it before
+        // pressing Menu, which before that point backs out to the library.
+        .accessibilityValue(startupPhase == .running ? "running" : "starting")
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
         .focusable(startupPhase.acceptsGameplayInput && !pauseState.isPaused)
@@ -1872,7 +1916,17 @@ private struct LibraryGameView: View {
         }
         .onReceive(clock) { _ in
             recordActiveTick()
-            guard startupPhase.advancesFrames, !pauseState.isPaused else { return }
+            guard startupPhase.advancesFrames else { return }
+            if pauseState.isPaused {
+                // The chord that opened the menu also backs out of it, one
+                // page at a time, through the same debounce as the remote's
+                // Menu press. Other chords are dropped on resume.
+                controllerInput.poll()
+                if controllerInput.consumePendingShortcutActions().contains(.openOverlay) {
+                    handleMenuPress()
+                }
+                return
+            }
             if handleShortcutActions(controllerInput.consumePendingShortcutActions()) { return }
             let frames = pacer.framesToRun(
                 at: ProcessInfo.processInfo.systemUptime,
@@ -1893,10 +1947,24 @@ private struct LibraryGameView: View {
         }
         .overlay(alignment: .center) {
             if pauseState.isPaused {
-                if slotPicker != nil {
-                    slotPickerOverlay
-                } else {
+                switch overlay.section {
+                case .menu:
                     pauseOverlay
+                case .slots:
+                    slotPickerOverlay
+                case .coreOptions:
+                    if let session {
+                        CoreOptionsOverlayPanel(session: session, coreName: core.displayName, onBack: backToMenu)
+                    }
+                case .controller:
+                    controllerOverlay
+                case .video:
+                    VideoOverlayPanel(
+                        platformKey: videoPlatformKey,
+                        platformName: game.platformName,
+                        onChange: { video = VideoPreferenceStore().resolved(forPlatform: videoPlatformKey) },
+                        onBack: backToMenu
+                    )
                 }
             }
         }
@@ -2146,10 +2214,16 @@ private struct LibraryGameView: View {
         Analytics.shared.trackGameplayStarted(core)
     }
 
-    /// Returns true when gameplay ended and the caller must not step another frame.
+    /// Returns true when the caller must not step another frame: gameplay
+    /// ended, or the menu chord paused it.
     private func handleShortcutActions(_ actions: [ControllerShortcutAction]) -> Bool {
         for action in actions {
             switch action {
+            case .openOverlay:
+                // Through the same debounce as Menu, so a chord and a Menu
+                // press landing together still make one decision.
+                handleMenuPress()
+                return true
             case .exitGame:
                 endSession()
                 return true
@@ -2175,9 +2249,20 @@ private struct LibraryGameView: View {
             return
         }
         switch pauseState.menuPress() {
-        case .pause: pauseGameplay()
-        case .resume: resumeGameplay()
-        case .ignored: break
+        case .pause:
+            pauseGameplay()
+        case .resume:
+            // One level at a time: a confirmation or a page closes first,
+            // and only a Menu press on the root menu resumes the game.
+            if showingResetConfirmation {
+                dismissResetConfirmation()
+            } else if overlay.back() == .returnedToMenu {
+                restoreMenuFocus(.resume)
+            } else {
+                resumeGameplay()
+            }
+        case .ignored:
+            break
         }
     }
 
@@ -2185,7 +2270,7 @@ private struct LibraryGameView: View {
         guard !pauseState.isPaused else { return }
         pauseState.setPaused(true)
         hasSavePoint = FileManager.default.fileExists(atPath: savePointURL.path)
-        slotPicker = nil
+        overlay.open()
         Task { remoteStates = await connection.states(forRomID: game.id) }
         recordActiveTick()
         // Nothing queued should play over the overlay or after the app is
@@ -2203,8 +2288,13 @@ private struct LibraryGameView: View {
     private func resumeGameplay() {
         guard pauseState.isPaused else { return }
         showingResetConfirmation = false
-        slotPicker = nil
+        overlay.open()
         pauseState.setPaused(false)
+        // The menu's Controller page edits the single provider's store; the
+        // game's resolution may have changed scope (an override created or
+        // removed), so resolve it again before the first resumed frame.
+        let profile = controllerInput.activate(platformSlug: game.platformSlug, romID: game.id)
+        session?.stickMode = profile.stickMode
         // Drop any input pressed while navigating the overlay so it does not
         // leak into the first resumed frame, then reclaim direct gamepad input.
         _ = controllerInput.consumePendingShortcutActions()
@@ -2232,6 +2322,71 @@ private struct LibraryGameView: View {
         Task { @MainActor in
             await Task.yield()
             pauseFocus = .reset
+        }
+    }
+
+    /// Opens a page of the in-game menu.
+    private func showSection(_ section: GameplayOverlaySection) {
+        overlay.show(section)
+    }
+
+    private func backToMenu() {
+        _ = overlay.back()
+        restoreMenuFocus(.resume)
+    }
+
+    /// Focus lands on `action` once the root menu's buttons exist again.
+    private func restoreMenuFocus(_ action: PauseAction) {
+        Task { @MainActor in
+            await Task.yield()
+            pauseFocus = action
+        }
+    }
+
+    /// The slots Save and Load can target, in the order the picker shows
+    /// them: this core's states first, newest first.
+    private var orderedSlots: [RomMState] {
+        SaveStateSlots.ordered(remoteStates, emulatorTag: emulatorTag)
+    }
+
+    private var currentSlot: RomMState? {
+        guard let id = overlay.currentSlotID else { return nil }
+        return orderedSlots.first { $0.id == id }
+    }
+
+    private func stepSlot(by offset: Int) {
+        overlay.stepSlot(by: offset, among: orderedSlots.map(\.id))
+    }
+
+    /// What the slot indicator reads: the slot's position and when it was
+    /// written, or the "New slot" position.
+    private var currentSlotLabel: String {
+        guard let slot = currentSlot, let number = overlay.slotNumber(among: orderedSlots.map(\.id)) else {
+            return "New slot"
+        }
+        let when = ServerConnectionCoordinator.serverDate(slot.updatedAt)
+            .map { $0.formatted(date: .abbreviated, time: .shortened) } ?? slot.fileName
+        return SaveStateSlots.isAuto(slot) ? "Slot \(number) · Auto save · \(when)" : "Slot \(number) · \(when)"
+    }
+
+    private var currentSlotCaption: String {
+        if currentSlot != nil {
+            return "Save overwrites this slot. Load restores it."
+        }
+        return hasSavePoint
+            ? "Save creates a new slot on RomM. Load restores this Apple TV's save point."
+            : "Save creates a new slot on RomM."
+    }
+
+    private func saveToCurrentSlot() {
+        saveToSlot(overwriting: currentSlot)
+    }
+
+    private func loadCurrentSlot() {
+        if let slot = currentSlot {
+            loadSlot(slot)
+        } else if hasSavePoint {
+            loadLocalSavePoint()
         }
     }
 
@@ -2282,6 +2437,7 @@ private struct LibraryGameView: View {
                 screenshot: frameScreenshotData,
                 overwriting: existing?.id
             )
+            overlay.currentSlotID = existing?.id
             showShortcutStatus(existing == nil ? "Saved to a new slot — syncing to RomM" : "Slot overwritten — syncing to RomM")
         } catch {
             showShortcutStatus(error.localizedDescription)
@@ -2303,6 +2459,7 @@ private struct LibraryGameView: View {
             }
             do {
                 try session.loadState(RetroArchState.rawSerializedState(from: data))
+                overlay.currentSlotID = state.id
                 refreshDisplay()
                 showShortcutStatus("Loaded save slot")
             } catch {
@@ -2454,37 +2611,99 @@ private struct LibraryGameView: View {
                             Label("Resume", systemImage: "play.fill")
                         }
                         .focused($pauseFocus, equals: .resume)
-                        Button {
-                            slotPicker = .save
-                            Task { @MainActor in
-                                await Task.yield()
-                                pauseFocus = .save
+                        .accessibilityIdentifier("gameplay-pause-resume")
+
+                        // The slot Save and Load act on, stepped with the
+                        // arrows; the full list is one press away.
+                        HStack(spacing: 12) {
+                            Button {
+                                stepSlot(by: -1)
+                            } label: {
+                                Image(systemName: "chevron.left")
                             }
-                        } label: {
-                            Label("Save", systemImage: "square.and.arrow.down")
+                            .focused($pauseFocus, equals: .slotPrevious)
+                            .accessibilityIdentifier("gameplay-slot-previous")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(currentSlotLabel)
+                                    .font(.headline)
+                                    .lineLimit(1)
+                                    .accessibilityIdentifier("gameplay-slot-current")
+                                Text(currentSlotCaption)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Button {
+                                stepSlot(by: 1)
+                            } label: {
+                                Image(systemName: "chevron.right")
+                            }
+                            .focused($pauseFocus, equals: .slotNext)
+                            .accessibilityIdentifier("gameplay-slot-next")
                         }
-                        .focused($pauseFocus, equals: .save)
-                        .accessibilityIdentifier("gameplay-pause-save-point")
-                        Button {
-                            slotPicker = .load
-                        } label: {
-                            Label("Load", systemImage: "square.and.arrow.up")
+                        .disabled(orderedSlots.isEmpty)
+                        .padding(.vertical, 4)
+
+                        HStack(spacing: 12) {
+                            Button {
+                                saveToCurrentSlot()
+                            } label: {
+                                Label("Save", systemImage: "square.and.arrow.down")
+                            }
+                            .focused($pauseFocus, equals: .save)
+                            .accessibilityIdentifier("gameplay-pause-save-point")
+                            Button {
+                                loadCurrentSlot()
+                            } label: {
+                                Label("Load", systemImage: "square.and.arrow.up")
+                            }
+                            .disabled(currentSlot == nil && !hasSavePoint)
+                            .focused($pauseFocus, equals: .load)
+                            .accessibilityIdentifier("gameplay-pause-load-save-point")
+                            Button {
+                                showSection(.slots)
+                            } label: {
+                                Label("All slots", systemImage: "square.grid.2x2")
+                            }
+                            .focused($pauseFocus, equals: .slots)
+                            .accessibilityIdentifier("gameplay-pause-slots")
                         }
-                        .disabled(!hasSavePoint && remoteStates.isEmpty)
-                        .focused($pauseFocus, equals: .load)
-                        .accessibilityIdentifier("gameplay-pause-load-save-point")
                         Button {
                             presentResetConfirmation()
                         } label: {
-                            Label("Reset", systemImage: "arrow.counterclockwise")
+                            Label("Restart", systemImage: "arrow.counterclockwise")
                         }
                         .focused($pauseFocus, equals: .reset)
+                        .accessibilityIdentifier("gameplay-pause-reset")
+                        Button {
+                            showSection(.coreOptions)
+                        } label: {
+                            Label("Core options", systemImage: "slider.horizontal.3")
+                        }
+                        .focused($pauseFocus, equals: .coreOptions)
+                        .accessibilityIdentifier("gameplay-pause-core-options")
+                        Button {
+                            showSection(.controller)
+                        } label: {
+                            Label("Controller", systemImage: "gamecontroller")
+                        }
+                        .focused($pauseFocus, equals: .controller)
+                        .accessibilityIdentifier("gameplay-pause-controller")
+                        Button {
+                            showSection(.video)
+                        } label: {
+                            Label("Video", systemImage: "tv")
+                        }
+                        .focused($pauseFocus, equals: .video)
+                        .accessibilityIdentifier("gameplay-pause-video")
                         Button(role: .destructive) {
                             endSession()
                         } label: {
                             Label("Exit", systemImage: "xmark")
                         }
                         .focused($pauseFocus, equals: .exit)
+                        .accessibilityIdentifier("gameplay-pause-exit")
                     }
                     .padding(.top, 4)
                 }
@@ -2492,78 +2711,86 @@ private struct LibraryGameView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(32)
-        .frame(maxWidth: 760)
+        .frame(maxWidth: 900)
         .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gameplay-pause-overlay")
     }
 
-    /// The slot picker, in place of the pause menu: a row of slot cards, with
-    /// "New slot" first when saving and the unsynced local save point first
-    /// when loading and it is newer than anything on RomM.
+    /// The Controller page: the per-game profile editor from issue #4,
+    /// hosted inside the menu rather than pushed, because the gameplay view
+    /// is not on the library's navigation stack and a push would cover it
+    /// (and `onDisappear` would end the session). It edits the one
+    /// provider's store; `resumeGameplay` resolves the result.
+    private var controllerOverlay: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button("Back", action: backToMenu)
+                    .accessibilityIdentifier("gameplay-controller-back")
+                Spacer()
+                Text("Changes apply when the game resumes.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 32)
+            .padding(.top, 24)
+            ControllerProfileEditorView(
+                store: controllerInput.profileStore,
+                scope: .game(romID: game.id),
+                title: game.displayName,
+                platformSlug: game.platformSlug,
+                platformName: game.platformName
+            )
+        }
+        .frame(maxWidth: 1600, maxHeight: 960)
+        .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gameplay-controller")
+    }
+
+    /// The full slot list, in place of the menu: a row of slot cards, "New
+    /// slot" first. A card becomes the current slot — the one the menu's
+    /// Save and Load act on — and the menu returns.
     @ViewBuilder private var slotPickerOverlay: some View {
-        let slots = SaveStateSlots.ordered(remoteStates, emulatorTag: emulatorTag)
-        let localModifiedAt = try? savePointURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        let newestRemote = slots.first.flatMap { ServerConnectionCoordinator.serverDate($0.updatedAt) }
-        let offerLocal = slotPicker == .load && hasSavePoint
-            && SaveStateResumeSync.choice(localModifiedAt: localModifiedAt, remoteUpdatedAt: newestRemote) == .local
+        let slots = orderedSlots
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text(slotPicker == .save ? "Save to a slot" : "Load a slot")
+                Text("Choose a slot")
                     .font(.title2.bold())
                 Spacer()
                 ProgressView().opacity(slotPickerBusy ? 1 : 0)
             }
-            Text(slotPicker == .save
-                 ? "A slot is a save state on RomM. Choose New slot, or overwrite one."
-                 : "Slots from this Apple TV and from RomM, newest first.")
+            Text("A slot is a save state on RomM. Pick one for Save and Load, newest first; New slot makes Save create one.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack(spacing: 16) {
-                    if slotPicker == .save {
-                        SaveSlotCard(kind: .newSlot, coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
-                            saveToSlot(overwriting: nil)
-                        }
-                        .focused($pauseFocus, equals: .save)
+                    SaveSlotCard(kind: .newSlot, coverPath: game.coverPath, seed: game.platformSlug, isSelected: overlay.currentSlotID == nil) {
+                        overlay.currentSlotID = nil
+                        backToMenu()
                     }
-                    if offerLocal {
-                        SaveSlotCard(kind: .local(localModifiedAt), coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
-                            loadLocalSavePoint()
-                        }
-                        .focused($pauseFocus, equals: .load)
-                    }
+                    .focused($pauseFocus, equals: .slots)
                     ForEach(slots) { state in
-                        SaveSlotCard(kind: .state(state), coverPath: game.coverPath, seed: game.platformSlug, isSelected: false) {
-                            if slotPicker == .save {
-                                saveToSlot(overwriting: state)
-                            } else {
-                                loadSlot(state)
-                            }
+                        SaveSlotCard(kind: .state(state), coverPath: game.coverPath, seed: game.platformSlug, isSelected: overlay.currentSlotID == state.id) {
+                            overlay.currentSlotID = state.id
+                            backToMenu()
                         }
-                    }
-                    if slotPicker == .load, slots.isEmpty, !offerLocal {
-                        Text("No slots yet. Save one from the pause menu.")
-                            .foregroundStyle(.secondary)
-                            .frame(height: 200)
                     }
                 }
                 .padding(.vertical, 14)
                 .padding(.horizontal, 6)
             }
             .scrollIndicators(.hidden)
-            Button("Back") {
-                slotPicker = nil
-                Task { @MainActor in
-                    await Task.yield()
-                    pauseFocus = .resume
-                }
-            }
-            .focused($pauseFocus, equals: .resume)
+            Button("Back", action: backToMenu)
+                .focused($pauseFocus, equals: .resume)
+                .accessibilityIdentifier("gameplay-slot-picker-back")
         }
         .padding(32)
         .frame(maxWidth: 1400)
         .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .disabled(slotPickerBusy)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gameplay-slot-picker")
     }
 }

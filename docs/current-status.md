@@ -4,6 +4,44 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 53 archive gates passed; App Store Connect upload blocked on the Xcode account (October 17, 2026)
+
+Build 53 bundles the four tester-feedback changes (GitHub #2 audio latency,
+#3 video settings, #4 controller profiles, #5 in-game menu) merged on
+`merge/feedback-round-1` and fast-forwarded into `main`.
+
+- **Verification on the merged revision (`f2ed2c8`).**
+  `swift test --package-path Packages/Channel3Shared`: 83 XCTest and
+  105 Swift Testing tests, 0 failures. tvOS simulator (Apple TV 4K 3rd
+  generation): `Channel3Tests` 102 tests, 2 skipped (no RomM credentials),
+  0 failures; `GameplayFullscreenUITests` 7 (1 skipped), `GameplayOverlayUITests`
+  1, `VideoSettingsUITests` 1, `ControllerProfilesUITests` 1, all passed.
+  `Scripts/test-core-dsym-pipeline.sh` and
+  `Scripts/verify-core-dsyms.sh --artifacts .build/cores` passed.
+  `ROMDetailSelectionTests.testLibraryHidesEveryPlatformThisBuildCannotPlay`
+  had been failing on `main` since Nintendo 64 became playable in build 50; the
+  expectation now lists `n64`.
+- **Archive.** Release, `generic/platform=tvOS`, archived to
+  `/tmp/channel3-release/Channel3-build53.xcarchive` (outside the synced
+  folder): `ARCHIVE SUCCEEDED`. `verify-core-dsyms.sh --archive` reported 25
+  matching core dSYMs plus the app dSYM; `archive-inventory.py` output saved
+  beside the archive.
+- **Upload: not done.** `xcodebuild -exportArchive` with
+  `.build/ExportOptions.plist` (internal TestFlight only) failed twice with
+  *"Failed to Use Accounts — App Store Connect access for CSDN779BKK is
+  required. Ensure that your Apple Account usernames and passwords are correct
+  in Accounts settings."* The Mac's Xcode account session has expired; sign in
+  again in Xcode → Settings → Accounts and rerun the export against the saved
+  archive. No build 53 exists on App Store Connect yet, so the build number
+  stays valid for that upload.
+- **Still open on hardware.** None of the four changes has been exercised on
+  the paired Apple TV: PlayStation audio sync over five minutes (#2), the
+  4:3 / core-reported picture with a PS1 title (#3), a per-game controller
+  override in play (#4), and the in-game menu chord with a real pad (#5).
+- **Machine note.** iCloud had evicted hundreds of files under the checkout
+  (including `.git/info/exclude` and loose objects), which is what made `git`
+  and `xcodebuild` hang under `~/Documents`; `brctl download` restores them.
+
 ## In-game menu: controller chord, slot ring, core options, controller and video pages — issue #5, branch `feat/gameplay-overlay-issue-5` (October 17, 2026)
 
 **What changed.** A build-52 tester asked for an in-game overlay reachable by

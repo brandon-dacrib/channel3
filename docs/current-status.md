@@ -82,6 +82,53 @@ defects, both fixed; the reasoning is in
 - Build number not bumped and not merged: this branch is one of several
   being merged together by the coordinator.
 
+## Video settings: aspect ratio, integer scaling, smoothing, per-platform overrides — GitHub #3 (October 17, 2026)
+
+**What changed.** A build-52 tester reported PlayStation games drawn
+stretched with no way to pick 4:3. The cause was the no-bezel gameplay path
+in `LibraryGameView`: it aspect-fitted the raw `CGImage`, i.e. the frame's
+*pixel* aspect, so PCSX ReARMed's 640×240 and 512×240 modes drew at
+2.67:1 and 2.13:1 instead of the 4:3 the core declares (the bezel path
+already used `session.displayAspectRatio`). Both paths now go through one
+pure resolver, `VideoFrameLayout` in `Channel3Domain`
+(`Packages/Channel3Shared/Sources/Channel3Domain/VideoLayout.swift`):
+
+- `VideoAspectMode`: **Core-reported** (default; the frame's pixel aspect
+  when the core declares none, as Gambatte does), **4:3**, **Pixel-perfect**
+  and **Stretch to fill**. `VideoSettings` adds **Integer scaling** (height
+  rounded down to a whole multiple of the frame's lines, width following the
+  aspect, so 240-line consoles draw 960 of 1080 lines; ignored for Stretch)
+  and **Smooth pixels** (`Image.interpolation(.medium)` instead of `.none`).
+- `VideoPreferenceStore` persists the globals under `channel3.video.aspect`,
+  `channel3.video.integer-scaling`, `channel3.video.smoothing` and a
+  per-platform override under the same keys suffixed `.<slug>` (slug
+  lower-cased, `_` → `-`). A game resolves its override through RomM's
+  platform list so API and folder slugs land on the same key.
+- Inside a bezel, Core-reported and 4:3 still go through
+  `BezelWindow.pictureRect` (window snapping within tolerance); Pixel-perfect
+  aspect-fits inside the window without snapping, because snapping would
+  re-stretch what the mode exists to keep square; Stretch fills the window;
+  integer scaling then shrinks the result centred in the window.
+- Settings → **Video** (`VideoSettingsView.swift`): aspect chips, the two
+  toggles, and a per-platform list (the library's playable platforms) whose
+  pages offer Default / each value. Unpaired, the list shows a pairing hint.
+- Resolution scaling (internal render resolution) is out of scope: every
+  bundled core renders in software at native resolution.
+
+**Verification.** Package suite: `swift test --package-path
+Packages/Channel3Shared` — 19 new `VideoLayoutTests`/`VideoLayoutBezelTests`
+(PS1 640×240 declared 4:3, NES 256×240, Game Boy 160×144 with no
+declaration, BlastEm's 1.57 declaration under 4:3, integer-scaling
+arithmetic, degenerate inputs, override layering and slug normalisation),
+whole suite green. Simulator (Apple TV 4K 3rd generation, Debug, built from a
+`/tmp` worktree): `Channel3UITests/GameplayFullscreenUITests` 6 passed, 1
+skipped (live server); new `Channel3UITests/VideoSettingsUITests` opens
+Settings → Video with the remote, asserts Core-reported is selected by
+default, selects 4:3, relaunches and asserts it persisted. **Not yet
+verified:** the PlayStation picture on the Apple TV itself (the simulator has
+no paired library in the test run); the issue's device checklist item stays
+open until a PS1 title has been played there under Core-reported and 4:3.
+
 ## 1.0 (52) resubmitted to App Review (September 25, 2026)
 
 Build 52 finished App Store Connect processing ("Ready to Submit") within

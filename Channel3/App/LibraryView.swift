@@ -511,6 +511,7 @@ struct LibraryView: View {
     @State private var destination: Destination = .home
     @State private var showingControllerSettings = false
     @State private var showingLegal = false
+    @State private var showingVideoSettings = false
     @State private var showingServerConnection: Bool
     @State private var searchTerm = ""
     @FocusState private var searchFieldFocused: Bool
@@ -547,6 +548,9 @@ struct LibraryView: View {
                 }
                 .navigationDestination(isPresented: $showingLegal) {
                     LegalView()
+                }
+                .navigationDestination(isPresented: $showingVideoSettings) {
+                    VideoSettingsView()
                 }
                 .navigationDestination(isPresented: $showingServerConnection) {
                     ServerConnectionView()
@@ -1166,7 +1170,7 @@ struct LibraryView: View {
     private var settingsView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 34) {
-                sectionHeader("Settings", subtitle: "Server and controller settings")
+                sectionHeader("Settings", subtitle: "Server, controller, and video settings")
 
                 SettingsRow(
                     icon: "server.rack",
@@ -1183,6 +1187,14 @@ struct LibraryView: View {
                     subtitle: "Configure Start, Select, and inspect controller input"
                 ) { showingControllerSettings = true }
                 .accessibilityIdentifier("controller-mapping")
+
+                SettingsRow(
+                    icon: "aspectratio.fill",
+                    color: .teal,
+                    title: "Video",
+                    subtitle: "Aspect ratio, integer scaling, and smoothing, with per-platform overrides"
+                ) { showingVideoSettings = true }
+                .accessibilityIdentifier("settings-video")
 
                 SettingsRow(
                     icon: "hand.raised.fill",
@@ -1727,6 +1739,10 @@ private struct LibraryGameView: View {
     /// as it is without a bezel.
     @State private var bezelWindow: BezelWindow?
     @AppStorage(StorageKey.showBezels) private var showBezels = true
+    /// The video settings this game plays with: the global defaults with the
+    /// platform's override on top, read once at launch (the settings screen
+    /// is not reachable from gameplay).
+    @State private var video = VideoSettings.default
     @FocusState private var gameIsFocused: Bool
     @FocusState private var pauseFocus: PauseAction?
     private let clock = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
@@ -1739,49 +1755,57 @@ private struct LibraryGameView: View {
         ZStack {
             Color.black
             if let displayedFrame {
-                if let bezel, let bezelWindow, showBezels {
-                    // The bezel's window is a CRT shape (4:3 with rounded
-                    // corners for consoles, 10:9 for Game Boy) that no
-                    // emulated frame matches, so a full-height fit leaves a
-                    // hard rectangle floating inside the curve, or runs under
-                    // the pillars. Lay the picture out to the window found in
-                    // the bezel's own alpha instead: it reaches the window's
-                    // edges and the bezel's opaque corners round it off.
-                    GeometryReader { proxy in
-                        let bezelRect = Self.fittedRect(aspect: bezel.size.width / max(bezel.size.height, 1), in: proxy.size)
-                        let pixelAspect = CGFloat(displayedFrame.width) / CGFloat(max(displayedFrame.height, 1))
-                        let pictureRect = bezelWindow.pictureRect(
-                            inBezelDrawnAt: bezelRect,
-                            displayAspect: session?.displayAspectRatio ?? pixelAspect,
-                            pixelAspect: pixelAspect,
+                // The picture's shape is the user's Video setting resolved
+                // against what the core declares (`VideoFrameLayout`): by
+                // default the core-reported aspect, so PlayStation's 640×240
+                // and NES's 256×240 both draw 4:3 instead of their pixel
+                // grid. Build 52 aspect-fitted the raw `CGImage` here, which
+                // is the sideways stretch the tester saw on PS1.
+                GeometryReader { proxy in
+                    let frameSize = CGSize(width: displayedFrame.width, height: displayedFrame.height)
+                    let bezelRect: CGRect? = showBezels
+                        ? bezel.map { Self.fittedRect(aspect: $0.size.width / max($0.size.height, 1), in: proxy.size) }
+                        : nil
+                    let pictureRect: CGRect = if let bezelRect, let bezelWindow {
+                        // The bezel's window is a CRT shape (4:3 with rounded
+                        // corners for consoles, 10:9 for Game Boy) that no
+                        // emulated frame matches, so a full-height fit leaves
+                        // a hard rectangle floating inside the curve, or runs
+                        // under the pillars. Lay the picture out to the window
+                        // found in the bezel's own alpha instead: it reaches
+                        // the window's edges and the bezel's opaque corners
+                        // round it off.
+                        VideoFrameLayout.rect(
+                            settings: video,
+                            coreAspect: session?.displayAspectRatio,
+                            frameSize: frameSize,
+                            bezelWindow: bezelWindow,
+                            bezelDrawnAt: bezelRect,
                             tolerance: core.bezelStretchTolerance
                         )
-                        Image(decorative: displayedFrame, scale: 1)
-                            .interpolation(.none)
-                            .resizable()
-                            .frame(width: pictureRect.width, height: pictureRect.height)
-                            .position(x: pictureRect.midX, y: pictureRect.midY)
+                    } else {
+                        // No bezel, bezels off, or a bezel with no findable
+                        // window: the picture is fitted and centred on the
+                        // whole screen, the same placement RomM's web player
+                        // uses.
+                        VideoFrameLayout.rect(
+                            mode: video.aspectMode,
+                            coreAspect: session?.displayAspectRatio,
+                            frameSize: frameSize,
+                            containerSize: proxy.size,
+                            integerScaling: video.integerScaling
+                        )
+                    }
+                    Image(decorative: displayedFrame, scale: 1)
+                        .interpolation(video.smoothing ? .medium : .none)
+                        .resizable()
+                        .frame(width: pictureRect.width, height: pictureRect.height)
+                        .position(x: pictureRect.midX, y: pictureRect.midY)
+                    if let bezel, let bezelRect {
                         Image(uiImage: bezel)
                             .resizable()
                             .frame(width: bezelRect.width, height: bezelRect.height)
                             .position(x: bezelRect.midX, y: bezelRect.midY)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                } else {
-                    // No bezel, bezels off, or a bezel with no findable
-                    // window: the picture is fitted full-height and centred,
-                    // the same placement RomM's web player uses.
-                    Image(decorative: displayedFrame, scale: 1)
-                        .interpolation(.none)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if let bezel, showBezels {
-                        Image(uiImage: bezel)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -1816,7 +1840,10 @@ private struct LibraryGameView: View {
         .focusable(startupPhase.acceptsGameplayInput && !pauseState.isPaused)
         .focusEffectDisabled()
         .focused($gameIsFocused)
-        .onAppear { load() }
+        .onAppear {
+            video = VideoPreferenceStore().resolved(forPlatform: videoPlatformKey)
+            load()
+        }
         .task(id: showBezels) {
             // Fetched beside the ROM rather than ahead of it: a missing or slow
             // bezel must never delay the first frame, and a game without one
@@ -3794,6 +3821,19 @@ private struct PlayerLayerView: UIViewRepresentable {
 }
 
 extension LibraryGameView {
+    /// The slug the Video settings' per-platform override is keyed by. A
+    /// game names its platform by one slug, which may be RomM's API slug or
+    /// its folder slug; the override page lists platforms by API slug, so
+    /// resolve through the platform list when it has loaded.
+    var videoPlatformKey: String {
+        if let platform = connection.platforms.first(where: {
+            $0.slug == game.platformSlug || $0.fsSlug == game.platformSlug
+        }) {
+            return platform.slug
+        }
+        return game.platformSlug
+    }
+
     /// The rect an image of `aspect` occupies when aspect-fitted and centred
     /// in `size` — the same placement `.aspectRatio(contentMode: .fit)` gives.
     static func fittedRect(aspect: CGFloat, in size: CGSize) -> CGRect {

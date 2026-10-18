@@ -315,7 +315,7 @@ final class ROMDetailSelectionTests: XCTestCase {
     /// Since build 43 the library shows only what this build can play, so a
     /// platform whose core is deliberately unbundled (Sega 32X), needs firmware
     /// (ColecoVision), or has no core in RomM's catalogue (ScummVM) is absent
-    /// rather than shaded.
+    /// rather than shaded. Nintendo 64 has been playable since build 50.
     func testLibraryHidesEveryPlatformThisBuildCannotPlay() throws {
         let platforms = try [
             ("gb", "Game Boy"), ("sega32", "Sega 32X"), ("colecovision", "ColecoVision"),
@@ -326,7 +326,7 @@ final class ROMDetailSelectionTests: XCTestCase {
             """.utf8))
         }
 
-        XCTAssertEqual(playablePlatforms(platforms).map(\.slug), ["gb", "atari7800"])
+        XCTAssertEqual(playablePlatforms(platforms).map(\.slug), ["gb", "atari7800", "n64"])
         // The test bundle carries no cores, so nothing is playable there.
         XCTAssertTrue(playablePlatforms(platforms, in: Bundle(for: ROMDetailSelectionTests.self)).isEmpty)
     }

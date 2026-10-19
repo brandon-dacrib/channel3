@@ -40,6 +40,11 @@ The maintainer reported that build 53 no longer opens on the Apple TV 4K
   launched, stayed running, and showed the connected library (Home with the
   F-Zero hero and Continue Playing). `Scripts/test-core-dsym-pipeline.sh` and
   `Scripts/verify-core-dsyms.sh --artifacts .build/cores` passed (25 cores).
+- **Upload.** Archived (`ARCHIVE SUCCEEDED`), `verify-core-dsyms.sh --archive`
+  reported 25 matching core dSYMs plus the app dSYM, inventory saved beside the
+  archive. `xcodebuild -exportArchive` with `.build/ExportOptions.plist`
+  (internal TestFlight only): `Upload succeeded`, `EXPORT SUCCEEDED`, no
+  warnings in the export log. Build 54 is processing on App Store Connect.
 - **Process changes.** `docs/release-workflow.md` step 2 and `CLAUDE.md` now
   require a simulator runtime matching the SDK's major OS;
   `docs/tvos-ui-learnings.md` §17 records the symptom and the diagnosis path.

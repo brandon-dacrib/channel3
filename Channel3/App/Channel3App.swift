@@ -49,7 +49,40 @@ final class Channel3App: UIResponder, UIApplicationDelegate {
         #endif
         Analytics.shared.start()
         Analytics.shared.trackAppLaunched()
+        return true
+    }
 
+    // MARK: Scene life cycle
+
+    /// tvOS 27's SDK refuses to launch an app that still builds its window from
+    /// the application delegate: the process is terminated during launch with
+    /// exit code 0 and no crash report ("UIScene life cycle is required for
+    /// apps built with this SDK", TN3187). Build 53, the first archive made with
+    /// Xcode 27, died this way on a real Apple TV while the tvOS 26.5 simulator
+    /// kept launching it. The window is therefore owned by `SceneDelegate`, and
+    /// the configuration is declared both here and in `Info.plist`
+    /// (`UIApplicationSceneManifest`) so either lookup finds it.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(
+            name: Self.sceneConfigurationName,
+            sessionRole: connectingSceneSession.role
+        )
+        configuration.delegateClass = SceneDelegate.self
+        return configuration
+    }
+
+    static let sceneConfigurationName = "Default"
+
+    /// The one root for the single window: the `GCEventViewController` host that
+    /// owns controller routing, over the library. The app delegate keeps the
+    /// process-wide `ControllerInputProvider` and server coordinator so a scene
+    /// reconnect cannot create a second provider (which would silently steal
+    /// `GCExtendedGamepad.valueChangedHandler`).
+    func makeRootViewController() -> UIViewController {
         let routing = ControllerRoutingCoordinator()
         let root = GameControllerRootViewController(
             rootView: AnyView(
@@ -61,12 +94,33 @@ final class Channel3App: UIResponder, UIApplicationDelegate {
             routing: routing
         )
         routing.host = root
+        return root
+    }
+}
 
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = root
+/// Owns the app's only window. Named without a module prefix (`@objc`) so the
+/// `UISceneDelegateClassName` in `Info.plist` resolves regardless of the
+/// product module name.
+@objc(SceneDelegate)
+@MainActor
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        guard let app = UIApplication.shared.delegate as? Channel3App else {
+            assertionFailure("SceneDelegate expects Channel3App as the application delegate")
+            return
+        }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = app.makeRootViewController()
         window.makeKeyAndVisible()
         self.window = window
-        return true
+        app.window = window
     }
 }
 

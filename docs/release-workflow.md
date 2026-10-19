@@ -87,7 +87,11 @@ of a release for a particular change; otherwise use this checklist.
 1. Update `docs/current-status.md` with the behavior, scope, verification, and
    any remaining hardware or core-specific qualification work.
 2. Run the proportional automated tests and a tvOS build. Resolve warnings that
-   indicate a new defect. Before archiving, run
+   indicate a new defect. The simulator runtime must match the SDK's major OS
+   (`xcrun simctl runtime list`; `xcodebuild -downloadPlatform tvOS` if it is
+   missing): Xcode 27 shipped with the tvOS 26.5 runtime, and build 53 passed
+   every simulator gate while the tvOS 27 device refused to launch it
+   (`docs/tvos-ui-learnings.md` §17). Before archiving, run
    `Scripts/test-core-dsym-pipeline.sh` and
    `Scripts/verify-core-dsyms.sh --artifacts .build/cores`.
 3. Run `bash Scripts/bump-build-number.sh`. It increments

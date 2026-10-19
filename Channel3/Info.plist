@@ -28,6 +28,20 @@
         <key>NSAllowsLocalNetworking</key><true/>
     </dict>
     <key>NSLocalNetworkUsageDescription</key><string>Channel 3 connects to the RomM server on your local network.</string>
+    <!-- Required by the tvOS 27 SDK: an app without the scene life cycle is
+         terminated during launch (build 53 on a real Apple TV; TN3187). One
+         window, one scene; SceneDelegate builds the window. -->
+    <key>UIApplicationSceneManifest</key><dict>
+        <key>UIApplicationSupportsMultipleScenes</key><false/>
+        <key>UISceneConfigurations</key><dict>
+            <key>UIWindowSceneSessionRoleApplication</key><array>
+                <dict>
+                    <key>UISceneConfigurationName</key><string>Default</string>
+                    <key>UISceneDelegateClassName</key><string>SceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <key>UILaunchScreen</key><dict/>
     <!-- The ten-foot UI paints its own dark backgrounds and uses system label
          colors (.primary/.secondary) for text. Those only render light in Dark

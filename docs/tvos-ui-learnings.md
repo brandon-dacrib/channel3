@@ -342,3 +342,48 @@ Two rules follow for anything else that joins the menu:
   page's Back is at a different corner (top-left on Controller, bottom on
   the rest), so `GameplayOverlayUITests.focus` tries the corners first and
   then a row-by-row snake long enough to pass Stella's sixteen core options.
+
+## 17. The tvOS 27 SDK refuses to launch an app without the scene life cycle — and the older simulator will not tell you
+
+Build 53 was the first archive made with Xcode 27 (`DTSDKName appletvos27.0`).
+On a real Apple TV running tvOS 27 it opened and vanished: `devicectl device
+process launch` reported the process ending within ~1.5 s with **exit code 0**,
+no crash report, no core dump. The cause is a launch-time policy, not a bug in
+the code that changed: an app linked against the 27 SDK must adopt the UIScene
+life cycle, and the system terminates one that still builds its `UIWindow` from
+`application(_:didFinishLaunchingWithOptions:)`. The unified log on a tvOS 27
+simulator says it plainly:
+
+```
+Channel3: (UIKitCore) failure in _UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption
+Application failed to launch: UIScene life cycle is required for apps built with this SDK.
+```
+
+Why every gate passed: Xcode 27 shipped with the **tvOS 26.5** simulator runtime,
+and the check is enforced by the OS the app runs on. The 26.5 simulator launched
+the same binary happily; only the device, on tvOS 27, refused it.
+
+What the fix looks like (build 54): `SceneDelegate: UIWindowSceneDelegate` owns
+the window (`UIWindow(windowScene:)`), `Channel3App` keeps the process-wide
+`ControllerInputProvider` and server coordinator and returns the
+`UISceneConfiguration` from `application(_:configurationForConnecting:options:)`,
+and `Info.plist` declares `UIApplicationSceneManifest` with one configuration
+naming `SceneDelegate` (the class is `@objc(SceneDelegate)` so the name does not
+depend on the module). The `GCEventViewController` root and the single
+`ControllerInputProvider` rule are unchanged; the scene delegate asks the app
+delegate for the root rather than creating providers of its own.
+
+Rules that follow:
+
+- After any Xcode major update, run `xcrun simctl runtime list` and download the
+  matching OS (`xcodebuild -downloadPlatform tvOS`) before trusting a simulator
+  pass; the new SDK's launch policies are enforced by the new OS, not the
+  toolchain. `SceneLifecycleTests` now pins the wiring regardless of runtime.
+- A device process that ends with exit code 0 and no `.ips` under
+  `devicectl device info files --domain-type systemCrashLogs` is a launch-policy
+  termination, not a crash. Look in the unified log (a tvOS 27 simulator, or
+  `sudo log collect --device-udid`) for `Application failed to launch`.
+- `xcrun devicectl device process launch --console <bundle id>` and
+  `devicectl device info processes` are the quickest way to tell "won't open"
+  apart from "opens then crashes" when the Apple TV is paired and Xcode is
+  running.

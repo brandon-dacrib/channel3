@@ -38,6 +38,7 @@
 		D00000000000000000000003 /* ServerRomGameplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000013 /* ServerRomGameplayTests.swift */; };
 		D00000000000000000000006 /* GameplayPauseStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000016 /* GameplayPauseStateTests.swift */; };
 		D00000000000000000000072 /* ControllerRequirementNoticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000082 /* ControllerRequirementNoticeTests.swift */; };
+		D0000000000000000000F005 /* SceneLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000F006 /* SceneLifecycleTests.swift */; };
 		D00000000000000000000071 /* ROMDownloadStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000081 /* ROMDownloadStatusTests.swift */; };
 		D00000000000000000000007 /* FrameContentInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000017 /* FrameContentInspector.swift */; };
 		D00000000000000000000008 /* CueSheetSynthesisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000018 /* CueSheetSynthesisTests.swift */; };
@@ -98,6 +99,7 @@
 		D00000000000000000000013 /* ServerRomGameplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRomGameplayTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000016 /* GameplayPauseStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplayPauseStateTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000082 /* ControllerRequirementNoticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerRequirementNoticeTests.swift; sourceTree = "<group>"; };
+		D0000000000000000000F006 /* SceneLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneLifecycleTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000081 /* ROMDownloadStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ROMDownloadStatusTests.swift; sourceTree = "<group>"; };
 		D00000000000000000000017 /* FrameContentInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameContentInspector.swift; sourceTree = "<group>"; };
 		D00000000000000000000018 /* CueSheetSynthesisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueSheetSynthesisTests.swift; sourceTree = "<group>"; };
@@ -203,6 +205,7 @@
 				D00000000000000000000014 /* ROMPreparationTests.swift */,
 				D00000000000000000000016 /* GameplayPauseStateTests.swift */,
 				D00000000000000000000082 /* ControllerRequirementNoticeTests.swift */,
+				D0000000000000000000F006 /* SceneLifecycleTests.swift */,
 				D00000000000000000000081 /* ROMDownloadStatusTests.swift */,
 				D00000000000000000000017 /* FrameContentInspector.swift */,
 				D00000000000000000000018 /* CueSheetSynthesisTests.swift */,
@@ -443,6 +446,7 @@
 				D00000000000000000000004 /* ROMPreparationTests.swift in Sources */,
 				D00000000000000000000006 /* GameplayPauseStateTests.swift in Sources */,
 				D00000000000000000000072 /* ControllerRequirementNoticeTests.swift in Sources */,
+				D0000000000000000000F005 /* SceneLifecycleTests.swift in Sources */,
 				D00000000000000000000071 /* ROMDownloadStatusTests.swift in Sources */,
 				D0000000000000000000F003 /* GameplayOverlayStateTests.swift in Sources */,
 				D00000000000000000000007 /* FrameContentInspector.swift in Sources */,
@@ -519,7 +523,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 53;
+				CURRENT_PROJECT_VERSION = 54;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -540,7 +544,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 53;
+				CURRENT_PROJECT_VERSION = 54;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Channel3/Info.plist;

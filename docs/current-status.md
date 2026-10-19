@@ -1,8 +1,51 @@
 # Current implementation status
 
-**Updated:** October 18, 2026
+**Updated:** October 19, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## Build 54: build 53 would not open on a real Apple TV — scene life cycle adopted (October 19, 2026)
+
+The maintainer reported that build 53 no longer opens on the Apple TV 4K
+(tvOS 27.0) where build 52 ran. GitHub #6.
+
+- **Diagnosis.** `xcrun devicectl device process launch --console
+  games.channel3.atv` on the paired "Living Room" Apple TV: the process ended
+  within 1.5 s with exit code 0, no crash report under
+  `--domain-type systemCrashLogs`, no Channel 3 process afterwards. Build 53 was
+  the first archive built with Xcode 27 (`DTSDKName appletvos27.0`); build 52
+  came from Xcode 26.6. The app built its window in
+  `application(_:didFinishLaunchingWithOptions:)` with no scene manifest, and
+  the tvOS 27 SDK requires the UIScene life cycle. Reproduced on a fresh tvOS
+  27.0 simulator (Xcode 27 ships only the 26.5 runtime, which is why every
+  simulator gate passed): the unified log reads *"Application failed to launch:
+  UIScene life cycle is required for apps built with this SDK."*
+- **Fix.** `SceneDelegate` (`@objc(SceneDelegate)`, `UIWindowSceneDelegate`)
+  owns the window; `Channel3App` keeps the process-wide
+  `ControllerInputProvider` and server coordinator, returns the
+  `UISceneConfiguration` from `application(_:configurationForConnecting:options:)`,
+  and exposes `makeRootViewController()` for the `GCEventViewController` root.
+  `Info.plist` declares `UIApplicationSceneManifest` (single scene). No change
+  to controller routing, gameplay, or the four build 53 features.
+- **Regression test.** `Channel3Tests/SceneLifecycleTests` pins the manifest,
+  that the live scene session is configured with `SceneDelegate`, and that the
+  key window belongs to a window scene with the `GameControllerRootViewController`
+  root.
+- **Verification.** tvOS 27.0 simulator (new runtime, Apple TV 4K 3rd
+  generation): `Channel3Tests` 105 tests, 2 skipped (no RomM credentials),
+  0 failures; `GameplayFullscreenUITests` 7 (1 skipped),
+  `GameplayOverlayUITests` 1, `VideoSettingsUITests` 1,
+  `ControllerProfilesUITests` 1, all passed. On the real Apple TV a
+  development-signed build of this revision installed with `devicectl`,
+  launched, stayed running, and showed the connected library (Home with the
+  F-Zero hero and Continue Playing). `Scripts/test-core-dsym-pipeline.sh` and
+  `Scripts/verify-core-dsyms.sh --artifacts .build/cores` passed (25 cores).
+- **Process changes.** `docs/release-workflow.md` step 2 and `CLAUDE.md` now
+  require a simulator runtime matching the SDK's major OS;
+  `docs/tvos-ui-learnings.md` §17 records the symptom and the diagnosis path.
+- **Still open on hardware.** The build 53 feature checks (#2 PS1 audio sync,
+  #3 4:3 picture, #4 per-game override, #5 controller chord) remain to be
+  exercised on the Apple TV, now possible since the app launches there.
 
 ## Build 53 archived and uploaded to internal TestFlight (October 17–18, 2026)
 

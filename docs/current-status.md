@@ -35,8 +35,27 @@ immediately returns a pairing error after completing the login process."*
   (GBC, `ucity.gbc`, GPL-3.0-or-later code, CC BY-SA 4.0 media, ROM distributed
   free by Antonio Niño Díaz) as the test title. `app-review-learnings.md` §8
   records the finding.
-- **Verification.** VERIFICATION_PLACEHOLDER
-- **Upload.** UPLOAD_PLACEHOLDER
+- **Verification.** Built from the detached worktree (`Scripts/make-release-worktree.sh
+  fc47316`, SUBMODULES-IDENTICAL, 27 entries) after `brctl download` of the
+  iCloud-evicted files under `.git`, `.build/cores` and `Scripts` (the first
+  worktree attempt died with `fatal: mmap failed: Operation timed out`). tvOS
+  27.0 simulator, Apple TV 4K (3rd generation): `Channel3Tests` 105 tests, 2
+  skipped (no RomM credentials), 0 failures; `GameplayFullscreenUITests` 7
+  tests, 1 skipped, 0 failures, including the extended pairing test.
+  `Scripts/test-core-dsym-pipeline.sh` and `verify-core-dsyms.sh --artifacts`
+  passed (25 cores); `verify-core-dsyms.sh --archive` reported 25 matching
+  core dSYMs plus the app dSYM; inventory saved beside the archive. The
+  App Store Connect notes were replaced with the §10 text (3,967 characters)
+  and saved on the version page. Not verified: the new pairing screen on a
+  real Apple TV (the change is presentation only; the QR payload is
+  unchanged).
+- **Upload.** Archived from the worktree (`ARCHIVE SUCCEEDED`), exported with a copy of
+  the export options that omits `testFlightInternalTestingOnly`
+  (`.build/ExportOptions-AppStore.plist`, so the build is eligible for the
+  version's Add Build picker): `Upload succeeded`, `EXPORT SUCCEEDED`, no
+  warnings in the export log, October 19, 2026, 19:56 EDT. Next: swap build 52
+  for 55 on the version page, Save, Update Review, reply to App Review with the
+  affirmation and the pairing explanation, Resubmit.
 
 ## Build 54: build 53 would not open on a real Apple TV — scene life cycle adopted (October 19, 2026)
 

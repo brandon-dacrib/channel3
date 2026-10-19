@@ -107,3 +107,29 @@ the network side is in [`networking-learnings.md`](networking-learnings.md).
   produced real hardening (resumable downloads, honest progress), which was
   worth shipping — but the reviewer's problem was input, not networking.
   Do the cheap check (§1) before the expensive one.
+
+## 8. RomM's approval page has no code field (October 15, 2026 rejection of 1.0 (52))
+
+- The rejection said the website *"did not prompt the user to enter a character
+  code and immediately returns a pairing error"*. The screenshot (§1 procedure,
+  retrieved October 19) was RomM 5.2.0's own `/pair/device` page on the
+  reviewer's phone reading *"No pairing code provided."* — the device-code page
+  reads `?user_code=` from the URL and offers no manual entry. Our notes told
+  the reviewer to "enter the 8-character code if it is not prefilled", a control
+  that does not exist, and the Apple TV itself showed only the bare
+  `verification_uri` beside the code.
+- **Fix in the product, not just the notes:** build 55 shows
+  `verification_uri_complete` (the address with the code in it) on the pairing
+  screen with a "scan the QR code, or open this address" caption, so a typed URL
+  works without any field on the server side. The notes give the exact
+  `https://…/pair/device?user_code=XXXXXXXX` form and say outright that the code
+  must be part of the address.
+- **Guideline 2.1 ROM affirmation.** The same rejection asked for *"a written
+  affirmation that you have the appropriate rights or license to use the ROMs
+  provided and to allow use by Apple of those ROMs for testing purposes"*. A
+  blanket "all homebrew from RomM's demo library" was not enough: the notes and
+  the reply now carry the affirmation sentence verbatim and name one title whose
+  license is checkable upstream (µCity, GPL-3.0-or-later code, CC BY-SA 4.0
+  media, author-distributed ROM). Do not name a permission-only port such as
+  NES *Alter Ego* — its author states no licence could be attached — even though
+  it sits in the same library.

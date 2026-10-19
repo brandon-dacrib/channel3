@@ -4,6 +4,40 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 55: pairing address with the code on screen; App Review resubmission (October 19, 2026)
+
+Apple rejected 1.0 (52) on October 15, 2026 (submission
+`068ea28f-0d25-4125-9dea-95b65c3f07ec`, tvOS 27.0 Apple TV) on two points:
+Guideline 2.1 — a written affirmation of rights to the ROMs provided for review —
+and 2.1(a) — *"the website did not prompt the user to enter a character code and
+immediately returns a pairing error after completing the login process."*
+
+- **Diagnosis.** The attached `Screenshot-1015-105412.png` (retrieved with the
+  blob hook in `app-review-learnings.md` §1) is RomM's `/pair/device` page on
+  the reviewer's phone showing *"No pairing code provided."* RomM 5.2.0's
+  approval page reads the code only from `?user_code=` and has no input field;
+  the reviewer typed the bare path from our notes. The app's own pairing screen
+  showed the bare `verification_uri` next to the code, which reproduces the
+  same dead end for any user who types what they see. Verified against the live
+  review server: `POST /api/auth/device/init` returns
+  `verification_path=/pair/device` and
+  `verification_path_complete=/pair/device?user_code=…`; heartbeat 5.2.0.
+- **Fix.** `ServerConnectionView.pairingCode` now shows
+  `verificationURLComplete` (address with the code) under a "Scan the QR code,
+  or open this address on a phone or computer and sign in to RomM" caption,
+  accessibility identifier `channel3-pairing-url`. No server-side change; the
+  QR code was already the complete URL.
+- **Regression test.** `GameplayFullscreenUITests.testDevicePairingPresentsQRCodeAndShortCode`
+  now also asserts the on-screen address ends in `/pair/device?user_code=ABCD1234`.
+- **Reviewer material.** `APPLE-TESTING.md` and the submission pack §10 notes
+  give the exact `?user_code=` address form, state that the code must be part of
+  the address, carry the Guideline 2.1 affirmation sentence, and name µCity
+  (GBC, `ucity.gbc`, GPL-3.0-or-later code, CC BY-SA 4.0 media, ROM distributed
+  free by Antonio Niño Díaz) as the test title. `app-review-learnings.md` §8
+  records the finding.
+- **Verification.** VERIFICATION_PLACEHOLDER
+- **Upload.** UPLOAD_PLACEHOLDER
+
 ## Build 54: build 53 would not open on a real Apple TV — scene life cycle adopted (October 19, 2026)
 
 The maintainer reported that build 53 no longer opens on the Apple TV 4K

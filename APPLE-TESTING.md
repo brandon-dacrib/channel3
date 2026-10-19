@@ -45,10 +45,13 @@ Pairing steps
    required.) The screen reports the server as connected.
 2. Under "Apple TV pairing", choose "Start Pairing". The Apple TV shows an
    8-character pairing code, a QR code, and a 10-minute countdown.
-3. On a phone or computer, either scan the QR code or open
-   https://channel3-review.longhair-tet.ts.net/pair/device
-   Sign in with the username and password above. Enter the 8-character code
-   if it is not already filled in, and choose Approve.
+3. On a phone or computer, EITHER scan the QR code with the camera, OR type
+   the address exactly as the Apple TV shows it under the code:
+   https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX
+   (XXXXXXXX is the 8-character code on the TV). THE CODE MUST BE PART OF THE
+   ADDRESS: RomM's approval page has no field to type it, and opening
+   /pair/device without it shows "No pairing code provided." Sign in with the
+   username and password above, then choose Approve.
 4. Within a few seconds the Apple TV changes to "Paired and ready". No
    password is ever typed on the Apple TV; only a scoped device token is
    stored there.
@@ -56,9 +59,15 @@ Pairing steps
    title, and select Play. Press Start on the controller at the game's title
    screen; the Siri Remote navigates the library and the pause menu only.
 
-Every title on the review server is public-domain or licensed homebrew,
-copied from the RomM project's own public demo library. Provenance evidence
-is available on request. If the code expires, choose "New Code" on the Apple
+ROM FILES AND RIGHTS (Guideline 2.1): no ROM file is bundled with the app;
+the game files used for review are hosted on the review server above. We
+affirm that we have the appropriate rights and licenses to use the ROM files
+provided on that server and to allow Apple to use them for testing purposes.
+Suggested test title: µCity (Game Boy Color, file ucity.gbc) by Antonio Niño
+Díaz — code GPL-3.0-or-later, graphics and music CC BY-SA 4.0, ROM distributed
+free by the author at https://github.com/AntonioND/ucity. Every other title is
+public-domain or freely licensed homebrew copied from the RomM project's own
+public demo library (https://demo.romm.app); none is a commercial game. If the code expires, choose "New Code" on the Apple
 TV and approve again. If any part of this setup is unavailable, please
 contact us and we will restore it immediately.
 ```
@@ -100,9 +109,16 @@ or `Aardvark` on Atari 2600.
 - **Pairing codes last 10 minutes** and the Apple TV polls for approval every
   5 seconds. "Cancel" on the Apple TV discards the code; "Disconnect Device"
   after pairing removes the stored token so pairing can be demonstrated again.
-- **The approval page prefills the code when reached by QR.** The QR encodes
+- **The approval page takes the code from the URL only.** The QR encodes
   `https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX`.
-  The typed-URL route lands on the same page without the code filled in.
+  RomM 5.2.0's page has **no field to type a code**: opened as bare
+  `/pair/device` it shows *"No pairing code provided."* after sign-in, which
+  is exactly what Apple's October 15 screenshot showed and why 1.0 (52) was
+  rejected. Build 55 prints the complete address beside the QR code, and the
+  instructions above spell out the `?user_code=` form.
+- **Rejected 2026-10-15 (1.0 (52)), Guideline 2.1 and 2.1(a).** Two asks: a
+  written affirmation of ROM rights, and the pairing error above. The notes
+  now carry the affirmation and name µCity as the test title.
 - **The address is public over the internet** (Tailscale Funnel), so the tester
   needs no VPN and no network on our side. The certificate is publicly trusted.
 - **Do not tear the server down while a review is open**, including a rejection

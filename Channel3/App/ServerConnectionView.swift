@@ -260,11 +260,19 @@ struct ServerConnectionView: View {
                         .font(.system(size: 84, weight: .bold, design: .monospaced))
                         .tracking(8)
                         .accessibilityIdentifier("channel3-pairing-code")
-                    Text(authorization.verificationURL.absoluteString)
-                        .font(.title3)
+                    // RomM's approval page reads the code from the URL only; it
+                    // has no field to type one into, so the address shown must
+                    // already carry it (App Review, October 15, 2026).
+                    Text("Scan the QR code, or open this address on a phone or computer and sign in to RomM:")
+                        .font(.headline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(authorization.verificationURLComplete.absoluteString)
+                        .font(.title3.monospaced())
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("channel3-pairing-url")
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let seconds = max(0, Int(expiresAt.timeIntervalSince(context.date)))
                         Label(

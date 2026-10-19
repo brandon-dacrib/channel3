@@ -143,6 +143,11 @@ final class GameplayFullscreenUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["channel3-pairing-code"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["channel3-pairing-code"].label, "ABCD1234")
+        // RomM's /pair/device page has no code field: the on-screen address must
+        // carry the code itself, or a typed URL ends in "No pairing code provided."
+        let pairingURL = app.staticTexts["channel3-pairing-url"]
+        XCTAssertTrue(pairingURL.waitForExistence(timeout: 5))
+        XCTAssertTrue(pairingURL.label.hasSuffix("/pair/device?user_code=ABCD1234"), pairingURL.label)
 
         // The code replaces the form on its own screen, and Cancel takes
         // focus. Before 1.1, Start Pairing vanishing under the remote sent

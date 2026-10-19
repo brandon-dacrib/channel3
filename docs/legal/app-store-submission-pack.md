@@ -446,33 +446,33 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (as entered in App Store Connect, September 25, 2026)
+## 10. App Review notes (as entered in App Store Connect, October 19, 2026)
 
-Rewritten for the resubmission after the September 21 rejection, and revised again
-the same evening (while 1.0 (52) was already "Waiting for Review" — App Store
-Connect keeps the notes editable in that state) so the opening states outright
-what a tester needs: a physical Apple TV, a paired game controller to press
-Start, and that the bar in Apple's screenshot was the game's own title screen.
-The controller requirement leads, because the reviewer's screenshot (`Screenshot-0922-142619.png`,
-retrieved September 25) shows NES *Elite*'s title screen with the game's own bar —
-the download had finished and the core was running; the review environment listed
-no game controller, and the Siri Remote cannot press Start. The password itself is
-no longer repeated in the notes: the Sign-In Information fields carry it, and the
-notes point there. Review Guideline 2.4.3 lets a tvOS app require a game controller only
-if the metadata says so, which is why the description's WHAT YOU NEED list now
-reads "A game controller (MFi, PlayStation or Xbox) — required to play" (entered
-September 25, 2026); there is no tvOS Info.plist declaration for it (see
-`current-status.md`). The maintained copy of the pairing text is
-[`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both together. Character
-count: 3971 of 4,000.
+Rewritten for the resubmission after the October 15 rejection of 1.0 (52). Apple's
+screenshot (`Screenshot-1015-105412.png`, retrieved October 19) shows RomM's own
+approval page on the reviewer's phone reading *"No pairing code provided."*: they had
+typed `/pair/device` without the `?user_code=` parameter, and RomM 5.2.0's page has no
+field for a code — the September notes' "enter the 8-character code if it is not
+prefilled" described a control that does not exist. The notes now give the exact
+address form with the code in it, and build 55 prints that complete address on the
+Apple TV beside the QR code. The same rejection asked for a written affirmation of ROM
+rights (Guideline 2.1); the ROM FILES AND RIGHTS section carries it and names a
+specific verifiable title, µCity (GPL-3.0-or-later, CC BY-SA 4.0 media, ROM distributed
+free by its author), rather than relying on the demo library's blanket description.
+The controller requirement still leads (September 21 rejection). The password is not
+repeated in the notes; the Sign-In Information fields carry it. The maintained copy of
+the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both
+together. Character count: 3967 of 4,000. The September 25 text is in git history
+(`3295bcc`).
 
 ```text
 PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
 1. A physical Apple TV (tvOS 18 or later).
-2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. THE APPLE TV (SIRI) REMOTE WILL NOT SUFFICE: it browses the library and pauses or exits a game, but it CANNOT press Start.
+2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. THE APPLE TV (SIRI) REMOTE WILL NOT SUFFICE: it browses the library and pauses or exits a game, but it CANNOT press Start. Every game waits at its title screen until Start is pressed on the controller; that is not a loading bar.
 3. A phone or computer with a web browser, to approve the pairing code (step 3 below).
 
-ABOUT THE 1.0 (44) SCREENSHOT: the bar in it was NOT a loading bar. It is part of the game: Elite's own NES title screen, which waits for the player to press Start. The download had already finished and the game was running normally; nothing was stuck. With a controller paired, press Start on the controller and the game begins. The app now shows "Connect a game controller to play" on screen while none is connected.
+ROM FILES AND RIGHTS (Guideline 2.1)
+No ROM file is bundled with the app. The game files used for review are hosted on our review server below. We affirm that we have the appropriate rights and licenses to use the ROM files provided on that server and to allow Apple to use them for testing purposes. Suggested test title: µCity (Game Boy Color, file ucity.gbc) by Antonio Niño Díaz, code licensed GPL-3.0-or-later, graphics and music CC BY-SA 4.0, ROM distributed free by the author at https://github.com/AntonioND/ucity. Every other title is public-domain or freely licensed homebrew from the RomM project's own public demo library (https://demo.romm.app). None is a commercial game.
 
 HOW TO SIGN IN
 There is no in-app username/password: the Apple TV shows a device code and you approve it in a web browser. A review server is running for you:
@@ -482,27 +482,26 @@ Username: appreview
 Password: see the Sign-In Information fields
 
 1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
-2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, and a 10-minute countdown.
-3. On the phone or computer, scan the QR code or open https://channel3-review.longhair-tet.ts.net/pair/device. Sign in as appreview with that password, enter the 8-character code if it is not prefilled, and choose Approve.
-4. Within a few seconds the Apple TV shows "Paired and ready"; only a scoped device token is stored there.
-5. With the controller connected, browse by platform, pick a title, and select Play. Small NES, Game Boy or Atari 2600 titles load in seconds. Every game then waits at its title screen: press Start on the controller.
+2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, the full approval address, and a 10-minute countdown.
+3. On the phone or computer, EITHER scan the QR code with the camera, OR type the address exactly as shown under the code on the TV:
+https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX
+(replace XXXXXXXX with the 8-character code on the TV). THE CODE MUST BE PART OF THE ADDRESS: RomM's approval page has no field to type it, and opening /pair/device without it shows "No pairing code provided." Sign in as appreview with the password, then choose Approve.
+4. Within a few seconds the Apple TV shows "Paired and ready".
+5. With the controller connected, browse by platform (Game Boy Color > µCity, or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
 
-If the code expires, choose "New Code" and approve again. If a download pauses, the bar says "Waiting for the server…" and resumes on its own. Every title on the server is public-domain or licensed homebrew from the RomM project's public demo library. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve again. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
-Channel 3 is a client for RomM 5, a self-hosted open-source game library manager. The user runs their own RomM server; Channel 3 pairs with it and plays supported titles with a controller.
-
-WHAT IT DOES NOT CONTAIN
-No games, ROMs, BIOS or firmware images, decryption keys, or public game catalog. No store, discovery feed, recommendations, or links to any content source. The app cannot reach any library but the one on the server the user authenticates to; the developer has no access to any user's server or content.
+A client for RomM 5, a self-hosted open-source game library manager. The user runs their own server; Channel 3 pairs with it and plays supported titles with a controller. It contains no games, ROMs, BIOS/firmware, keys, catalog, store, feed, or links to any content source, and reaches only the server the user authenticates to.
 
 EXECUTABLE CODE (Guideline 2.5.2)
-Every emulator core is compiled from pinned open source and embedded in this signed binary as a separate framework. The app never downloads, installs, or executes code obtained at runtime; no downloader, updater, writable executable location, or JIT entitlement.
+Every emulator core is compiled from pinned open source and embedded in this signed binary as a framework. Nothing executable is downloaded or installed at runtime; no updater or JIT entitlement.
 
 EMULATOR RULES (Guideline 4.7)
-The app downloads game files only from the private server the reviewing user has authenticated to. There is no catalog to index and no third-party software is offered.
+Game files come only from the user's own authenticated server; no catalog, no third-party software offered.
 
 PRIVACY
-Anonymous usage analytics (Aptabase) are OFF by default and can be enabled at Settings > Privacy; disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created; pairing credentials stay in the device Keychain and can be cleared in Settings. Licenses, notices and the privacy policy are in the app under Privacy & Legal.
+Anonymous analytics (Aptabase) are OFF by default (Settings > Privacy); disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created; pairing credentials stay in the device Keychain. Licenses and notices are in the app under Privacy & Legal.
 
 BUSINESS MODEL
 Paid up front; no in-app purchases or subscriptions. Channel 3 is AGPL-3.0-only.

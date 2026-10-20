@@ -53,9 +53,13 @@ immediately returns a pairing error after completing the login process."*
   the export options that omits `testFlightInternalTestingOnly`
   (`.build/ExportOptions-AppStore.plist`, so the build is eligible for the
   version's Add Build picker): `Upload succeeded`, `EXPORT SUCCEEDED`, no
-  warnings in the export log, October 19, 2026, 19:56 EDT. Next: swap build 52
-  for 55 on the version page, Save, Update Review, reply to App Review with the
-  affirmation and the pairing explanation, Resubmit.
+  warnings in the export log, October 19, 2026, 19:56 EDT. Build 55 reached "Ready to
+  Submit" at 19:57 EDT. **Resubmitted October 20, 2026, 4:24 PM EDT** on the
+  same submission (`068ea28f-…`): build 52 removed from the version, 55 added,
+  Save, Update Review, the reply posted to App Review (affirmation sentence,
+  µCity as the test title, the `?user_code=` explanation), then Resubmit. The
+  submission reads "Waiting for Review" with 1.0 (55). The review server stays
+  up and the `appreview` account untouched until Apple finishes.
 
 ## Build 54: build 53 would not open on a real Apple TV — scene life cycle adopted (October 19, 2026)
 

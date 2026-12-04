@@ -446,10 +446,9 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (draft for the resubmission after the November 2, 2026 rejection)
+## 10. App Review notes (as entered in App Store Connect, December 3, 2026)
 
-**Not yet entered in App Store Connect** — the notes there are still the October 19
-text. Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
+Entered and saved on the version page on December 3, 2026 (not yet resubmitted). Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
 message when inputting the server information"*); the screenshot
 (`Screenshot-1102-092351.png`, retrieved December 3) shows the Server field reading
 `channel3-review.longhair-tet.ts.netst` — the address plus two stray letters — and the
@@ -462,7 +461,7 @@ form and the ROM-rights affirmation stay (October 15 rejection), and the passwor
 not repeated; the Sign-In Information fields carry it. The reply that goes with these
 notes is drafted in [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
 The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
-change both together. Character count: 3990 of 4,000. The October 19 text is in git
+change both together. Character count: 3989 of 4,000. The October 19 text is in git
 history (`6cce701`).
 
 ```text

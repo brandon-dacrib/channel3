@@ -1,9 +1,11 @@
 # Draft reply to App Review — November 2, 2026 rejection of 1.0 (55)
 
-**Status: DRAFT, not sent.** Written December 3, 2026. Nothing in App Store
-Connect has been changed: the reply below has not been posted, the review notes
-have not been replaced, and the submission (`068ea28f-0d25-4125-9dea-95b65c3f07ec`)
-still reads "Unresolved Issues" with build 55 attached.
+**Status: DRAFT, not sent.** Written December 3, 2026. Staged in App Store Connect
+the same evening: the review notes were replaced with the submission pack §10 text
+and build 56 was attached and saved (the version reads "Prepare for Submission").
+Still to do by hand: press **Update Review** on the version page, post the reply
+below on the submission (`068ea28f-0d25-4125-9dea-95b65c3f07ec`), then **Resubmit
+to App Review**.
 
 ## What Apple said
 
@@ -22,15 +24,11 @@ TV remote.
 
 ## Before sending
 
-1. Paste the updated notes from
-   [`app-store-submission-pack.md`](app-store-submission-pack.md) §10 into App
-   Review Information (click the field, select all, type or paste; verify after
-   reload — `../app-review-learnings.md` §5).
-2. Decide the build. The reply's last paragraph assumes **1.0 (56)** is attached
-   (the RomM 5.4 save-sync fix). If the submission stays on 1.0 (55), delete
-   that paragraph. Swapping builds follows the usual order: remove 55, add 56,
-   Save, **Update Review**, post the reply, Resubmit.
-3. Confirm `https://review.channel3.games/api/heartbeat` answers on the day.
+1. Pair a real Apple TV through `review.channel3.games` once; that path has only
+   been tested at API level.
+2. Confirm `https://review.channel3.games/api/heartbeat` answers on the day.
+3. Press **Update Review** on the version page, post the reply, then Resubmit
+   (`../app-review-learnings.md` §5).
 
 ## Reply text
 

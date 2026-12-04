@@ -27,9 +27,13 @@ the connection or pairing screens. Archived from commit `df71eb8`.
   After acceptance the same archive exported with `.build/ExportOptions-AppStore.plist`
   (no `testFlightInternalTestingOnly`, so the build can be attached to the App Store
   version): `Upload succeeded`, `EXPORT SUCCEEDED`, no warnings or errors in the export
-  log, December 3, 2026, 20:59 EST. **Not attached to the submission:** App Store
-  Connect is unchanged, the version still carries the rejected build 55, and the reply
-  to App Review is a draft.
+  log, December 3, 2026, 20:59 EST. **App Store Connect, December 3 (draft state only):** the
+  App Review notes were replaced with the submission pack §10 text (3,989 characters,
+  confirmed after reload), build 55 was removed from the version and build 56 added,
+  and the version was saved; it now reads "Prepare for Submission". **Not done:**
+  "Update Review" was not pressed, the reply to App Review was not posted (it is
+  still the draft in `docs/legal/app-review-reply-2026-12-draft.md`), and nothing
+  was resubmitted.
 
 ## November 2 rejection of 1.0 (55): mistyped server address; `review.channel3.games` (December 3, 2026)
 
@@ -62,8 +66,7 @@ evening with "add https:// in front of the url") was also never recorded here.
   from the review day itself no longer exist.
 - **Reviewer material.** `APPLE-TESTING.md` and the submission pack §10 notes lead
   with the short address; the reply is drafted in
-  `docs/legal/app-review-reply-2026-12-draft.md`. **Nothing has been sent to Apple
-  and App Store Connect is unchanged.** `app-review-learnings.md` §9 records the
+  `docs/legal/app-review-reply-2026-12-draft.md`. **Nothing has been sent to Apple**; the notes and build were later staged in App Store Connect (see the build 56 entry above). `app-review-learnings.md` §9 records the
   findings.
 
 ## RomM 5.4.1 compatibility audit (December 3, 2026; shipped in build 56)

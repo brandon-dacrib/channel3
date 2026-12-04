@@ -436,7 +436,7 @@ absolute.
 the single largest unbuilt submission dependency after the legal gates.
 
 **Submitted September 16, 2026, ~9:30 PM EDT.** The review server exists:
-`channel3-review.longhair-tet.ts.net` (Tailscale Funnel, public TLS, RomM 5.2.0, 167
+`channel3-review.longhair-tet.ts.net` (Tailscale Funnel, public TLS, RomM 5.2.0 then, 5.4.1 since November 22, 2026; also reachable as `review.channel3.games` since December 3, 2026; 167
 public-domain/homebrew titles from RomM's own demo library, non-admin `appreview`
 account). Its sign-in went into the Sign-In Information fields, and the REVIEW ACCESS
 section of the notes carries the pairing steps and a note that the app is built for
@@ -446,24 +446,24 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (as entered in App Store Connect, October 19, 2026)
+## 10. App Review notes (draft for the resubmission after the November 2, 2026 rejection)
 
-Rewritten for the resubmission after the October 15 rejection of 1.0 (52). Apple's
-screenshot (`Screenshot-1015-105412.png`, retrieved October 19) shows RomM's own
-approval page on the reviewer's phone reading *"No pairing code provided."*: they had
-typed `/pair/device` without the `?user_code=` parameter, and RomM 5.2.0's page has no
-field for a code — the September notes' "enter the 8-character code if it is not
-prefilled" described a control that does not exist. The notes now give the exact
-address form with the code in it, and build 55 prints that complete address on the
-Apple TV beside the QR code. The same rejection asked for a written affirmation of ROM
-rights (Guideline 2.1); the ROM FILES AND RIGHTS section carries it and names a
-specific verifiable title, µCity (GPL-3.0-or-later, CC BY-SA 4.0 media, ROM distributed
-free by its author), rather than relying on the demo library's blanket description.
-The controller requirement still leads (September 21 rejection). The password is not
-repeated in the notes; the Sign-In Information fields carry it. The maintained copy of
-the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md); change both
-together. Character count: 3967 of 4,000. The September 25 text is in git history
-(`3295bcc`).
+**Not yet entered in App Store Connect** — the notes there are still the October 19
+text. Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
+message when inputting the server information"*); the screenshot
+(`Screenshot-1102-092351.png`, retrieved December 3) shows the Server field reading
+`channel3-review.longhair-tet.ts.netst` — the address plus two stray letters — and the
+app's correct "Could not find … Check the spelling" message. The notes now lead with
+the short address `review.channel3.games` (a Cloudflare Worker in front of the same
+server; `channel3-website/review-proxy`), keep the Tailscale name as a backup, and tell
+the reviewer what "Could not find" means. Everything else is the October 19 text: the
+controller requirement still leads (September 21 rejection), the `?user_code=` address
+form and the ROM-rights affirmation stay (October 15 rejection), and the password is
+not repeated; the Sign-In Information fields carry it. The reply that goes with these
+notes is drafted in [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
+The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
+change both together. Character count: 3990 of 4,000. The October 19 text is in git
+history (`6cce701`).
 
 ```text
 PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
@@ -475,17 +475,18 @@ ROM FILES AND RIGHTS (Guideline 2.1)
 No ROM file is bundled with the app. The game files used for review are hosted on our review server below. We affirm that we have the appropriate rights and licenses to use the ROM files provided on that server and to allow Apple to use them for testing purposes. Suggested test title: µCity (Game Boy Color, file ucity.gbc) by Antonio Niño Díaz, code licensed GPL-3.0-or-later, graphics and music CC BY-SA 4.0, ROM distributed free by the author at https://github.com/AntonioND/ucity. Every other title is public-domain or freely licensed homebrew from the RomM project's own public demo library (https://demo.romm.app). None is a commercial game.
 
 HOW TO SIGN IN
-There is no in-app username/password: the Apple TV shows a device code and you approve it in a web browser. A review server is running for you:
+There is no in-app username/password: the Apple TV shows a device code and you approve it in a web browser. Review server:
 
-Server address: channel3-review.longhair-tet.ts.net
+Server address: review.channel3.games
+(Backup, same server: channel3-review.longhair-tet.ts.net)
 Username: appreview
 Password: see the Sign-In Information fields
 
-1. Open Channel 3. On "Connect to your library", select the Server field, type channel3-review.longhair-tet.ts.net and choose "Test Connection". Do not use "Find Automatically"; it only searches the local network.
+1. Open Channel 3. On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". If it says "Could not find", check the spelling. Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, the full approval address, and a 10-minute countdown.
 3. On the phone or computer, EITHER scan the QR code with the camera, OR type the address exactly as shown under the code on the TV:
-https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX
-(replace XXXXXXXX with the 8-character code on the TV). THE CODE MUST BE PART OF THE ADDRESS: RomM's approval page has no field to type it, and opening /pair/device without it shows "No pairing code provided." Sign in as appreview with the password, then choose Approve.
+https://review.channel3.games/pair/device?user_code=XXXXXXXX
+(XXXXXXXX = the code on the TV). THE CODE MUST BE PART OF THE ADDRESS: RomM's approval page has no field to type it, and opening /pair/device without it shows "No pairing code provided." Sign in as appreview with the password, then choose Approve.
 4. Within a few seconds the Apple TV shows "Paired and ready".
 5. With the controller connected, browse by platform (Game Boy Color > µCity, or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
 

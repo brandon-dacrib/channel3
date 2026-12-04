@@ -4,6 +4,41 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## November 2 rejection of 1.0 (55): mistyped server address; `review.channel3.games` (December 3, 2026)
+
+Apple rejected 1.0 (55) on November 2, 2026 (submission
+`068ea28f-0d25-4125-9dea-95b65c3f07ec`, tvOS 26.6.1, Guideline 2.1(a)): *"We were
+unable to access the app because as we got an error message when inputting the
+server information."* It went unnoticed until December 3. An earlier rejection of
+1.0 (52) on September 29 (*"did not connect to the demo server"*, answered the same
+evening with "add https:// in front of the url") was also never recorded here.
+
+- **Diagnosis.** `Screenshot-1102-092351.png` shows the Server field reading
+  `channel3-review.longhair-tet.ts.netst` and the app's "Could not find … Check the
+  spelling" message: the address was mistyped by two letters. No app defect.
+- **Short address.** `https://review.channel3.games` now fronts the review server:
+  a Cloudflare Worker (`channel3-review-proxy`, source in the website repository,
+  commit `41eed43`, deployed December 3). The Tailscale address still works.
+- **Verification (December 3, both addresses, RomM 5.4.1).** Heartbeat identical
+  through the proxy; `http://` and `:8080` redirect to HTTPS; certificate valid to
+  February 11, 2027. API-level pairing as the app performs it: device init (201),
+  approval as `appreview`, device token with all 11 requested permissions, platform
+  list (13), µCity detail and full download (131,072 bytes), Range request (206).
+  Separately, on the Tailscale address: 85 heartbeats over nine minutes all 200,
+  `appreview` login, 167 titles matching `APPLE-TESTING.md`. **Not verified:** the
+  Approve button in a browser, a real Apple TV pairing through the short address,
+  and the proxy from a second network (the Mac's resolver had cached the name as
+  missing, so the checks pinned Cloudflare's address).
+- **Server reliability found on the way.** The review cluster's single Funnel proxy
+  was dark for up to five hours on November 12 and RomM for up to fourteen hours on
+  November 14; the proxy's node also rebooted on the evening of November 2. Logs
+  from the review day itself no longer exist.
+- **Reviewer material.** `APPLE-TESTING.md` and the submission pack §10 notes lead
+  with the short address; the reply is drafted in
+  `docs/legal/app-review-reply-2026-12-draft.md`. **Nothing has been sent to Apple
+  and App Store Connect is unchanged.** `app-review-learnings.md` §9 records the
+  findings.
+
 ## RomM 5.4.1 compatibility audit (December 3, 2026; branch `fix/romm-5-4-compat`, not yet in a build)
 
 The App Review server moved from RomM 5.2.0 to **5.4.1**. Every endpoint the

@@ -133,3 +133,29 @@ the network side is in [`networking-learnings.md`](networking-learnings.md).
   media, author-distributed ROM). Do not name a permission-only port such as
   NES *Alter Ego* — its author states no licence could be attached — even though
   it sits in the same library.
+
+## 9. A hostname typed on a TV remote will be mistyped (November 2, 2026 rejection of 1.0 (55))
+
+- The rejection said *"we got an error message when inputting the server
+  information"*. The screenshot (§1 procedure, retrieved December 3) showed the
+  Server field reading `channel3-review.longhair-tet.ts.netst` — the right
+  address plus two stray letters — and the app's correct *"Could not find … Check
+  the spelling"* message. Nothing was broken; a 36-character address entered
+  with the Siri Remote is simply a step a reviewer can fail. The September 29
+  rejection (*"did not connect to the demo server"*, never recorded in this
+  repository at the time) was also about entering the address.
+- **Give reviewers the shortest address you can.** `review.channel3.games` is a
+  Cloudflare Worker (`channel3-website/review-proxy`) in front of the Funnel
+  address. RomM returns relative pairing paths and the app joins them to the
+  origin that was typed, so the proxy needs no rewriting and the TV shows the
+  short name in the approval address. Keep the long name working as a backup
+  and say so in the notes.
+- **A rejection can sit unanswered without anyone noticing.** This one waited a
+  month: the review mail goes to an address no tool here reads, and the
+  repository's last record said "Waiting for Review". Check the submission page
+  itself, and record every rejection in `current-status.md` the day it arrives.
+- **A review server changes under you.** It was upgraded from RomM 5.2.0 to 5.4.1
+  on November 22 with no compatibility check, and its single Funnel proxy and
+  probe-less RomM pod had multi-hour outages on November 12 and 14. Re-run the
+  API-level pairing check (init, approve, token, list, download) before every
+  resubmission, against the address the notes give.

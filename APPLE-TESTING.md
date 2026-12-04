@@ -31,23 +31,25 @@ username/password. Pairing is a device-code flow: the Apple TV shows a code,
 and you approve it from any phone or computer browser after signing in to the
 review server. A dedicated review server is running for you:
 
-Server address:  channel3-review.longhair-tet.ts.net
-                 (https://channel3-review.longhair-tet.ts.net)
+Server address:  review.channel3.games
+                 (https://review.channel3.games)
+                 Backup, same server: channel3-review.longhair-tet.ts.net
 Username:        appreview
 Password:        (see the reviewer-password key in the romm-review-secrets
                   Kubernetes Secret; never committed to this repository)
 
 Pairing steps
 1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen,
-   select the Server field and type:  channel3-review.longhair-tet.ts.net
-   then choose "Test Connection". ("Find Automatically" only searches the
+   select the Server field and type:  review.channel3.games
+   then choose "Test Connection". If it reports "Could not find", check the
+   spelling: nothing follows ".games". ("Find Automatically" only searches the
    local network and will not find this server; typing the address is
    required.) The screen reports the server as connected.
 2. Under "Apple TV pairing", choose "Start Pairing". The Apple TV shows an
    8-character pairing code, a QR code, and a 10-minute countdown.
 3. On a phone or computer, EITHER scan the QR code with the camera, OR type
    the address exactly as the Apple TV shows it under the code:
-   https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX
+   https://review.channel3.games/pair/device?user_code=XXXXXXXX
    (XXXXXXXX is the 8-character code on the TV). THE CODE MUST BE PART OF THE
    ADDRESS: RomM's approval page has no field to type it, and opening
    /pair/device without it shows "No pairing code provided." Sign in with the
@@ -110,8 +112,8 @@ or `Aardvark` on Atari 2600.
   5 seconds. "Cancel" on the Apple TV discards the code; "Disconnect Device"
   after pairing removes the stored token so pairing can be demonstrated again.
 - **The approval page takes the code from the URL only.** The QR encodes
-  `https://channel3-review.longhair-tet.ts.net/pair/device?user_code=XXXXXXXX`.
-  RomM 5.2.0's page has **no field to type a code**: opened as bare
+  `https://review.channel3.games/pair/device?user_code=XXXXXXXX`.
+  RomM's page (5.2.0 and 5.4.1 alike) has **no field to type a code**: opened as bare
   `/pair/device` it shows *"No pairing code provided."* after sign-in, which
   is exactly what Apple's October 15 screenshot showed and why 1.0 (52) was
   rejected. Build 55 prints the complete address beside the QR code, and the
@@ -119,9 +121,23 @@ or `Aardvark` on Atari 2600.
 - **Rejected 2026-10-15 (1.0 (52)), Guideline 2.1 and 2.1(a).** Two asks: a
   written affirmation of ROM rights, and the pairing error above. The notes
   now carry the affirmation and name µCity as the test title.
-- **The address is public over the internet** (Tailscale Funnel), so the tester
-  needs no VPN and no network on our side. The certificate is publicly trusted.
-- **Do not tear the server down while a review is open**, including a rejection
+- **Two public addresses, one server.** `review.channel3.games` is a Cloudflare
+  Worker (`channel3-website/review-proxy`, deployed December 3, 2026) that
+  forwards to the Tailscale Funnel address `channel3-review.longhair-tet.ts.net`,
+  which still works on its own. The tester needs no VPN; both certificates are
+  publicly trusted. RomM returns relative pairing paths and the app joins them to
+  whatever address was typed, so the Apple TV and the QR code show the short
+  name when the short name was entered.
+- **Rejected 2026-11-02 (1.0 (55)), Guideline 2.1(a).** Apple's screenshot shows
+  the Server field reading `channel3-review.longhair-tet.ts.netst` (two stray
+  letters) and the app's correct "Could not find … Check the spelling" message.
+  The short address exists so a reviewer has 21 characters to type instead of 36.
+- **Verified 2026-12-03 (API level, RomM 5.4.1, both addresses):** heartbeat,
+  `appreview` sign-in, device-code init, approval, device token with all 11
+  requested permissions, library listing, and a complete µCity download with a
+  resumed (Range) request. Not verified: the Approve button in a browser, and
+  an Apple TV pairing through the short address.
+- **Do not tear the server or the `channel3-review-proxy` Worker down while a review is open**, including a rejection
   awaiting our reply. Apple often re-tests days later. Stand-up, rebuild and
   tear-down procedures are in
   `my-infra/talos-clusters/dacrib0/apps/channel3-review/romm/README.md`; a

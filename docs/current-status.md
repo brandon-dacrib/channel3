@@ -4,6 +4,33 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 56 archived and uploaded to App Store Connect (December 3, 2026)
+
+Build 56 carries the RomM 5.4 save-sync fix below (commit `ed8dbac`) and no change to
+the connection or pairing screens. Archived from commit `df71eb8`.
+
+- **Verification.** Built from the detached worktree (`Scripts/make-release-worktree.sh
+  df71eb8`: SUBMODULES-IDENTICAL, 27 entries, worktree clean). `swift test`: XCTest 90
+  tests, 0 failures (7 in `RomMServerCompatibilityTests`); Swift Testing 105 tests, all
+  passed. tvOS 27.0 simulator (24J360, matching the tvOS 27.0 SDK), Apple TV 4K (3rd
+  generation), signed build: `Channel3Tests` 105 tests, 2 skipped (no RomM
+  credentials), 0 failures; `GameplayFullscreenUITests` 7 tests, 1 skipped, 0 failures.
+  `Scripts/test-core-dsym-pipeline.sh` passed; `verify-core-dsyms.sh --artifacts`
+  verified 25 matching core dSYMs; `verify-core-dsyms.sh --archive` verified 25 core
+  dSYMs plus the app dSYM; `archive-inventory.py` exited 0 and the inventory was saved
+  beside the archive. **Not verified:** nothing was run on a real Apple TV; the
+  server-ROM tests that need RomM credentials were skipped; the other UI test classes
+  were not run; the new `delete` handling in `reconcileBatterySave` has no test of its
+  own (compile-checked, decode covered by the package tests).
+- **Upload.** The first export (20:54 EST) failed with `PLA Update available`: the
+  Account Holder had to accept an updated Apple Developer Program License Agreement.
+  After acceptance the same archive exported with `.build/ExportOptions-AppStore.plist`
+  (no `testFlightInternalTestingOnly`, so the build can be attached to the App Store
+  version): `Upload succeeded`, `EXPORT SUCCEEDED`, no warnings or errors in the export
+  log, December 3, 2026, 20:59 EST. **Not attached to the submission:** App Store
+  Connect is unchanged, the version still carries the rejected build 55, and the reply
+  to App Review is a draft.
+
 ## November 2 rejection of 1.0 (55): mistyped server address; `review.channel3.games` (December 3, 2026)
 
 Apple rejected 1.0 (55) on November 2, 2026 (submission
@@ -39,7 +66,7 @@ evening with "add https:// in front of the url") was also never recorded here.
   and App Store Connect is unchanged.** `app-review-learnings.md` §9 records the
   findings.
 
-## RomM 5.4.1 compatibility audit (December 3, 2026; branch `fix/romm-5-4-compat`, not yet in a build)
+## RomM 5.4.1 compatibility audit (December 3, 2026; shipped in build 56)
 
 The App Review server moved from RomM 5.2.0 to **5.4.1**. Every endpoint the
 app uses was re-checked against the live review server and against the upstream

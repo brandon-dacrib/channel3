@@ -214,7 +214,7 @@ homebrew and public-domain titles only.
 | Status | Up since 2026-09-16, library loaded (167 homebrew titles, 13 platforms) |
 | Server URL | `https://channel3-review.longhair-tet.ts.net` |
 | Reviewer username | `appreview` |
-| RomM version | 5.2.0 |
+| RomM version | 5.4.1 (5.2.0 until the server was upgraded) |
 
 The reviewer password is **not** stored in this repository. The authoritative
 copy is the `reviewer-password` key in the `romm-review-secrets` Kubernetes

@@ -440,6 +440,25 @@ public struct RomMGame: Identifiable, Equatable, Hashable, Sendable, Decodable {
             case nowPlaying = "now_playing"
             case hidden, rating, difficulty, completion, status
         }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            favorite = try container.decodeIfPresent(Bool.self, forKey: .favorite)
+            lastPlayed = try container.decodeIfPresent(String.self, forKey: .lastPlayed)
+            backlogged = try container.decodeIfPresent(Bool.self, forKey: .backlogged)
+            nowPlaying = try container.decodeIfPresent(Bool.self, forKey: .nowPlaying)
+            hidden = try container.decodeIfPresent(Bool.self, forKey: .hidden)
+            rating = try container.decodeIfPresent(Int.self, forKey: .rating)
+            difficulty = try container.decodeIfPresent(Int.self, forKey: .difficulty)
+            completion = try container.decodeIfPresent(Int.self, forKey: .completion)
+            // RomM's status list is a server-side enum that a later 5.x may
+            // extend. A status this build cannot name reads as "no status":
+            // one unfamiliar word in one game's user data must not fail the
+            // whole library page it arrived in.
+            status = (try? container.decodeIfPresent(String.self, forKey: .status))
+                .flatMap { $0 }
+                .flatMap(RomMGameStatus.init(rawValue:))
+        }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -856,7 +875,29 @@ public struct RomMClientSaveState: Equatable, Sendable, Codable {
 }
 
 public struct RomMSyncOperation: Equatable, Sendable, Decodable {
-    public enum Action: String, Decodable, Sendable { case upload, download, conflict, noOp = "no_op" }
+    /// What RomM asks the device to do with one save during `/sync/negotiate`.
+    ///
+    /// The set is not closed: RomM 5.4 added `delete` to a response that had
+    /// carried four actions since 5.0, and a strict enum turned that one new
+    /// word into a decode failure for the whole negotiation — every save on
+    /// the device stopped syncing because of one slot. An action this build
+    /// does not know therefore decodes as ``unsupported`` and is skipped on
+    /// its own, leaving the rest of the plan usable.
+    public enum Action: String, Decodable, Sendable {
+        case upload, download, conflict
+        case noOp = "no_op"
+        /// RomM 5.4+: the slot this device still holds was emptied on the
+        /// server (the save was deleted there after the device last wrote it).
+        /// There is no server save to fetch; `save_id` is null.
+        case delete
+        /// An action added by a RomM release newer than this build.
+        case unsupported
+
+        public init(from decoder: any Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Action(rawValue: raw) ?? .unsupported
+        }
+    }
     public let action: Action
     public let romID: Int
     public let saveID: Int?

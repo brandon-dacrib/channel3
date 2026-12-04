@@ -1494,6 +1494,23 @@ final class ServerConnectionCoordinator: ObservableObject {
                             )
                             if isCurrent { resolvedData = remote; fromRemote = true }
                         }
+                    case .delete:
+                        // RomM 5.4+: the save was deleted on the server after
+                        // this device last wrote it, and RomM only says so when
+                        // the local bytes are a version it already held. Honour
+                        // the deletion — offering the copy back would undo it on
+                        // the next sync — but keep the bytes as a backup beside
+                        // the staging file rather than destroying them.
+                        if let operationData {
+                            try Self.preserveConflictBackup(operationData, stagingURL: operationURL)
+                            try FileManager.default.removeItem(at: operationURL)
+                        }
+                        if isCurrent { resolvedData = nil }
+                    case .unsupported:
+                        // An action from a RomM newer than this build. Leave
+                        // the local save exactly as it is and report the
+                        // operation as not done.
+                        throw RomMAPIError.invalidPayload
                     }
                     if operation.action != .noOp { completed += 1 }
                 } catch {

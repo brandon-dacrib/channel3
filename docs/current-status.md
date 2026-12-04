@@ -1,8 +1,70 @@
 # Current implementation status
 
-**Updated:** October 19, 2026
+**Updated:** December 3, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## RomM 5.4.1 compatibility audit (December 3, 2026; branch `fix/romm-5-4-compat`, not yet in a build)
+
+The App Review server moved from RomM 5.2.0 to **5.4.1**. Every endpoint the
+app uses was re-checked against the live review server and against the upstream
+5.2.0 → 5.4.1 diff (tags 5.3.0, 5.3.1, 5.4.0, 5.4.1; there were no 5.2.x
+patches).
+
+**One real incompatibility, fixed.** RomM 5.4 added a fifth action, `delete`,
+to `POST /api/sync/negotiate` ("the slot the client still holds was emptied
+here": the save was deleted on the server after the device last wrote it).
+`RomMSyncOperation.Action` was a closed four-case enum, so one `delete`
+operation failed the decode of the whole negotiation. Because the device offers
+every local autosave on every negotiation, one save deleted in RomM's web UI
+stopped battery-save sync for **every** game on that Apple TV until the local
+file went away. Now:
+
+- `Action` gained `delete` and an `unsupported` fallback; an action this build
+  does not know costs that one operation, never the plan.
+- `reconcileBatterySave` honours `delete`: the local bytes are written to a
+  `conflict-<timestamp>` backup beside the staging file and the staging file is
+  removed, so the deletion does not undo itself on the next sync and nothing is
+  destroyed. `unsupported` leaves the local save untouched and reports the
+  operation as failed.
+- `rom_user.status` decodes leniently: a status a later RomM adds reads as "no
+  status" for that game instead of failing the library page it arrived in.
+
+**Everything else works unchanged on 5.4.1** — heartbeat (the gate is "major is
+5"; 5.2 capabilities stay on), device authorization (`verification_path` and
+`verification_path_complete` are unchanged, `/pair/device?user_code=` still
+serves), platforms, collections, ROM listing/search/filters/sorts, `/roms/{id}`,
+`/roms/random`, ROM file download with `Range` (206, `Content-Range`, 416 past
+the end), covers and scraped media, platform icons, saves and states listing,
+save download. Additive changes the decoders already tolerate: `rom_id_index`
+in the ROM page envelope, `rom_user.pinned_media`, the physical-game keys
+(`is_physical`, `has_file_on_disk`, `upc`), new heartbeat sections, `labels` /
+`is_favorite` on saves, and `download_path` gaining a `&name=` query item.
+
+Behaviour worth knowing, no change made:
+
+- **Physical games (5.3)** are ROM rows with no file. They list like any other
+  game and their Play button is disabled (`launchFile == nil`). RomM's new
+  `physical=false` filter would hide them; not adopted here.
+- **Save/state uploads (5.4)** reject an `emulator` over 50 characters or one
+  that is not a plain folder name, and file names over 255 bytes. The app sends
+  the bundled core's raw name and `<core>-romm-<id>.srm`, both well inside.
+- **Server-side retention (5.3)**: `MAX_SAVES_PER_SLOT` (default 50) prunes old
+  versions in a slot even without `autocleanup`.
+- `with_total=false` still answers with a `total` on 5.4.1, because
+  `with_rom_id_index` defaults to true and makes the count free. Harmless: the
+  search-index crawl terminates on a short page either way.
+
+**Verification performed.** `swift test --package-path Packages/Channel3Shared`
+— 90 XCTest + 105 Swift Testing cases, 0 failures (83 + 105 before; the 7 new
+cases are `RomMServerCompatibilityTests`, synthetic 5.4-shaped fixtures). Live
+5.4.1 responses for every read endpoint above were captured from the review
+server with the reviewer account and decoded through the real `RomMServerClient`
+with a replay transport (not committed). **Not verified:** the write paths
+(save/state upload, `sync/negotiate`, play sessions, favourites, `props`) were
+read from the 5.4.1 sources rather than exercised, since the audit was
+read-only; the `/auth/device/token` success body likewise; and firmware
+download, because the review library has no firmware. No on-device run.
 
 ## Build 55: pairing address with the code on screen; App Review resubmission (October 19, 2026)
 

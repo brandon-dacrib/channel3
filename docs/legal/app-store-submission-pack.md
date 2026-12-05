@@ -446,9 +446,9 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (as entered in App Store Connect, December 3, 2026)
+## 10. App Review notes (as entered in App Store Connect, December 5, 2026)
 
-Entered and saved on the version page on December 3, 2026 (not yet resubmitted). Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
+Entered and saved on the version page on December 5, 2026, replacing the December 3 text after an audit of build 56 against the notes found three steps the notes skipped or misnamed: the first screen is Home (select "Connect to RomM"), the app stays on the connection screen after pairing (press Back, then Platforms), and the button after a code expires is "Try Pairing Again", not "New Code". Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
 message when inputting the server information"*); the screenshot
 (`Screenshot-1102-092351.png`, retrieved December 3) shows the Server field reading
 `channel3-review.longhair-tet.ts.netst` — the address plus two stray letters — and the
@@ -461,11 +461,11 @@ form and the ROM-rights affirmation stay (October 15 rejection), and the passwor
 not repeated; the Sign-In Information fields carry it. The reply that goes with these
 notes is drafted in [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
 The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
-change both together. Character count: 3989 of 4,000. The October 19 text is in git
+change both together. Character count: 3985 of 4,000. The October 19 text is in git
 history (`6cce701`).
 
 ```text
-PLEASE READ FIRST: WHAT YOU NEED TO TEST THIS APP
+WHAT YOU NEED TO TEST THIS APP
 1. A physical Apple TV (tvOS 18 or later).
 2. A GAME CONTROLLER paired to that Apple TV BEFORE you press Play: any MFi, PlayStation (DualShock 4/DualSense) or Xbox Bluetooth controller (Settings > Remotes and Devices > Bluetooth). Games take input ONLY from a game controller. THE APPLE TV (SIRI) REMOTE WILL NOT SUFFICE: it browses the library and pauses or exits a game, but it CANNOT press Start. Every game waits at its title screen until Start is pressed on the controller; that is not a loading bar.
 3. A phone or computer with a web browser, to approve the pairing code (step 3 below).
@@ -481,15 +481,15 @@ Server address: review.channel3.games
 Username: appreview
 Password: see the Sign-In Information fields
 
-1. Open Channel 3. On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". If it says "Could not find", check the spelling. Do not use "Find Automatically"; it only searches the local network.
+1. Open Channel 3. On Home, select "Connect to RomM". On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". If it says "Could not find", check the spelling. Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, the full approval address, and a 10-minute countdown.
 3. On the phone or computer, EITHER scan the QR code with the camera, OR type the address exactly as shown under the code on the TV:
 https://review.channel3.games/pair/device?user_code=XXXXXXXX
 (XXXXXXXX = the code on the TV). THE CODE MUST BE PART OF THE ADDRESS: RomM's approval page has no field to type it, and opening /pair/device without it shows "No pairing code provided." Sign in as appreview with the password, then choose Approve.
 4. Within a few seconds the Apple TV shows "Paired and ready".
-5. With the controller connected, browse by platform (Game Boy Color > µCity, or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
+5. With the controller connected, press Back (Menu) once, choose Platforms > Game Boy Color > µCity (or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
 
-If the code expires, choose "New Code" and approve again. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "Try Pairing Again" and approve the new code. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
 A client for RomM 5, a self-hosted open-source game library manager. The user runs their own server; Channel 3 pairs with it and plays supported titles with a controller. It contains no games, ROMs, BIOS/firmware, keys, catalog, store, feed, or links to any content source, and reaches only the server the user authenticates to.
@@ -501,7 +501,7 @@ EMULATOR RULES (Guideline 4.7)
 Game files come only from the user's own authenticated server; no catalog, no third-party software offered.
 
 PRIVACY
-Anonymous analytics (Aptabase) are OFF by default (Settings > Privacy); disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created; pairing credentials stay in the device Keychain. Licenses and notices are in the app under Privacy & Legal.
+Anonymous analytics (Aptabase) are OFF by default (Settings > Privacy); disclosed in the privacy policy (https://channel3.games/privacy) and App Privacy labels. No account is created; pairing credentials stay in the device Keychain.
 
 BUSINESS MODEL
 Paid up front; no in-app purchases or subscriptions. Channel 3 is AGPL-3.0-only.

@@ -39,8 +39,8 @@ Password:        (see the reviewer-password key in the romm-review-secrets
                   Kubernetes Secret; never committed to this repository)
 
 Pairing steps
-1. Open Channel 3 on the Apple TV. On the "Connect to your library" screen,
-   select the Server field and type:  review.channel3.games
+1. Open Channel 3 on the Apple TV. On Home, select "Connect to RomM". On the
+   "Connect to your library" screen, select the Server field and type:  review.channel3.games
    then choose "Test Connection". If it reports "Could not find", check the
    spelling: nothing follows ".games". ("Find Automatically" only searches the
    local network and will not find this server; typing the address is
@@ -57,8 +57,8 @@ Pairing steps
 4. Within a few seconds the Apple TV changes to "Paired and ready". No
    password is ever typed on the Apple TV; only a scoped device token is
    stored there.
-5. With the controller connected, browse the library by platform, pick a
-   title, and select Play. Press Start on the controller at the game's title
+5. With the controller connected, press Back (Menu) once to return to Home,
+   choose Platforms, pick a title, and select Play. Press Start on the controller at the game's title
    screen; the Siri Remote navigates the library and the pause menu only.
 
 ROM FILES AND RIGHTS (Guideline 2.1): no ROM file is bundled with the app;
@@ -69,8 +69,8 @@ Suggested test title: µCity (Game Boy Color, file ucity.gbc) by Antonio Niño
 Díaz — code GPL-3.0-or-later, graphics and music CC BY-SA 4.0, ROM distributed
 free by the author at https://github.com/AntonioND/ucity. Every other title is
 public-domain or freely licensed homebrew copied from the RomM project's own
-public demo library (https://demo.romm.app); none is a commercial game. If the code expires, choose "New Code" on the Apple
-TV and approve again. If any part of this setup is unavailable, please
+public demo library (https://demo.romm.app); none is a commercial game. If the code expires, choose "Try Pairing Again" on the Apple
+TV and approve the new code. If any part of this setup is unavailable, please
 contact us and we will restore it immediately.
 ```
 

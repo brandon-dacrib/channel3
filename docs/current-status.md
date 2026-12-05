@@ -4,6 +4,40 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## 1.0 (56) resubmission: path re-verified, notes corrected, blocked on the Paid Apps Agreement (December 5, 2026)
+
+- **Review server, December 5, 14:03–14:11 EST.** `review.channel3.games` and the
+  public Funnel address each answered 61 of 61 heartbeats over five minutes (RomM
+  5.4.1); a fetch from outside this network also returned 200. API pairing through the
+  short address: init 201, approve 200, token 200 with 11 scopes, 13 platforms / 167
+  titles, µCity 131,072 bytes with matching hashes, Range 206. **The approval page was
+  tested in a browser for the first time** (Playwright, desktop Chromium): signed-out
+  redirect to login keeps the code, sign-in as `appreview`, Approve, "Device
+  authorized", token issued. Test devices and tokens were deleted. The
+  `review.channel3.games` certificate is now valid December 4, 2026 – March 4, 2027.
+- **Build 56 audit.** `ServerConnectionView.swift` and `ServerOrigin.swift` are
+  unchanged since build 55. The existing build-56 simulator app on a new tvOS 27.0
+  simulator connected with `review.channel3.games`, capitalised and padded variants
+  included ("Connected to RomM 5.4.1"). The pairing address and QR use the typed host.
+  Inputs that fail: explicit `http://`, a trailing dot, a space inside the name.
+  No blocking defect.
+- **Notes corrected.** The December 3 notes skipped or misnamed three steps: the first
+  screen is Home ("Connect to RomM"), the app stays on the connection screen after
+  pairing (press Back, then Platforms), and the button after a code expires is "Try
+  Pairing Again". Submission pack §10, `APPLE-TESTING.md` and the reply draft were
+  changed together; the notes (3,985 characters) were saved in App Store Connect and
+  confirmed after reload.
+- **Blocked.** Pressing "Update Review" returned "Agreement Update: Your paid
+  application agreement is outdated." Business > Agreements shows the Paid Apps
+  Agreement as "Active (New Agreement Available)". The Account Holder must accept it;
+  until then nothing can be resubmitted. **Not done:** Update Review, the reply, and
+  Resubmit. **Not verified:** a real Apple TV pairing through the short address, the
+  QR code, phone browsers, IPv6.
+- **For a later build** (`app-review-learnings.md` §9): strip a trailing dot and
+  interior spaces from the server address, retry a blocked `http://` over HTTPS, open
+  the connection screen directly on first launch, return to the library after pairing,
+  and use one label for a new code.
+
 ## Build 56 archived and uploaded to App Store Connect (December 3, 2026)
 
 Build 56 carries the RomM 5.4 save-sync fix below (commit `ed8dbac`) and no change to

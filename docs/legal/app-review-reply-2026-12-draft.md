@@ -3,7 +3,7 @@
 **Status: DRAFT, not sent.** Written December 3, 2026. Staged in App Store Connect
 the same evening: the review notes were replaced with the submission pack §10 text
 and build 56 was attached and saved (the version reads "Prepare for Submission").
-Still to do by hand: press **Update Review** on the version page, post the reply
+On December 5 the notes and this reply were corrected against build 56 (Home screen step, Back then Platforms, "Try Pairing Again") and the notes re-saved; "Update Review" was then refused because a new Paid Apps Agreement must be accepted first (Business > Agreements). Still to do: press **Update Review** on the version page, post the reply
 below on the submission (`068ea28f-0d25-4125-9dea-95b65c3f07ec`), then **Resubmit
 to App Review**.
 
@@ -43,19 +43,21 @@ The review server now also answers at:
 
 review.channel3.games
 
-Please type exactly that in the Server field (no "https://" needed) and choose "Test Connection". It is the same server, account and library as before. If it should not respond for any reason, the original address, channel3-review.longhair-tet.ts.net, still works.
+Please type exactly that in the Server field (no "https://" needed) and choose "Test Connection". It is the same server, account and library as before. If it should not respond for any reason, the original address still works:
+
+channel3-review.longhair-tet.ts.net
 
 STEPS (also in the updated review notes)
-1. On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". Please do not use "Find Automatically"; it only searches the local network.
+1. Open Channel 3. On Home, select "Connect to RomM". On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". Please do not use "Find Automatically"; it only searches the local network.
 2. Choose "Start Pairing". The Apple TV shows a QR code and, under the 8-character code, the full approval address.
 3. On a phone or computer, scan the QR code, or type the address exactly as the Apple TV shows it:
 https://review.channel3.games/pair/device?user_code=XXXXXXXX
 (XXXXXXXX is the code on the TV; it must be part of the address). Sign in as appreview with the password in the Sign-In Information fields, then choose Approve.
 4. The Apple TV shows "Paired and ready" within a few seconds.
-5. With a game controller paired to the Apple TV, open Game Boy Color > µCity, select Play, and press Start on the controller at the title screen. The Apple TV (Siri) Remote browses the library but cannot press Start.
+5. With a game controller paired to the Apple TV, press Back (Menu) once, then open Platforms > Game Boy Color > µCity, select Play, and press Start on the controller at the title screen. The Apple TV (Siri) Remote browses the library but cannot press Start.
 
 WHAT WE RE-TESTED
-On December 3, 2026 we confirmed that the server answers at both addresses over the public internet, that the appreview account signs in, that a device pairing completes and grants access to the library, and that µCity downloads in full.
+On December 5, 2026 we confirmed that the server answers at both addresses over the public internet, that typing review.channel3.games connects in build 1.0 (56), that the approval address opens in a web browser, the appreview account signs in there and Approve completes the pairing, and that µCity then downloads in full.
 
 Our written affirmation of rights to the ROM files on the review server (Guideline 2.1) is unchanged and remains in the review notes.
 

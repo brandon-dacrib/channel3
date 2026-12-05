@@ -49,6 +49,21 @@ and is the candidate if 56 is rejected again.
   test performs), the "New Code" label on screen, the HTTPS fallback against a live
   server, the other UI test classes, and anything on a real Apple TV.
 
+- **Archive and upload.** Archived from commit `b94da60` in the detached worktree
+  (`Scripts/make-release-worktree.sh`: SUBMODULES-IDENTICAL, 27 entries, worktree
+  clean). `bump-build-number.sh --check` OK (1.0, build 57);
+  `test-core-dsym-pipeline.sh` passed; `verify-core-dsyms.sh --artifacts` verified 25
+  matching core dSYMs; `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the
+  app dSYM; `archive-inventory.py` exited 0, inventory saved beside the archive. The
+  archive log's only warning is the usual "Metadata extraction skipped, no
+  AppIntents.framework dependency found". Exported with `.build/ExportOptions.plist`
+  (`testFlightInternalTestingOnly=true`): `Upload succeeded`, `EXPORT SUCCEEDED`,
+  December 5, 2026, 15:24 EST, no warnings or errors in the export log. **Internal
+  TestFlight only:** this upload cannot be attached to the App Store version; if build
+  56 is rejected and these changes should replace it, re-export a new build number
+  with `.build/ExportOptions-AppStore.plist`. Processing in App Store Connect was not
+  checked.
+
 ## 1.0 (56) resubmitted to App Review (December 5, 2026)
 
 Resubmitted December 5, 2026, between 14:32 and 14:50 EST; submission

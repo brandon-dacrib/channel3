@@ -4,6 +4,51 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
+## Build 57: first-run hardening from the build 56 audit (December 5, 2026)
+
+Five changes to the path a first-time user, and an App Reviewer, follows from launch
+to the library. Build 56 stays in App Review; this build is for internal TestFlight
+and is the candidate if 56 is rejected again.
+
+- **Server address** (`ServerOrigin`). Whitespace anywhere in the address is removed
+  (`review. channel3.games`, the likely dictation result, used to be "not valid"), and
+  trailing dots on the host are dropped (`review.channel3.games.` used to fail the TLS
+  check and report "refused a secure connection"). A dots-only host is now
+  `missingHost`.
+- **Explicit `http://` to a public name.** With no port and a host that does not look
+  local, HTTPS is kept as a second candidate, so App Transport Security's refusal no
+  longer ends in "Use https://…" and a retyped address. An explicit `https://`, any
+  address with a port, and local hosts are tried exactly as typed; nothing is ever
+  downgraded. The field's hint ("Type http:// or https:// to use exactly one") is
+  now slightly generous for that one case and was left alone.
+- **First launch.** With no saved server and no pairing, the app opens the connection
+  screen instead of waiting on Home for the "Connect to RomM" card
+  (`FirstLaunchRouting`, called once from `LibraryView`'s task). Back leads to Home.
+  Any `CHANNEL3_UI_TEST_*` launch switch turns it off, so UI tests start where they
+  did.
+- **After pairing.** "Paired and ready" now has an **Open Library** button that takes
+  focus when pairing completes and when the screen is opened already paired; it
+  dismisses to the library. The screen deliberately does not leave by itself: the
+  build 56 review notes tell the reviewer to press Back, and Back on Home exits the
+  app.
+- **One label.** The button after a failed or expired pairing reads **New Code**, the
+  same as the button beside a live code (it was "Try Pairing Again"). The
+  accessibility identifiers are unchanged.
+- **Review notes for the next submission.** Submission pack §10 and `APPLE-TESTING.md`
+  describe build 56. When a build with these changes is submitted, step 1 loses "On
+  Home, select Connect to RomM", step 5 becomes "choose Open Library, then Platforms",
+  and the expiry line goes back to "New Code".
+- **Verification.** `swift test` (scratch path outside the checkout): XCTest 90 tests,
+  0 failures, including the two new `ServerOriginTests`; Swift Testing 105 tests
+  passed. Built from the detached worktree at `f40b396` for the tvOS 27.0 simulator
+  (24J360), Apple TV 4K (3rd generation), signed: `LibraryPresentationTests` 10 tests,
+  0 failures (new first-launch rule test); `GameplayFullscreenUITests` 7 tests, 1
+  skipped, 0 failures. The same build installed on a newly created simulator opened
+  the connection screen on first launch with no interaction. **Not verified:** the
+  Open Library button and its focus (needs a completed pairing, which no automated
+  test performs), the "New Code" label on screen, the HTTPS fallback against a live
+  server, the other UI test classes, and anything on a real Apple TV.
+
 ## 1.0 (56) resubmitted to App Review (December 5, 2026)
 
 Resubmitted December 5, 2026, between 14:32 and 14:50 EST; submission

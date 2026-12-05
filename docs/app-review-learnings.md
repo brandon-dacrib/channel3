@@ -159,3 +159,10 @@ the network side is in [`networking-learnings.md`](networking-learnings.md).
   probe-less RomM pod had multi-hour outages on November 12 and 14. Re-run the
   API-level pairing check (init, approve, token, list, download) before every
   resubmission, against the address the notes give.
+- **Check the notes against the build, label by label.** The December 3 notes were
+  written from memory of the app and skipped the Home screen, the step back to the
+  library after pairing, and the real name of the expired-code button. An audit that
+  compared every quoted label with the strings at the submitted commit, and drove the
+  submitted binary in the simulator, found all three before the December 5
+  resubmission. Build 57 then removed the steps themselves: every step the notes have
+  to explain is a step a reviewer can fail.

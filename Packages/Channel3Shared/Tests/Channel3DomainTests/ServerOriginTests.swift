@@ -67,15 +67,55 @@ final class ServerOriginTests: XCTestCase {
         )
     }
 
-    func testAnExplicitSchemeIsNeverUpgradedOrDowngraded() throws {
+    func testAnExplicitSchemeIsNeverDowngraded() throws {
         XCTAssertEqual(
-            try ServerOrigin.candidates(for: "http://romm.example.com").map(\.description),
-            ["http://romm.example.com"]
+            try ServerOrigin.candidates(for: "https://romm.example.com").map(\.description),
+            ["https://romm.example.com"]
         )
         XCTAssertEqual(
             try ServerOrigin.candidates(for: "https://192.168.7.243:8090").map(\.description),
             ["https://192.168.7.243:8090"]
         )
+    }
+
+    /// App Transport Security blocks plain HTTP to a public name, so an
+    /// explicit `http://` there keeps HTTPS as a fallback instead of making
+    /// the user retype the address. Local hosts and explicit ports are left
+    /// exactly as typed.
+    func testExplicitHTTPToAPublicNameFallsBackToHTTPS() throws {
+        XCTAssertEqual(
+            try ServerOrigin.candidates(for: "http://review.channel3.games").map(\.description),
+            ["http://review.channel3.games", "https://review.channel3.games"]
+        )
+        XCTAssertEqual(
+            try ServerOrigin.candidates(for: "http://romm.example.com:8080").map(\.description),
+            ["http://romm.example.com:8080"]
+        )
+        XCTAssertEqual(
+            try ServerOrigin.candidates(for: "http://192.168.7.243").map(\.description),
+            ["http://192.168.7.243"]
+        )
+        XCTAssertEqual(
+            try ServerOrigin.candidates(for: "http://romm.local").map(\.description),
+            ["http://romm.local"]
+        )
+    }
+
+    /// November 2, 2026 App Review rejection follow-up: slips a TV keyboard or
+    /// dictation produces must not turn a correct address into a failure.
+    func testIgnoresATrailingDotAndWhitespaceAnywhereInTheAddress() throws {
+        XCTAssertEqual(try ServerOrigin("review.channel3.games.").description, "https://review.channel3.games")
+        XCTAssertEqual(try ServerOrigin("https://review.channel3.games./").description, "https://review.channel3.games")
+        XCTAssertEqual(try ServerOrigin("romm.example.com.:8443").description, "https://romm.example.com:8443")
+        XCTAssertEqual(try ServerOrigin("review. channel3 .games").description, "https://review.channel3.games")
+        XCTAssertEqual(try ServerOrigin(" Review.Channel3.Games\n").description, "https://review.channel3.games")
+        XCTAssertEqual(
+            try ServerOrigin.candidates(for: "review. channel3.games.").map(\.description),
+            ["https://review.channel3.games", "http://review.channel3.games"]
+        )
+        XCTAssertThrowsError(try ServerOrigin(".")) { error in
+            XCTAssertEqual(error as? ServerOriginError, .missingHost)
+        }
     }
 
     func testCandidatesReportWhyAnUnusableAddressCannotBeTried() {

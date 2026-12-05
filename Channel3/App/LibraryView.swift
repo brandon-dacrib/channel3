@@ -477,6 +477,25 @@ final class ROMAcquisition: ObservableObject {
     }
 }
 
+/// Where a launch with nothing set up begins.
+///
+/// With no server saved there is exactly one useful thing to do, so the app
+/// opens the connection screen instead of waiting on Home for the "Connect to
+/// RomM" card to be found — a step App Review's notes had to spell out
+/// (December 2026). Back still leads to Home. UI tests choose their own
+/// starting screen through `CHANNEL3_UI_TEST_*`, so any of those switches
+/// turns this off.
+enum FirstLaunchRouting {
+    static func opensConnectionScreen(
+        environment: [String: String],
+        savedServerAddress: String,
+        isPaired: Bool
+    ) -> Bool {
+        guard !environment.keys.contains(where: { $0.hasPrefix("CHANNEL3_UI_TEST_") }) else { return false }
+        return !isPaired && savedServerAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
 struct LibraryView: View {
     private struct GameLaunch: Identifiable {
         let id = UUID()
@@ -513,6 +532,7 @@ struct LibraryView: View {
     @State private var showingLegal = false
     @State private var showingVideoSettings = false
     @State private var showingServerConnection: Bool
+    @State private var checkedFirstLaunch = false
     @State private var searchTerm = ""
     @FocusState private var searchFieldFocused: Bool
     @State private var selectedPlatform: RomMPlatform?
@@ -629,7 +649,19 @@ struct LibraryView: View {
         }
         .overlay(alignment: .top) { batterySyncBanner }
         .animation(.easeInOut(duration: 0.25), value: connection.assetSyncStatus)
-        .task { await connection.discoverIfNeeded() }
+        .task {
+            if !checkedFirstLaunch {
+                checkedFirstLaunch = true
+                if activeGame == nil, FirstLaunchRouting.opensConnectionScreen(
+                    environment: ProcessInfo.processInfo.environment,
+                    savedServerAddress: connection.serverAddress,
+                    isPaired: connection.isPaired
+                ) {
+                    showingServerConnection = true
+                }
+            }
+            await connection.discoverIfNeeded()
+        }
     }
 
     /// Transient battery-save durability banner. Only shown in the library

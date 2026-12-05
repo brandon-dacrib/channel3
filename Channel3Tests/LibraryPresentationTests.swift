@@ -36,6 +36,27 @@ final class LibraryPresentationTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(buckets.count, 8, "\(buckets)")
     }
 
+    /// December 2026 App Review follow-up: a first launch has one useful
+    /// thing to do, so it starts on the connection screen; a set-up device
+    /// and every UI test start where they did before.
+    func testFirstLaunchOpensTheConnectionScreenOnlyWhenNothingIsSetUp() {
+        XCTAssertTrue(FirstLaunchRouting.opensConnectionScreen(
+            environment: [:], savedServerAddress: "", isPaired: false
+        ))
+        XCTAssertTrue(FirstLaunchRouting.opensConnectionScreen(
+            environment: ["HOME": "/"], savedServerAddress: "  ", isPaired: false
+        ))
+        XCTAssertFalse(FirstLaunchRouting.opensConnectionScreen(
+            environment: [:], savedServerAddress: "https://review.channel3.games", isPaired: false
+        ))
+        XCTAssertFalse(FirstLaunchRouting.opensConnectionScreen(
+            environment: [:], savedServerAddress: "", isPaired: true
+        ))
+        XCTAssertFalse(FirstLaunchRouting.opensConnectionScreen(
+            environment: ["CHANNEL3_UI_TEST_RESET_SERVER": "1"], savedServerAddress: "", isPaired: false
+        ))
+    }
+
     func testAFullPageMeansMoreMayFollowAndAShortPageEndsTheBrowse() {
         XCTAssertTrue(BrowsePaging.hasMore(received: 60, limit: 60, offset: 0, total: nil))
         XCTAssertFalse(BrowsePaging.hasMore(received: 59, limit: 60, offset: 0, total: nil))

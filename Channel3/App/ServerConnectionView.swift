@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ServerConnectionView: View {
     @EnvironmentObject private var connection: ServerConnectionCoordinator
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
@@ -15,6 +16,7 @@ struct ServerConnectionView: View {
         case cancel
         case forget
         case disconnect
+        case openLibrary
     }
 
     var body: some View {
@@ -57,6 +59,16 @@ struct ServerConnectionView: View {
             Task { @MainActor in
                 await Task.yield()
                 focusedField = .cancel
+            }
+        }
+        .onChange(of: connection.isPaired) { _, paired in
+            guard paired else { return }
+            // Pairing just finished. The pairing screen's Cancel button is
+            // gone, and the nearest survivor would be the destructive
+            // Disconnect Device; put focus on the way into the library.
+            Task { @MainActor in
+                await Task.yield()
+                focusedField = .openLibrary
             }
         }
         .onChange(of: connection.connectedHeartbeat != nil) { _, connected in
@@ -190,6 +202,9 @@ struct ServerConnectionView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
+                        Button("Open Library") { dismiss() }
+                            .focused($focusedField, equals: .openLibrary)
+                            .accessibilityIdentifier("open-library-after-pairing")
                         Button("Disconnect Device", role: .destructive) {
                             connection.disconnectDevice()
                             focusedField = .pair
@@ -202,7 +217,9 @@ struct ServerConnectionView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
-                        Button("Try Pairing Again") { connection.beginPairing() }
+                        // The same words as the button beside a live code:
+                        // both ask RomM for a new one.
+                        Button("New Code") { connection.beginPairing() }
                             .focused($focusedField, equals: .restart)
                             .accessibilityIdentifier("restart-romm-pairing")
                     }
@@ -349,6 +366,7 @@ struct ServerConnectionView: View {
     }
 
     private var initialFocus: Field {
+        if connection.isPaired { return .openLibrary }
         if connection.connectedHeartbeat != nil, !connection.isPaired { return .pair }
         return connection.serverAddress.isEmpty ? .address : .connect
     }

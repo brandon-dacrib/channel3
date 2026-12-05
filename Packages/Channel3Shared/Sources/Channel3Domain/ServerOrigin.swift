@@ -3,8 +3,16 @@ import Foundation
 public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible {
     public let url: URL
 
+    /// What the user typed with every whitespace character removed. No part
+    /// of a server address may contain one, and dictation or a slip on the TV
+    /// keyboard puts them in the middle ("review. channel3.games") as easily
+    /// as at the ends.
+    static func removingWhitespace(_ value: String) -> String {
+        String(value.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
+    }
+
     public init(_ value: String) throws {
-        var candidate = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        var candidate = Self.removingWhitespace(value)
         guard !candidate.isEmpty else { throw ServerOriginError.empty }
         if !candidate.contains("://") {
             candidate = "https://\(candidate)"
@@ -28,7 +36,13 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
         }
 
         components.scheme = scheme
-        components.host = host.lowercased()
+        // "example.com." is the same host in DNS, but URLSession checks the
+        // certificate against the name with its dot and fails the TLS
+        // handshake — which the user sees as a server that refuses HTTPS.
+        var normalizedHost = host.lowercased()
+        while normalizedHost.hasSuffix(".") { normalizedHost.removeLast() }
+        guard !normalizedHost.isEmpty else { throw ServerOriginError.missingHost }
+        components.host = normalizedHost
         var path = components.percentEncodedPath
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
         if path.lowercased().hasSuffix("/api") {
@@ -115,17 +129,27 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
 
     /// Ordered origins to try for an address the user typed.
     ///
-    /// An explicit `http://` or `https://` is always honoured exactly — the app
-    /// never silently upgrades or downgrades a scheme the user chose. Without
-    /// one, both schemes are candidates: plain HTTP first for an address that
+    /// An explicit `https://` is honoured exactly, and the app never downgrades
+    /// a scheme the user chose. An explicit `http://` is tried first; for a
+    /// public-looking name with no port, HTTPS is kept as a fallback, because
+    /// App Transport Security refuses plain HTTP to such a host outright and
+    /// the only way forward would be retyping the address on a TV remote.
+    /// Without a scheme, both schemes are candidates: plain HTTP first for an address that
     /// looks like it is on the local network (an IP literal, a `.local` or
     /// single-label name), HTTPS first for anything that looks like a public
     /// name. Either way the other scheme is still tried, so entering
     /// `192.168.7.243:8090` connects instead of failing on TLS.
     public static func candidates(for value: String) throws -> [ServerOrigin] {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = removingWhitespace(value)
         guard !trimmed.isEmpty else { throw ServerOriginError.empty }
-        if trimmed.contains("://") { return [try ServerOrigin(trimmed)] }
+        if trimmed.contains("://") {
+            let explicit = try ServerOrigin(trimmed)
+            if !explicit.isSecure, explicit.url.port == nil, !explicit.isLocalNetworkHost,
+               let upgraded = explicit.replacing(scheme: "https") {
+                return [explicit, upgraded]
+            }
+            return [explicit]
+        }
 
         // Validate once through the normal initializer so a hopeless address
         // (credentials, a query string) still reports exactly what is wrong

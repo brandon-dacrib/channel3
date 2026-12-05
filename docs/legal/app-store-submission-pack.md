@@ -459,7 +459,7 @@ the reviewer what "Could not find" means. Everything else is the October 19 text
 controller requirement still leads (September 21 rejection), the `?user_code=` address
 form and the ROM-rights affirmation stay (October 15 rejection), and the password is
 not repeated; the Sign-In Information fields carry it. The reply that goes with these
-notes is drafted in [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
+notes was sent December 5, 2026: [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
 The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
 change both together. Character count: 3985 of 4,000. The October 19 text is in git
 history (`6cce701`).

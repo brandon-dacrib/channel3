@@ -4,7 +4,26 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
-## 1.0 (56) resubmission: path re-verified, notes corrected, blocked on the Paid Apps Agreement (December 5, 2026)
+## 1.0 (56) resubmitted to App Review (December 5, 2026)
+
+Resubmitted December 5, 2026, between 14:32 and 14:50 EST; submission
+`068ea28f-0d25-4125-9dea-95b65c3f07ec` reads **Waiting for Review** with 1.0 (56).
+
+- **Blockers cleared on the way.** "Update Review" was refused twice: first until the
+  Account Holder accepted the new Paid Apps Agreement, then with "Unable to Add for
+  Review" until two new China-mainland declarations on the App Compliance page were
+  answered. Both were answered **No** at the maintainer's direction (Security
+  Assessment: no end-to-end encrypted messaging or AI-generated content distribution;
+  AI Generated or Synthetic Content: no AIGC services) and read "Active".
+- **Sent.** "Update Review" pressed (item became "Ready for Review"); the reply in
+  `docs/legal/app-review-reply-2026-12-draft.md` posted at 14:32 EST (2,769
+  characters, message 8 on the submission); "Resubmit to App Review" pressed.
+- **Still open.** The review server must stay up; an "Update Your Age Ratings
+  Responses" notice is due January 15, 2027; a real Apple TV pairing through
+  `review.channel3.games` was never done. The verification behind this resubmission
+  is in the next section.
+
+## 1.0 (56) pre-resubmission checks: path re-verified, notes corrected (December 5, 2026)
 
 - **Review server, December 5, 14:03–14:11 EST.** `review.channel3.games` and the
   public Funnel address each answered 61 of 61 heartbeats over five minutes (RomM
@@ -27,11 +46,7 @@ first native library shell.
   Pairing Again". Submission pack §10, `APPLE-TESTING.md` and the reply draft were
   changed together; the notes (3,985 characters) were saved in App Store Connect and
   confirmed after reload.
-- **Blocked.** Pressing "Update Review" returned "Agreement Update: Your paid
-  application agreement is outdated." Business > Agreements shows the Paid Apps
-  Agreement as "Active (New Agreement Available)". The Account Holder must accept it;
-  until then nothing can be resubmitted. **Not done:** Update Review, the reply, and
-  Resubmit. **Not verified:** a real Apple TV pairing through the short address, the
+- **Not verified:** a real Apple TV pairing through the short address, the
   QR code, phone browsers, IPv6.
 - **For a later build** (`app-review-learnings.md` §9): strip a trailing dot and
   interior spaces from the server address, retry a blocked `http://` over HTTPS, open

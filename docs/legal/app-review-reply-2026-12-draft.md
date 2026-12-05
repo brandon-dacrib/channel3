@@ -1,11 +1,6 @@
-# Draft reply to App Review — November 2, 2026 rejection of 1.0 (55)
+# Reply to App Review — November 2, 2026 rejection of 1.0 (55)
 
-**Status: DRAFT, not sent.** Written December 3, 2026. Staged in App Store Connect
-the same evening: the review notes were replaced with the submission pack §10 text
-and build 56 was attached and saved (the version reads "Prepare for Submission").
-On December 5 the notes and this reply were corrected against build 56 (Home screen step, Back then Platforms, "Try Pairing Again") and the notes re-saved; "Update Review" was then refused because a new Paid Apps Agreement must be accepted first (Business > Agreements). Still to do: press **Update Review** on the version page, post the reply
-below on the submission (`068ea28f-0d25-4125-9dea-95b65c3f07ec`), then **Resubmit
-to App Review**.
+**Status: SENT.** Posted on submission `068ea28f-0d25-4125-9dea-95b65c3f07ec` on December 5, 2026 at 14:32 EST, as written below, and 1.0 (56) was resubmitted immediately afterwards ("Waiting for Review"). Written December 3, corrected against build 56 on December 5 (Home screen step, Back then Platforms). The file keeps its draft name so existing links hold.
 
 ## What Apple said
 
@@ -21,14 +16,6 @@ channel3-review.longhair-tet.ts.netst on this network. Check the spelling, or
 enter the server's IP address."* The app behaved correctly; the address was
 mistyped. The fix on our side is an address that is short enough to type on a
 TV remote.
-
-## Before sending
-
-1. Pair a real Apple TV through `review.channel3.games` once; that path has only
-   been tested at API level.
-2. Confirm `https://review.channel3.games/api/heartbeat` answers on the day.
-3. Press **Update Review** on the version page, post the reply, then Resubmit
-   (`../app-review-learnings.md` §5).
 
 ## Reply text
 

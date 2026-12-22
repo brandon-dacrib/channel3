@@ -1,8 +1,94 @@
 # Current implementation status
 
-**Updated:** December 3, 2026
+**Updated:** December 21, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## Build 58: the audio queue is measured where it is (December 21, 2026)
+
+The maintainer reported "audio janked" with a phone recording of an NES title on the
+Apple TV, build 57. The audio path is shared by every core, so this is not an NES
+fix. Reasoning, and what is still unproven, in
+[`audio-learnings.md`](audio-learnings.md) §4, §5 and §9. Internal TestFlight only;
+build 56 stays in App Review.
+
+- **Cause, derived rather than observed.** Builds 53–57 took the audio queue's depth
+  from `.dataPlayedBack` completion callbacks, which Apple documents as firing after
+  the playback *device's* latency. The Apple TV's HDMI route reports 80 ms. The
+  governor's ceiling was 83 ms, so it saw a nearly full queue at all times: modelled,
+  it refuses one tick's audio in six and the output goes silent for that tick, ten
+  times a second. The second defect needs no route: the 33 ms of priming silence was
+  the only margin, was spent once, and nothing detected or repaired an empty queue.
+- **Fix.** `LibretroAudioPlayer` no longer schedules buffers on an
+  `AVAudioPlayerNode`. The core's audio goes into `AudioRing`
+  (`LibretroHostC/AudioRing.c`, lock-free, single producer and consumer) and an
+  `AVAudioSourceNode` renders from it on the audio thread. Depth is frames written
+  minus frames rendered: exact, and independent of the route.
+- **Start threshold.** Nothing plays until four video frames are queued (67 ms at
+  60 Hz); playback starts from exactly that depth; running dry is one counted
+  underrun and a rebuffer to the threshold. The margin beneath steady play is three
+  frames, which is what `FramePacer` can catch up in one tick. The governor's ceiling
+  moves from five frames to six. Picture-to-sound delay from the queue is now
+  50–67 ms at 60 Hz, plus the route.
+- **Route changes.** The player restarts its engine on
+  `AVAudioEngineConfigurationChange`. Before, a route change left the game silent
+  until the next pause and resume.
+- **A real session reports on itself.** `LibretroSession.audioUnderrunCount`,
+  `audioStarvedFrames` and `audioHealthSummary` are new; `GameplayView` writes the
+  summary to the unified log each time play pauses or ends (subsystem = the bundle
+  identifier, category `audio`; counters only). This is the first logging in the
+  app. It goes to the device's own log and nowhere else.
+- **Device test pipeline.** `Scripts/test-tvos-device-cores.sh` had stopped
+  installing on Xcode 27: `Channel3Domain.framework` now carries the app's bundle
+  identifier, which the script's `*PackageProduct.framework` loop did not cover
+  (`DuplicateIdentifier`). It rewrites every embedded framework's identifier now,
+  passes `TVOS_AUDIO_SYNC_SECONDS`, `TVOS_AUDIO_ROUTE_SECONDS` and
+  `TVOS_AUDIO_LEGACY_PROBE` to the device, and warns when the Apple TV's display is
+  asleep.
+- **No third-party code.** The ring is original; `docs/license.md` is unchanged.
+- **Verification.** `swift test` (scratch path outside the checkout): XCTest 90
+  tests, 0 failures; Swift Testing 129 tests passed (105 before). New:
+  `AudioRingTests` (10, including two real threads on one ring),
+  `AudioPipelineSimulationTests` (6: five minutes of NES timing with no underrun and
+  nothing dropped, a slow start, a 50 ms stall, a 200 ms stall, PlayStation's
+  surplus, a PAL core), `LibretroAudioPlayerTests` (the real engine on the Mac's
+  output device), four more `SessionAudioTimingTests`, three more
+  `AudioQueueGovernorTests` including the model of the old accounting on an 80 ms
+  route. Built from the detached worktree for the tvOS 27.0 simulator (24J360),
+  Apple TV 4K (3rd generation), signed, whole `Channel3` scheme: `Channel3Tests` 108
+  tests, 0 failures, 3 skipped (two need RomM credentials, one is the opt-in legacy
+  probe); `Channel3UITests` 10 tests, 1 skipped (live DHCP discovery), 0 failures,
+  including `GameplayOverlayUITests` and `VideoSettingsUITests`. The UI tests ran
+  before the last test-only edits; `Channel3Tests` was re-run on the final tree.
+  `AudioOutputDeviceTests` on the simulator's route, 5 s: 230,017 frames produced,
+  225,566 rendered, none dropped, 37–63 ms queued before each tick, one underrun
+  against two ticker stalls of up to 181 ms. The gameplay view's own log line, read
+  back from the simulator after `GameplayOverlayUITests` (a 31.4 kHz, 59.92 Hz core):
+  `dropped=0 (0.00%) underruns=1 starved=37 ms depth=46.8 ms` at the first pause and
+  no further underrun by the second — one gap at start-up, Debug build. The
+  simulator's route reports 0.1 ms of latency, so none of this can show the fault.
+  `test-core-dsym-pipeline.sh` passed; `verify-core-dsyms.sh --artifacts` verified 25
+  matching core dSYMs.
+- **Not verified: anything on the Apple TV.** The device was asleep for the whole
+  session and nothing in `devicectl` wakes it. Three runs of
+  `AudioOutputDeviceTests` installed and launched there (which proves the script
+  fix) and are void as measurements: the app never became active and the hardware
+  pulled about a third of real time. The only device figure is the route itself:
+  `HDMIOutput`, 80.0 ms output latency, 5.0 ms I/O buffer, tvOS 27.2.1. **Nobody has
+  listened to this build.** `testPlayStationAudioQueueStaysBoundedInRealTime` was
+  not run either (no `ROMM_TOKEN` this session); its assertions were updated for the
+  new ceiling and it compiles.
+- **Qualification steps for the maintainer**, Apple TV awake, Xcode open:
+  1. Play an NES title from build 58 for five minutes and listen. Then pause and
+     read the `audio` log line in Console.app: `underruns`, `starved` and `dropped`
+     should be at or near zero.
+  2. `TVOS_DEVICE_ID=00008110-000528880E2A801E TVOS_CORE_TEST_SELECTION=-only-testing:Channel3Tests/AudioOutputDeviceTests bash Scripts/test-tvos-device-cores.sh`
+     (20 s, silent, no credentials).
+  3. To settle the cause, the same with `TVOS_AUDIO_LEGACY_PROBE=1`
+     (`audio-learnings.md` §9).
+  If the jank survives step 1 with clean counters, the fault is outside the queue;
+  with `underruns` climbing, it is main-thread stalls in the gameplay view, which no
+  test here can see.
 
 ## Build 57: first-run hardening from the build 56 audit (December 5, 2026)
 

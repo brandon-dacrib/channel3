@@ -374,10 +374,28 @@ public final class LibretroSession: ObservableObject {
     private let makeAudioOutput: @MainActor (Double) throws -> LibretroAudioOutput
     private let audioGovernor = AudioQueueGovernor()
 
-    /// Audio frames scheduled and not yet played — the delay between the
-    /// picture and its sound. Bounded by `AudioQueueGovernor`; the on-device
-    /// gameplay test asserts on it.
+    /// Underruns and starved frames of outputs already closed (a core that
+    /// changed its sample rate), so the totals below span the session.
+    private var retiredAudioUnderruns: UInt64 = 0
+    private var retiredAudioStarvedFrames: UInt64 = 0
+
+    /// Audio frames queued and not yet rendered — the delay this queue adds
+    /// between the picture and its sound, exclusive of the output device's
+    /// own latency. Bounded by `AudioQueueGovernor`; the on-device tests
+    /// assert on it.
     public var audioQueueDepthFrames: Int { audioOutput?.queuedFrames ?? 0 }
+    /// Times the audio queue ran dry mid-play since the session opened. Each
+    /// one is an audible gap followed by a rebuffer. A handful over a session
+    /// is main-thread stalls; a steady climb means the core is being stepped
+    /// too slowly for the audio it has to produce.
+    public var audioUnderrunCount: UInt64 { retiredAudioUnderruns + (audioOutput?.underrunCount ?? 0) }
+    /// The silence those underruns cost, in audio frames.
+    public var audioStarvedFrames: UInt64 { retiredAudioStarvedFrames + (audioOutput?.starvedFrames ?? 0) }
+    /// How much the queue must hold before playback (re)starts, in frames at
+    /// the current timing.
+    public var audioStartThresholdFrames: Int {
+        audioGovernor.startFrames(sampleRate: audioSampleRate, framesPerSecond: framesPerSecond)
+    }
     /// `audioQueueDepthFrames` in seconds at the output's sample rate.
     public var audioQueueDepthSeconds: TimeInterval {
         guard let audioOutput, audioOutput.sampleRate > 0 else { return 0 }
@@ -386,6 +404,25 @@ public final class LibretroSession: ObservableObject {
     /// The most audio the governor lets wait, in frames at the current timing.
     public var audioQueueCeilingFrames: Int {
         audioGovernor.ceilingFrames(sampleRate: audioSampleRate, framesPerSecond: framesPerSecond)
+    }
+    /// The audio counters on one line, for the log entry the app writes when
+    /// play stops. A real session on the television is the one place no test
+    /// reaches, and this is how it reports whether the queue ran dry or the
+    /// governor discarded sound (`docs/audio-learnings.md` §9). Numbers only.
+    public var audioHealthSummary: String {
+        let produced = audioFramesScheduled + audioFramesDropped
+        let droppedPercent = produced > 0 ? Double(audioFramesDropped) / Double(produced) * 100 : 0
+        let milliseconds: (Double) -> Double = { [audioSampleRate] frames in
+            audioSampleRate > 0 ? frames / audioSampleRate * 1_000 : 0
+        }
+        return String(
+            format: "rate=%.0f fps=%.4f accepted=%llu dropped=%llu (%.2f%%) underruns=%llu starved=%.0f ms "
+                + "depth=%.1f ms threshold=%.1f ms ceiling=%.1f ms",
+            audioSampleRate, framesPerSecond, audioFramesScheduled, audioFramesDropped, droppedPercent,
+            audioUnderrunCount, milliseconds(Double(audioStarvedFrames)),
+            audioQueueDepthSeconds * 1_000, milliseconds(Double(audioStartThresholdFrames)),
+            milliseconds(Double(audioQueueCeilingFrames))
+        )
     }
 
     /// Loads a bundled core, runs its startup and teardown through the real
@@ -612,6 +649,10 @@ public final class LibretroSession: ObservableObject {
     }
 
     private func openAudioOutput(sampleRate: Double) {
+        if let audioOutput {
+            retiredAudioUnderruns += audioOutput.underrunCount
+            retiredAudioStarvedFrames += audioOutput.starvedFrames
+        }
         do {
             audioOutput = try makeAudioOutput(sampleRate)
             audioOutputError = nil
@@ -619,11 +660,21 @@ public final class LibretroSession: ObservableObject {
             audioOutput = nil
             audioOutputError = error.localizedDescription
         }
+        applyAudioStartThreshold()
     }
 
     private func refreshTiming(_ session: OpaquePointer) {
         framesPerSecond = channel3_libretro_frames_per_second(session)
         audioSampleRate = channel3_libretro_audio_sample_rate(session)
+        applyAudioStartThreshold()
+    }
+
+    /// The start threshold is so many video frames of audio, so it follows
+    /// the core's timing — including a mid-game change of frame rate.
+    private func applyAudioStartThreshold() {
+        guard let audioOutput else { return }
+        let threshold = audioGovernor.startFrames(sampleRate: audioOutput.sampleRate, framesPerSecond: framesPerSecond)
+        if audioOutput.startThresholdFrames != threshold { audioOutput.startThresholdFrames = threshold }
     }
 
     /// Stops playback and discards queued audio. Call when gameplay pauses so
@@ -632,7 +683,8 @@ public final class LibretroSession: ObservableObject {
         audioOutput?.suspend()
     }
 
-    /// Restarts playback from an empty, re-primed queue.
+    /// Restarts playback from an empty queue; sound returns once fresh audio
+    /// has refilled it to the start threshold.
     public func resumeAudio() {
         audioOutput?.resume()
     }
@@ -822,8 +874,11 @@ public final class LibretroSession: ObservableObject {
         }
         guard plan.keepFrames > 0 else { return }
         let kept = plan.dropFrames > 0 ? Array(samples[(plan.dropFrames * 2)..<(incoming * 2)]) : samples
-        audioOutput.schedule(interleavedStereoSamples: kept, frames: plan.keepFrames)
-        audioFramesScheduled += UInt64(plan.keepFrames)
+        let accepted = audioOutput.schedule(interleavedStereoSamples: kept, frames: plan.keepFrames)
+        audioFramesScheduled += UInt64(accepted)
+        // The governor's ceiling is far inside the output's capacity, so this
+        // is not expected; if it happens it must still be counted.
+        if accepted < plan.keepFrames { audioFramesDropped += UInt64(plan.keepFrames - accepted) }
     }
 
     private static func errorMessage(_ bytes: [CChar]) -> String {

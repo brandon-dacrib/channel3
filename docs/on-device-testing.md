@@ -167,7 +167,9 @@ used by both the app target and the test bundle — as a **dynamic framework**,
    `$(PRODUCT_BUNDLE_IDENTIFIER)` — identical to the app's — so `installd`
    rejects the install with `DuplicateIdentifier` (`MIInstallerErrorDomain`
    code 57). This happens with *any* app bundle id; it is the dynamic framework,
-   not the `.coretest` override, that causes it.
+   not the `.coretest` override, that causes it. Since Xcode 27 the embedded
+   `Channel3Domain.framework` carries the app's identifier too, so the fault
+   is not confined to frameworks named `*PackageProduct`.
 2. **Wrong rpath.** The app binary's only useful `LC_RPATH` points at the build
    machine's `.../Build/Products/*/PackageFrameworks` directory instead of
    `@executable_path/Frameworks`, so on device dyld cannot find the embedded
@@ -179,8 +181,10 @@ Neither has a build-setting toggle. The script works around both:
 1. `xcodebuild build-for-testing` (Release, `ENABLE_TESTABILITY=YES`, so
    `@testable import Channel 3` still works while matching the shipping archive's
    static core linkage).
-2. For each embedded `*PackageProduct.framework` whose id collides with the app,
-   rewrite the id (append `.emulatorkit`) and `codesign --force` it; then
+2. For every embedded framework whose id collides with the app's (the
+   `*PackageProduct.framework` bundles and, since Xcode 27,
+   `Channel3Domain.framework`), rewrite the id (append a suffix taken from the
+   framework's name) and `codesign --force` it; then
    `install_name_tool -add_rpath @executable_path/Frameworks` on the app binary
    and re-seal the app (`codesign --force --preserve-metadata=…`).
 3. `xcodebuild test-without-building` to install and run.
@@ -200,7 +204,24 @@ survives is the **test bundle's Info.plist**: the script writes
 `ROMM_ORIGIN`/`ROMM_USERNAME`/`ROMM_PASSWORD` into
 `Channel3Tests.xctest/Info.plist`, re-signs the xctest, and re-seals the app.
 `ServerRomGameplayTests` reads them via a fallback chain — process environment,
-then `UserDefaults`, then `Bundle.object(forInfoDictionaryKey:)`.
+then `UserDefaults`, then `Bundle.object(forInfoDictionaryKey:)`. The two test
+lengths travel the same way: `TVOS_AUDIO_SYNC_SECONDS` (the PlayStation audio
+test, default 60) and `TVOS_AUDIO_ROUTE_SECONDS` (`AudioOutputDeviceTests`,
+default 20), as does `TVOS_AUDIO_LEGACY_PROBE`, which un-skips that suite's
+replay of the build 53–57 queue accounting.
+
+## Wake the Apple TV first
+
+A sleeping Apple TV accepts the install and launches the test host, but the app
+never reaches the foreground. Anything timed against real audio hardware is
+then meaningless: the engine reports that it is running while the hardware
+pulls audio in bursts, about a third of real time, and the result reads as a
+badly broken output (`audio-learnings.md` §9). Whether the core suites are
+affected has not been checked. Nothing in
+`devicectl` wakes the device — press a button on the remote. The script prints
+a warning when `devicectl device info displays` reports `backlight is off`, and
+`AudioOutputDeviceTests` fails itself as a void run if the app was not active
+throughout.
 
 Credentials come only from the caller's environment; they are written into the
 built test bundle under the derived-data path (`/tmp`) and are **never
@@ -239,6 +260,11 @@ stack overflow, the reported GB/GBA launch crash) are device-only by nature.
   `testTurboGrafxCoreEntersLoadRoutineWithoutStackOverflow` enter `retro_load_game`
   with disposable ROM-shaped fixtures. These catch packaging, linkage, ABI, and
   stack faults without any ROM content.
+- **`Channel3Tests/AudioOutputDeviceTests`** — content-free and silent: the real
+  `LibretroAudioPlayer` on the device's audio route, fed silence at NES timing
+  for 20 s. It prints the route and its latency and asserts the queue neither
+  overflows nor runs dry. Needs no credentials; needs the device awake.
+  `TVOS_CORE_TEST_SELECTION=-only-testing:Channel3Tests/AudioOutputDeviceTests`.
 - **`Channel3Tests/ServerRomGameplayTests`** — real-content integration. It
   authenticates to RomM (OAuth2 password grant, `POST /api/token`), lists ROMs
   (`GET /api/roms?with_files=true`), downloads one ROM per bundled core

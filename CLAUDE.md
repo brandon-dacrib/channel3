@@ -91,7 +91,7 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
 - `docs/app-review-learnings.md` — read before any App Store submission or rejection reply: get the reviewer's screenshot first, what a tvOS controller requirement may and may not declare (Guideline 2.4.3, no plist key), the App Store Connect resubmission mechanics ("Update Review" before "Resubmit", notes editable while waiting, App Store-eligible export).
 - `docs/networking-learnings.md` — read before touching the download path or the review server's exposure: measuring the public Funnel path, idle-vs-total timeouts and the resume policy, why the transport is a data task and not a download task, and the `URLProtocol` stub traps.
 - `docs/on-device-testing.md` — running the core smoke + server-ROM gameplay suites on the paired Apple TV, the SwiftPM-on-device install workarounds, and the GB/GBA crash investigation status.
-- `docs/audio-learnings.md` — read before touching `LibretroAudioPlayer`, the gameplay clock, or anything that calls `LibretroSession.step`: why the audio queue must be both paced from the core's fps and bounded, how depth is measured, and the on-device sync test.
+- `docs/audio-learnings.md` — read before touching `LibretroAudioPlayer`, `AudioRing`, the gameplay clock, or anything that calls `LibretroSession.step`: why the audio queue must be paced from the core's fps, bounded, and measured in memory the app owns (never from playback callbacks, which count the route's latency as backlog), the start-threshold gate, and the on-device tests — which a sleeping Apple TV silently voids.
 
 ## Testing environment notes
 

@@ -14,14 +14,18 @@ struct SessionAudioTimingTests {
     final class FakeAudioOutput: LibretroAudioOutput {
         let sampleRate: Double
         var queuedFrames = 0
+        var startThresholdFrames = 0
+        var underrunCount: UInt64 = 0
+        var starvedFrames: UInt64 = 0
         var scheduled: [Int] = []
         var suspendCount = 0
         var resumeCount = 0
         init(sampleRate: Double) { self.sampleRate = sampleRate }
-        func schedule(interleavedStereoSamples samples: [Int16], frames: Int) {
+        func schedule(interleavedStereoSamples samples: [Int16], frames: Int) -> Int {
             precondition(samples.count == frames * 2, "chunk and frame count disagree")
             scheduled.append(frames)
             queuedFrames += frames
+            return frames
         }
         func suspend() { suspendCount += 1; queuedFrames = 0 }
         func resume() { resumeCount += 1 }
@@ -91,13 +95,79 @@ struct SessionAudioTimingTests {
         // Nothing is ever "played": the fake's queue only drains on suspend.
         for _ in 0..<600 { session.step() }
         let ceiling = session.audioQueueCeilingFrames
-        #expect(ceiling == 4_800, "5 frames × 48000 / 50")
+        #expect(ceiling == 5_760, "6 frames × 48000 / 50")
         #expect(output.queuedFrames == ceiling)
         #expect(session.audioQueueDepthFrames == ceiling)
         #expect(session.audioFramesScheduled == UInt64(ceiling))
         #expect(session.audioFramesDropped == UInt64(600 * 960 - ceiling))
-        // The chunk that crossed the ceiling was trimmed, not dropped whole.
-        #expect(output.scheduled.last == 4_800 - 4 * 960)
+        // Six whole chunks fit; everything after them was refused.
+        #expect(output.scheduled == Array(repeating: 960, count: 6))
+    }
+
+    /// The output starts, and restarts after running dry, once four video
+    /// frames of audio are waiting — at the core's timing, not at 60 Hz.
+    @Test func theOutputsStartThresholdFollowsTheCoresTiming() throws {
+        let (session, output) = try makeSession()
+        #expect(output.startThresholdFrames == 3_840, "4 frames × 48000 / 50")
+        #expect(session.audioStartThresholdFrames == 3_840)
+        #expect(session.audioStartThresholdFrames < session.audioQueueCeilingFrames)
+        session.step()
+        #expect(output.startThresholdFrames == 3_840)
+    }
+
+    /// What the output counts as a gap is the session's to report: it is the
+    /// number the on-device tests hold at zero.
+    @Test func theOutputsUnderrunsSurfaceOnTheSession() throws {
+        let (session, output) = try makeSession()
+        #expect(session.audioUnderrunCount == 0)
+        #expect(session.audioStarvedFrames == 0)
+        output.underrunCount = 2
+        output.starvedFrames = 1_234
+        #expect(session.audioUnderrunCount == 2)
+        #expect(session.audioStarvedFrames == 1_234)
+    }
+
+    /// The line the app logs when play stops has to carry every number that
+    /// tells a healthy queue from a starved or over-trimmed one.
+    @Test func theHealthSummaryCarriesEveryCounter() throws {
+        let (session, output) = try makeSession()
+        for _ in 0..<8 { session.step() }
+        output.underrunCount = 2
+        output.starvedFrames = 4_800
+        #expect(session.audioHealthSummary
+            == "rate=48000 fps=50.0000 accepted=5760 dropped=1920 (25.00%) underruns=2 starved=100 ms "
+            + "depth=120.0 ms threshold=80.0 ms ceiling=120.0 ms")
+    }
+
+    /// An output that takes less than it was offered has dropped the rest,
+    /// and the session must say so rather than count it as scheduled.
+    @Test func framesTheOutputRefusesAreCountedAsDropped() throws {
+        final class NarrowOutput: LibretroAudioOutput {
+            let sampleRate: Double
+            var queuedFrames = 0
+            var startThresholdFrames = 0
+            let underrunCount: UInt64 = 0
+            let starvedFrames: UInt64 = 0
+            init(sampleRate: Double) { self.sampleRate = sampleRate }
+            func schedule(interleavedStereoSamples samples: [Int16], frames: Int) -> Int {
+                let accepted = min(frames, 500)
+                queuedFrames += accepted
+                return accepted
+            }
+            func suspend() { queuedFrames = 0 }
+            func resume() {}
+        }
+        let romURL = try Self.makeROM()
+        defer { try? FileManager.default.removeItem(at: romURL) }
+        let session = try LibretroSession(
+            bundledCoreURL: Self.fixtureCoreURL(),
+            romURL: romURL,
+            systemDirectoryURL: FileManager.default.temporaryDirectory,
+            makeAudioOutput: { NarrowOutput(sampleRate: $0) }
+        )
+        session.step()
+        #expect(session.audioFramesScheduled == 500)
+        #expect(session.audioFramesDropped == 460)
     }
 
     @Test func suspendingFlushesAndResumingRestartsTheOutput() throws {

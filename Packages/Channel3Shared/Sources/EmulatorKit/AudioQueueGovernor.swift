@@ -18,16 +18,23 @@ import Foundation
 /// ones that belong with the frame on screen.
 public struct AudioQueueGovernor: Equatable, Sendable {
     /// The most audio allowed to sit unplayed, in video frames of the core's
-    /// declared rate. Two to three frames is the nominal depth (the player
-    /// primes about two frames of silence so that the queue never runs dry on
-    /// an ordinary timer hiccup); the ceiling leaves room for one more frame
-    /// of jitter before anything is trimmed. Five frames is 83 ms at 60 Hz —
-    /// still well inside what lip-sync tolerates, and a hundredth of the
+    /// declared rate: two frames above `startVideoFrames`, which is where the
+    /// queue peaks in steady play. That leaves room for a late tick's
+    /// catch-up frames before anything is trimmed. Six frames is 100 ms at
+    /// 60 Hz — still inside what lip-sync tolerates, and a hundredth of the
     /// multi-second lag this replaced.
     public var ceilingVideoFrames: Double
+    /// How much must be queued before the output starts playing, and before
+    /// it restarts after running dry, in video frames. In steady play the
+    /// queue then swings between this and one frame less, so the slack
+    /// beneath it — three frames, 50 ms at 60 Hz — is exactly what
+    /// `FramePacer` can catch up in one tick: a stall the pacer can repair
+    /// does not reach the bottom of the queue.
+    public var startVideoFrames: Double
 
-    public init(ceilingVideoFrames: Double = 5) {
+    public init(ceilingVideoFrames: Double = 6, startVideoFrames: Double = 4) {
         self.ceilingVideoFrames = ceilingVideoFrames
+        self.startVideoFrames = startVideoFrames
     }
 
     /// What to do with one step's audio.
@@ -47,9 +54,23 @@ public struct AudioQueueGovernor: Equatable, Sendable {
     /// (a core that has not declared it) falls back to 60 Hz so the ceiling
     /// is always finite.
     public func ceilingFrames(sampleRate: Double, framesPerSecond: Double) -> Int {
+        frames(videoFrames: ceilingVideoFrames, sampleRate: sampleRate, framesPerSecond: framesPerSecond)
+    }
+
+    /// The output's start threshold in audio frames for the given timing,
+    /// with the same fallbacks as `ceilingFrames`. Never more than the
+    /// ceiling, or the queue could not fill far enough to start.
+    public func startFrames(sampleRate: Double, framesPerSecond: Double) -> Int {
+        min(
+            frames(videoFrames: startVideoFrames, sampleRate: sampleRate, framesPerSecond: framesPerSecond),
+            ceilingFrames(sampleRate: sampleRate, framesPerSecond: framesPerSecond)
+        )
+    }
+
+    private func frames(videoFrames: Double, sampleRate: Double, framesPerSecond: Double) -> Int {
         let fps = framesPerSecond > 0 ? framesPerSecond : 60
         let rate = sampleRate > 0 ? sampleRate : 48_000
-        return Int((rate / fps * ceilingVideoFrames).rounded())
+        return max(1, Int((rate / fps * videoFrames).rounded()))
     }
 
     /// Decides how much of `incomingFrames` fits under the ceiling given

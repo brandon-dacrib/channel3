@@ -230,6 +230,9 @@ final class ServerRomGameplayTests: XCTestCase {
     /// the core must have run the expected number of frames, and the governor
     /// must have had almost nothing to discard. A climbing drop count would
     /// mean the queue is being held down by trimming rather than by pacing.
+    /// Since build 58 it also asserts the other edge: the queue must not run
+    /// dry unless this loop itself stalled (`AudioOutputDeviceTests` is the
+    /// content-free version of that check).
     @MainActor
     func testPlayStationAudioQueueStaysBoundedInRealTime() async throws {
         guard let originString = credential("ROMM_ORIGIN"),
@@ -279,9 +282,16 @@ final class ServerRomGameplayTests: XCTestCase {
         var peakDepth = 0
         var depthEachSecond: [Int] = []
         var lastSample = start
+        var lastTick = start
+        var stalls = 0
         while true {
             let now = ProcessInfo.processInfo.systemUptime
             if now - start >= duration { break }
+            // A gap this long can drain the queue's three-frame margin
+            // however well the queue behaves; PCSX-ReARMed's slower frames
+            // make such gaps on this hardware.
+            if now - lastTick > 0.040 { stalls += 1 }
+            lastTick = now
             let frames = pacer.framesToRun(at: now, framesPerSecond: session.framesPerSecond)
             for _ in 0..<frames { session.step(GameInput()) }
             peakDepth = max(peakDepth, session.audioQueueDepthFrames)
@@ -303,11 +313,17 @@ final class ServerRomGameplayTests: XCTestCase {
         print("[ServerRomGameplayTests] PlayStation audio: \(rom.fileName) fps=\(session.framesPerSecond) "
             + "rate=\(session.audioSampleRate) frames=\(session.framesRendered) scheduled=\(session.audioFramesScheduled) "
             + "played=\(played) dropped=\(session.audioFramesDropped) peakDepth=\(peakDepth) ceiling=\(ceiling) "
+            + "underruns=\(session.audioUnderrunCount) starved=\(session.audioStarvedFrames) stalls=\(stalls) "
             + "depthEachSecond=\(depthEachSecond)")
         XCTAssertLessThanOrEqual(peakDepth, ceiling, "the audio queue grew past the governor's ceiling")
-        XCTAssertLessThan(
-            session.audioQueueDepthSeconds, 0.1,
+        // The ceiling is six video frames: 100 ms at 60 Hz, 120 ms for a PAL disc.
+        XCTAssertLessThanOrEqual(
+            session.audioQueueDepthSeconds, Double(ceiling) / session.audioSampleRate,
             "audio is still \(session.audioQueueDepthSeconds) s behind the picture after \(duration) s"
+        )
+        XCTAssertLessThanOrEqual(
+            Int(session.audioUnderrunCount), stalls,
+            "the audio queue ran dry \(session.audioUnderrunCount) times but this loop only stalled \(stalls) times"
         )
         XCTAssertGreaterThan(played, 0, "the player reported nothing played back, so the depth is not being measured")
         XCTAssertEqual(

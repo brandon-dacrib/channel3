@@ -69,13 +69,18 @@ identity="$(sed -n 's/^Authority=\(Apple Development.*\)$/\1/p' "$cs_out" | head
 echo "==> re-signing identity: $identity"
 
 # Fix each embedded package framework whose bundle id collides with the app,
-# then make sure the app can find its frameworks on device.
+# then make sure the app can find its frameworks on device. Every framework is
+# checked, not only `*PackageProduct.framework`: Xcode 27 also embeds a package
+# *target* shared by two products under its plain name
+# (`Channel3Domain.framework`) with the app's identifier, and installd rejects
+# that one the same way. The core frameworks carry their own identifiers and
+# are left alone.
 resealed=0
-for fw in "$app"/Frameworks/*PackageProduct.framework; do
+for fw in "$app"/Frameworks/*.framework; do
   [ -d "$fw" ] || continue
   fw_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$fw/Info.plist" 2>/dev/null || true)"
   [ "$fw_id" = "$bundle_identifier" ] || continue
-  suffix="$(basename "$fw" | sed 's/_.*//' | tr '[:upper:]' '[:lower:]')"
+  suffix="$(basename "$fw" .framework | sed 's/_.*//' | tr '[:upper:]' '[:lower:]')"
   new_id="$bundle_identifier.$suffix"
   echo "==> fixing duplicate id on $(basename "$fw"): $fw_id -> $new_id"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $new_id" "$fw/Info.plist"
@@ -103,7 +108,10 @@ fi
 readonly xctest_plist="$app/PlugIns/Channel3Tests.xctest/Info.plist"
 if [ -f "$xctest_plist" ]; then
   injected_creds=0
-  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
+  # The TVOS_AUDIO_* knobs are not credentials, but they reach the device the
+  # same way: the length in seconds of the PlayStation audio test and of
+  # AudioOutputDeviceTests, and the switch for the latter's legacy probe.
+  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD TVOS_AUDIO_SYNC_SECONDS TVOS_AUDIO_ROUTE_SECONDS TVOS_AUDIO_LEGACY_PROBE; do
     value="${!var:-}"
     [ -n "$value" ] || continue
     /usr/libexec/PlistBuddy -c "Delete :$var" "$xctest_plist" 2>/dev/null || true
@@ -133,7 +141,7 @@ fi
 readonly xctestrun="$(ls "$derived_data"/Build/Products/*.xctestrun 2>/dev/null | head -1)"
 if [ -n "${xctestrun:-}" ]; then
   /usr/libexec/PlistBuddy -c "Add :Channel3Tests:CommandLineArguments array" "$xctestrun" 2>/dev/null || true
-  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD; do
+  for var in ROMM_ORIGIN ROMM_TOKEN ROMM_USERNAME ROMM_PASSWORD TVOS_AUDIO_SYNC_SECONDS TVOS_AUDIO_ROUTE_SECONDS TVOS_AUDIO_LEGACY_PROBE; do
     value="${!var:-}"
     [ -n "$value" ] || continue
     /usr/libexec/PlistBuddy -c "Delete :Channel3Tests:EnvironmentVariables:$var" "$xctestrun" 2>/dev/null || true
@@ -143,6 +151,20 @@ if [ -n "${xctestrun:-}" ]; then
     echo "==> forwarded $var to the test runner"
   done
 fi
+
+# A sleeping Apple TV still installs and launches the test host, but never
+# brings it to the foreground, and anything timed against real audio hardware
+# then measures the device's sleep (AudioOutputDeviceTests fails itself as a
+# void run). Nothing here can wake it, so say so before the run rather than
+# after. Captured into a variable first: a pipe into `grep -q` under pipefail
+# reports failure when grep closes the pipe early.
+displays="$(xcrun devicectl device info displays --device "$device_id" --timeout 20 2>/dev/null || true)"
+case "$displays" in
+  *"backlight is off"*)
+    echo "==> WARNING: the Apple TV's display is asleep. Wake it with the remote before"
+    echo "    trusting any audio or timing result from this run."
+    ;;
+esac
 
 echo "==> test-without-building (install + run on $device_id)"
 xcodebuild test-without-building \

@@ -21,6 +21,24 @@ struct AudioQueueGovernorTests {
         #expect(governor.ceilingFrames(sampleRate: 44_100, framesPerSecond: -1) == 3_675)
     }
 
+    @Test func theDefaultsLeaveTwoFramesOfHeadroomAboveTheStartThreshold() {
+        let defaults = AudioQueueGovernor()
+        #expect(defaults.startVideoFrames == 4)
+        #expect(defaults.ceilingVideoFrames == 6)
+        // FCEUmm NTSC: 48 kHz at 60.0998 Hz is 798.7 audio frames per video frame.
+        let fps = 1_008_307_711.0 / 16_777_215.0
+        #expect(defaults.startFrames(sampleRate: 48_000, framesPerSecond: fps) == 3_195)
+        #expect(defaults.ceilingFrames(sampleRate: 48_000, framesPerSecond: fps) == 4_792)
+        // Unknown timing falls back to 48 kHz at 60 Hz, as the ceiling does.
+        #expect(defaults.startFrames(sampleRate: 0, framesPerSecond: 0) == 3_200)
+    }
+
+    @Test func theStartThresholdNeverExceedsTheCeiling() {
+        // Otherwise the queue could never fill far enough to start playing.
+        let inverted = AudioQueueGovernor(ceilingVideoFrames: 2, startVideoFrames: 4)
+        #expect(inverted.startFrames(sampleRate: 48_000, framesPerSecond: 60) == 1_600)
+    }
+
     @Test func everythingIsKeptWhileTheQueueIsUnderTheCeiling() {
         let plan = governor.plan(queuedFrames: 1_600, incomingFrames: 800, sampleRate: 48_000, framesPerSecond: 60)
         #expect(plan == .init(keepFrames: 800, dropFrames: 0))
@@ -69,6 +87,59 @@ struct AudioQueueGovernorTests {
         #expect(dropped > 0, "a 60 Hz timer on a 59.94 Hz core overproduces, and the surplus must be discarded")
         // The surplus is 0.1 % of production, not a steady stream of gaps.
         #expect(Double(dropped) / Double(perStep * 60 * 300) < 0.002)
+    }
+
+    /// The fault build 58 removed, as arithmetic. Builds 53–57 took the queue
+    /// depth from `.dataPlayedBack` completions, which fire once the output
+    /// *device* has played a buffer, so the depth counted everything still in
+    /// flight through the route as if it were backlog. The Apple TV's HDMI
+    /// route reports 80 ms; the ceiling was five video frames, 83 ms. A
+    /// governor told that has about 3 ms to work with. In this model it
+    /// settles into refusing one tick's audio in every six, and the hardware
+    /// runs dry for that tick: a 17 ms dropout ten times a second. Told the
+    /// truth — what the ring reports — the same governor discards nothing
+    /// and the output never runs dry.
+    @Test func countingTheRoutesLatencyAsBacklogDiscardsAudioAndStarvesTheQueue() {
+        func play(routeLatency: Double) -> (droppedShare: Double, ticksWithAGapShare: Double) {
+            let sampleRate = 48_000.0, fps = 60.0
+            let step = 80, pull = 240, chunk = 800          // one loop step is 80 audio frames
+            let latencyPulls = Int((routeLatency * sampleRate / Double(pull)).rounded())
+            var queue = 1_600                               // the 33 ms of priming silence
+            var renderedPerPull: [Int] = []
+            var produced = 0, dropped = 0, ticks = 0, ticksWithAGap = 0
+            var ranDrySinceTheLastTick = false
+            for elapsed in stride(from: step, through: Int(sampleRate) * 20, by: step) {
+                if elapsed % pull == 0 {
+                    let taken = min(queue, pull)
+                    queue -= taken
+                    renderedPerPull.append(taken)
+                    if taken < pull { ranDrySinceTheLastTick = true }
+                }
+                if elapsed % chunk == 0 {
+                    let inFlight = renderedPerPull.suffix(latencyPulls).reduce(0, +)
+                    let plan = governor.plan(
+                        queuedFrames: queue + inFlight, incomingFrames: chunk, sampleRate: sampleRate, framesPerSecond: fps
+                    )
+                    if elapsed > Int(sampleRate) {           // past the start-up second
+                        ticks += 1
+                        if ranDrySinceTheLastTick { ticksWithAGap += 1 }
+                        produced += chunk
+                        dropped += plan.dropFrames
+                    }
+                    ranDrySinceTheLastTick = false
+                    queue += plan.keepFrames
+                }
+            }
+            return (Double(dropped) / Double(produced), Double(ticksWithAGap) / Double(ticks))
+        }
+
+        let measuredAtTheQueue = play(routeLatency: 0)
+        #expect(measuredAtTheQueue.droppedShare == 0)
+        #expect(measuredAtTheQueue.ticksWithAGapShare == 0)
+
+        let measuredThroughHDMI = play(routeLatency: 0.080)
+        #expect(abs(measuredThroughHDMI.droppedShare - 1.0 / 6) < 0.01, "dropped \(measuredThroughHDMI.droppedShare)")
+        #expect(abs(measuredThroughHDMI.ticksWithAGapShare - 1.0 / 6) < 0.01, "gaps \(measuredThroughHDMI.ticksWithAGapShare)")
     }
 }
 

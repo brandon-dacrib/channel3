@@ -3,6 +3,7 @@ import Combine
 import EmulatorKit
 import Channel3API
 import Channel3Domain
+import OSLog
 import SwiftUI
 
 public enum LibraryBrowsePresentation: Equatable {
@@ -2143,6 +2144,7 @@ private struct LibraryGameView: View {
         guard !hasEndedSession else { return }
         hasEndedSession = true
         recordActiveTick()
+        if !pauseState.isPaused { logAudioHealth("end") }
         autoSaveIfEnabled()
         // Settings edits the default profile; put it back once the game is
         // over so a per-game layout never leaks into the next screen.
@@ -2305,6 +2307,7 @@ private struct LibraryGameView: View {
         overlay.open()
         Task { remoteStates = await connection.states(forRomID: game.id) }
         recordActiveTick()
+        logAudioHealth("pause")
         // Nothing queued should play over the overlay or after the app is
         // backgrounded, and nothing stale should play on resume.
         session?.suspendAudio()
@@ -2316,6 +2319,20 @@ private struct LibraryGameView: View {
             pauseFocus = .resume
         }
     }
+
+    /// One entry in the unified log (Console.app: subsystem is the app's
+    /// bundle identifier, category `audio`) each time play stops. It is the
+    /// only view of the audio queue in a real session on the television:
+    /// whether it ran dry, and whether the governor discarded sound. Counters
+    /// only — nothing about the game or the player.
+    private func logAudioHealth(_ moment: String) {
+        guard let session else { return }
+        Self.audioLog.notice("\(moment, privacy: .public): \(session.audioHealthSummary, privacy: .public)")
+    }
+
+    private static let audioLog = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "games.channel3.atv", category: "audio"
+    )
 
     private func resumeGameplay() {
         guard pauseState.isPaused else { return }

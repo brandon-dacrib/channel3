@@ -94,6 +94,22 @@ Verification:
   careless way — the full declared size, whatever length it is told — so the host
   is tested against the behaviour it has to survive.
 
+- **Archive and upload, 1.0.1 (59).** Archived from commit `9671897` in a detached
+  worktree outside `~/Documents` (`make-release-worktree.sh`: 27 submodule entries
+  identical, worktree clean). `bump-build-number.sh --check` OK (1.0.1, build 59);
+  `test-bump-build-number.sh` and `test-release-readiness.py` pass;
+  `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the app dSYM;
+  `archive-inventory.py` exited 0, inventory kept in `.build/releases/build-59/`
+  with both logs. The archive log's only warning is the usual AppIntents one.
+  Exported with `.build/ExportOptions.plist`, so **this build is internal-only**
+  (`testFlightInternalTestingOnly`): `Upload succeeded`, `EXPORT SUCCEEDED`,
+  December 22, 2026, 16:35 EST, with no warnings or errors in the export log.
+  Build 58 was the App Store-eligible export for 1.0.1 and does not have these
+  fixes; a 1.0.1 submission that should carry them needs a new build number
+  exported with `ExportOptions-AppStore.plist`. Processing in App Store Connect,
+  the build's appearance in the internal group, and its export-compliance prompt
+  were not checked.
+
 ## 1.0.1 (58): the audio queue is measured where it is (December 21, 2026)
 
 The maintainer reported "audio janked" with a phone recording of an NES title on the

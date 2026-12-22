@@ -120,6 +120,20 @@ approved and closed (last bullets).
   (`LegalView`) will point at `releases/tag/tvos-1.0.1-build.58`, which does not
   exist — the only releases are `v1.0` (build 44) and a draft for build 35 — and
   the submission pack and review notes still describe 1.0 (56).
+- **Archive and upload, 1.0.1 (58).** Archived from commit `c3a0431` in the same
+  detached worktree (clean; that commit changes only the marketing version and
+  documentation relative to the tested tree, and the simulator suites were not
+  re-run for it). `bump-build-number.sh --check` OK (1.0.1, build 58);
+  `test-bump-build-number.sh` and `test-release-readiness.py` pass;
+  `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the app dSYM;
+  `archive-inventory.py` exited 0, inventory saved beside the archive; the archive
+  log's only warning is the usual AppIntents one. Exported with
+  `.build/ExportOptions-AppStore.plist` (no `testFlightInternalTestingOnly`). The
+  first export failed with "The Internet connection appears to be offline" before
+  anything was sent; the retry reported `Upload succeeded`, `EXPORT SUCCEEDED`,
+  December 21, 2026, 20:02 EST, with no warnings or errors in its log. Processing
+  in App Store Connect, the build's appearance in the internal group, and its
+  export-compliance prompt were not checked.
 
 ## Build 57: first-run hardening from the build 56 audit (December 5, 2026)
 

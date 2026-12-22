@@ -9,8 +9,8 @@ first native library shell.
 The maintainer reported "audio janked" with a phone recording of an NES title on the
 Apple TV, build 57. The audio path is shared by every core, so this is not an NES
 fix. Reasoning, and what is still unproven, in
-[`audio-learnings.md`](audio-learnings.md) §4, §5 and §9. Internal TestFlight only;
-build 56 stays in App Review.
+[`audio-learnings.md`](audio-learnings.md) §4, §5 and §9. **Archived, not uploaded:**
+App Store Connect refused the build because version 1.0 is closed (last bullet).
 
 - **Cause, derived rather than observed.** Builds 53–57 took the audio queue's depth
   from `.dataPlayedBack` completion callbacks, which Apple documents as firing after
@@ -73,9 +73,11 @@ build 56 stays in App Review.
   session and nothing in `devicectl` wakes it. Three runs of
   `AudioOutputDeviceTests` installed and launched there (which proves the script
   fix) and are void as measurements: the app never became active and the hardware
-  pulled about a third of real time. The only device figure is the route itself:
-  `HDMIOutput`, 80.0 ms output latency, 5.0 ms I/O buffer, tvOS 27.2.1. **Nobody has
-  listened to this build.** `testPlayStationAudioQueueStaysBoundedInRealTime` was
+  pulled about a third of real time. They do show that the Release build starts its
+  engine on the device and that the render block runs on the audio thread there
+  without trapping (67,560 frames rendered in the last run). The only other device
+  figure is the route itself: `HDMIOutput`, 80.0 ms output latency, 5.0 ms I/O
+  buffer, tvOS 27.2.1. **Nobody has listened to this build.** `testPlayStationAudioQueueStaysBoundedInRealTime` was
   not run either (no `ROMM_TOKEN` this session); its assertions were updated for the
   new ceiling and it compiles.
 - **Qualification steps for the maintainer**, Apple TV awake, Xcode open:
@@ -89,6 +91,27 @@ build 56 stays in App Review.
   If the jank survives step 1 with clean counters, the fault is outside the queue;
   with `underruns` climbing, it is main-thread stalls in the gameplay view, which no
   test here can see.
+- **Archive and upload: archived, upload refused, nothing reached TestFlight.**
+  Archived from commit `9086358` in the detached worktree (25 submodules at their
+  pins, worktree clean). `bump-build-number.sh --check` OK (1.0, build 58);
+  `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the app dSYM;
+  `archive-inventory.py` exited 0; the archive log's only warning is the usual
+  "Metadata extraction skipped, no AppIntents.framework dependency found". The export
+  with `.build/ExportOptions.plist` (`testFlightInternalTestingOnly=true`) failed at
+  upload, December 21, 2026, 19:50 EST, `** EXPORT FAILED **`:
+  *"Invalid Pre-Release Train. The train version '1.0' is closed for new build
+  submissions"* and *"CFBundleShortVersionString [1.0] … must contain a higher
+  version than that of the previously approved version [1.0]"*. Read literally,
+  **version 1.0 has been approved by App Review** since the December 5 resubmission
+  of build 56, and no build numbered 1.0 can be uploaded again, for internal testing
+  or anything else. Whether 1.0 is on sale was not checked in App Store Connect.
+  Build number 58 was not consumed. **Open decision for the maintainer:** the next
+  marketing version (`MARKETING_VERSION`, which
+  `Scripts/bump-build-number.sh` deliberately never touches). Once it is set, the
+  same commit plus that change archives and uploads as before; a new version needs a
+  fresh Beta App Review before external testers can have it, and internal testers
+  do not wait. The branch `fix/audio-queue-device-latency` is pushed and **not
+  merged to `main`**, because nothing has shipped from it.
 
 ## Build 57: first-run hardening from the build 56 audit (December 5, 2026)
 

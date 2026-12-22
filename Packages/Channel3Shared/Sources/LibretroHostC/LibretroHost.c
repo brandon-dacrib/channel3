@@ -793,6 +793,21 @@ bool channel3_libretro_serialize(Channel3LibretroSession *session, void *destina
 
 bool channel3_libretro_unserialize(Channel3LibretroSession *session, const void *data, size_t size) {
     if (!session || active_session != session || !session->loaded || !data || size == 0) return false;
+    // A state arrives from the server, so its length is whatever was stored
+    // there: truncated, or written by another core. libretro promises a core
+    // a buffer of retro_serialize_size() bytes, and plenty of cores read that
+    // much whatever `size` says. A short state is therefore handed over in a
+    // zero-filled buffer of the full size, so the core's read stays inside
+    // memory the host owns; `size` still reports what was really supplied.
+    const size_t expected = session->serialize_size();
+    if (expected > size) {
+        uint8_t *padded = calloc(1, expected);
+        if (!padded) return false;
+        memcpy(padded, data, size);
+        const bool restored = session->unserialize(padded, size);
+        free(padded);
+        return restored;
+    }
     return session->unserialize(data, size);
 }
 

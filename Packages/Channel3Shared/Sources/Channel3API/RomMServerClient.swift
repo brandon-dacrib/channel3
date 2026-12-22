@@ -950,6 +950,24 @@ public enum BatterySaveSync {
         localStaged ?? remote
     }
 
+    /// The file a ROM's battery save is staged under: `<emulator>-romm-<id>.srm`.
+    ///
+    /// The tag is not always this app's own core name. A sync negotiation
+    /// names saves written by other devices, and their `emulator` value is
+    /// whatever that client sent RomM, so it is reduced to something that can
+    /// only ever be one path component: separators and control characters
+    /// become `-`, and the length is bounded so the name stays a legal one.
+    /// A leading dot goes too — the pending-save scan skips hidden files, so
+    /// a save staged under one would never be uploaded or cleaned up.
+    public static func stagingFileName(emulatorTag: String, romID: Int) -> String {
+        var cleaned = String(String.UnicodeScalarView(emulatorTag.unicodeScalars.prefix(64).map { scalar in
+            scalar == "/" || scalar == "\\" || scalar == ":" || scalar.value < 0x20 || scalar.value == 0x7F
+                ? "-" : scalar
+        }))
+        if cleaned.hasPrefix(".") { cleaned = "-" + cleaned.dropFirst() }
+        return "\(cleaned.isEmpty ? "unknown" : cleaned)-romm-\(romID).srm"
+    }
+
     /// Whether the current SRAM must be uploaded on exit. Skips empty SRAM and
     /// the case where nothing changed since what was staged at launch.
     public static func needsUpload(current: Data?, stagedAtLaunch: Data?, pendingAtLaunch: Bool = false) -> Bool {
@@ -1609,7 +1627,7 @@ public enum RomMServerError: Error, Equatable, LocalizedError {
 /// act on.
 ///
 /// `URLError`'s own text does not survive contact with a home network: a RomM
-/// server entered as `192.168.7.243:8090` and tried over HTTPS reports "A TLS
+/// server entered as `192.168.1.50:8090` and tried over HTTPS reports "A TLS
 /// error caused the secure connection to fail", which says nothing about the
 /// one thing that would fix it. Every message here names the address back and
 /// says what to change.
@@ -1624,7 +1642,7 @@ public struct ServerConnectionFailure: Error, Equatable, Sendable {
         case other(String)
     }
 
-    /// The address as typed, without a scheme: "192.168.7.243:8090".
+    /// The address as typed, without a scheme: "192.168.1.50:8090".
     public let address: String
     /// The scheme of the attempt this failure came from.
     public let isSecure: Bool
@@ -1997,10 +2015,25 @@ extension RomMServerClient: RomMLibraryServing {
         return game
     }
 
+    /// Downloads one image named by the server's library metadata.
+    ///
+    /// `path` is server-supplied and is usually relative to the paired origin,
+    /// but RomM also hands back absolute URLs — a platform's `url_logo` points
+    /// at a metadata provider's image host. The bearer token is the paired
+    /// server's credential and is sent to that origin only: a request to any
+    /// other host goes out with no `Authorization` header, and a URL that is
+    /// not HTTP(S) is refused outright.
     public func artwork(origin: ServerOrigin, accessToken: String, path: String) async throws -> Data {
-        let url = URL(string: path).flatMap { $0.scheme == nil ? nil : $0 }
-            ?? origin.webURL(path: path)
-        let (data, response) = try await send(url, method: "GET", accessToken: accessToken)
+        let absolute = URL(string: path).flatMap { $0.scheme == nil ? nil : $0 }
+        if let scheme = absolute?.scheme?.lowercased(), scheme != "https", scheme != "http" {
+            throw RomMAPIError.invalidPayload
+        }
+        let url = absolute ?? origin.webURL(path: path)
+        let (data, response) = try await send(
+            url,
+            method: "GET",
+            accessToken: origin.isSameOrigin(as: url) ? accessToken : nil
+        )
         guard response.statusCode == 200 else { throw apiError(response: response, data: data) }
         return data
     }

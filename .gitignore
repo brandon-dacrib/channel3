@@ -39,5 +39,6 @@ Packages/**/.swiftpm/xcode/xcuserdata/
 __pycache__/
 *.pyc
 
-# Local AI-assistant session settings.
+# Local AI-assistant session settings and canvas state.
 .claude/
+.nodeterm/

@@ -26,8 +26,15 @@ final class GameplayFullscreenUITests: XCTestCase {
     }
 
     func testLiveDHCPSearchDomainDiscoveryWhenEnabled() throws {
-        guard ProcessInfo.processInfo.environment["CHANNEL3_RUN_LIVE_SERVER_TEST"] == "1" else {
-            throw XCTSkip("Enable this test explicitly to exercise DHCP search-domain discovery.")
+        // A live test of the network this Mac is on: the server it should
+        // find is the tester's own, so it is named by the environment rather
+        // than written here (`https://romm.<your DHCP search domain>`).
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["CHANNEL3_RUN_LIVE_SERVER_TEST"] == "1",
+              let expectedOrigin = environment["CHANNEL3_LIVE_SERVER_ORIGIN"], !expectedOrigin.isEmpty else {
+            throw XCTSkip(
+                "Set CHANNEL3_RUN_LIVE_SERVER_TEST=1 and CHANNEL3_LIVE_SERVER_ORIGIN to exercise DHCP search-domain discovery."
+            )
         }
 
         continueAfterFailure = false
@@ -36,10 +43,14 @@ final class GameplayFullscreenUITests: XCTestCase {
         app.launchEnvironment["CHANNEL3_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 15))
+        // The live server's version is whatever it runs today.
+        let connected = app.staticTexts.containing(
+            NSPredicate(format: "label BEGINSWITH %@", "Connected to RomM ")
+        ).firstMatch
+        XCTAssertTrue(connected.waitForExistence(timeout: 15))
         XCTAssertEqual(
             app.textFields["channel3-server-address"].value as? String,
-            "https://romm.dacrib.net"
+            expectedOrigin
         )
     }
 
@@ -72,7 +83,7 @@ final class GameplayFullscreenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["CHANNEL3_UI_TEST_RESET_SERVER"] = "1"
         app.launchEnvironment["CHANNEL3_UI_TEST_PLAINTEXT_SERVER"] = "1"
-        app.launchEnvironment["CHANNEL3_UI_TEST_SERVER_ADDRESS"] = "192.168.7.243:8090"
+        app.launchEnvironment["CHANNEL3_UI_TEST_SERVER_ADDRESS"] = "192.168.1.50:8090"
         app.launchEnvironment["CHANNEL3_UI_TEST_SHOW_CONNECTION"] = "1"
         app.launch()
 
@@ -84,7 +95,7 @@ final class GameplayFullscreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Connected to RomM 5.0.0"].waitForExistence(timeout: 10))
         XCTAssertEqual(
             app.textFields["channel3-server-address"].value as? String,
-            "http://192.168.7.243:8090"
+            "http://192.168.1.50:8090"
         )
 
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

@@ -81,4 +81,51 @@ struct BatterySaveTests {
         let snapshot = try #require(session.batterySave())
         #expect(Array(snapshot.prefix(4)) == [1, 2, 4, 7])
     }
+
+    @Test func saveStateRoundTripsThroughTheCore() throws {
+        let session = try makeSession()
+        let size = try session.saveState().count
+        #expect(size > 0)
+
+        let written = Data((0..<size).map { UInt8(($0 * 11 + 5) & 0xFF) })
+        try session.loadState(written)
+        #expect(try session.saveState() == written)
+    }
+
+    /// A state comes from the server, so its length is whatever was stored
+    /// there. The fixture restores the way careless real cores do — it copies
+    /// its whole declared size whatever length it is told — so a host that
+    /// hands over the short buffer as it is lets the core read past the end.
+    ///
+    /// The short state is a slice of a larger buffer filled with 0xFF, which
+    /// makes the over-read visible instead of merely undefined: without the
+    /// host's zero-filled copy, the bytes after the slice come back as 0xFF.
+    @Test func aShortSaveStateIsNeverReadPastItsEnd() throws {
+        let session = try makeSession()
+        let size = try session.saveState().count
+        try #require(size > 4)
+        try session.loadState(Data(repeating: 0xAA, count: size))
+
+        // The slice must not start at index 0: `Data` copies a short slice
+        // from the front into inline storage, which would hide the buffer
+        // behind it. From further in, it shares the backing bytes.
+        let backing = Data(repeating: 0xFF, count: size * 4)
+        let short = backing[size..<(size + 4)]
+        try session.loadState(short)
+
+        let restored = try session.saveState()
+        #expect(Array(restored.prefix(4)) == [0xFF, 0xFF, 0xFF, 0xFF])
+        #expect(restored.dropFirst(4).allSatisfy { $0 == 0 })
+    }
+
+    @Test func aSaveStateLongerThanTheCoreExpectsIsPassedThrough() throws {
+        let session = try makeSession()
+        let size = try session.saveState().count
+
+        // Cores with variable-size states accept more than the size they
+        // report up front, so a longer state is the core's to judge.
+        let long = Data((0..<(size * 2)).map { UInt8($0 & 0xFF) })
+        try session.loadState(long)
+        #expect(try session.saveState() == long.prefix(size))
+    }
 }

@@ -1,8 +1,98 @@
 # Current implementation status
 
-**Updated:** December 21, 2026
+**Updated:** December 22, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## 1.0.1 (59): fixes from the pre-publication security review (December 22, 2026)
+
+A full security review ahead of publishing the source found four defects in how
+the app handles what the paired server sends it. None needs a compromised device;
+all need a server (or library metadata) that supplies the wrong thing. The rules
+they produced are in [`coordination.md`](coordination.md) (decision log, December
+22) and [`networking-learnings.md`](networking-learnings.md) §7; the trust model
+is now stated in [`../SECURITY.md`](../SECURITY.md).
+
+- **The device token left the paired server.** `RomMServerClient.artwork` took a
+  server-supplied path, and when that path was an absolute URL it sent the request
+  there *with* `Authorization: Bearer …`. RomM's platform `url_logo` is such a URL,
+  on a metadata provider's image host, so this happened in ordinary use, not only
+  against a hostile server; `testDownloadsAnAbsolutePlatformLogoFromTheAPIValue`
+  asserted the header was present. The token now goes only to the paired origin
+  (`ServerOrigin.isSameOrigin(as:)`: scheme, host and port), other hosts are
+  fetched without it, and a URL that is not HTTP(S) is refused before any request.
+- **A file name could crash the app.** `ServerOrigin.webURL(path:)` assigned a
+  server-supplied path to `URLComponents.percentEncodedPath`, which ends the
+  process on a space, a non-ASCII character, a stray `%` or a bracket. Reproduced
+  against the real source before the fix with
+  `/assets/romm/resources/media/Super Mario Bros 3.png`: fatal error, `SIGTRAP`.
+  Paths are now escaped by `ServerOrigin.percentEncodedPath`, which leaves
+  well-formed escapes alone; `apiURL(path:)` takes the same route.
+- **A save's file name came from another device.** `/sync/negotiate` names saves
+  written by other clients, and their `emulator` value went straight into
+  `Caches/BatterySaves/<emulator>-romm-<id>.srm`. A value containing `../` moved
+  the write (and the delete on a `delete` action) elsewhere in the app container,
+  limited to names ending `-romm-<id>.srm`. `BatterySaveSync.stagingFileName` now
+  reduces the tag to one path component.
+- **A short save state was read past its end.** State bytes from the server went
+  to `retro_unserialize` at whatever length they had. libretro promises a core
+  `retro_serialize_size()` bytes and many cores read that much regardless, so a
+  truncated state, or one written by another core, became a heap over-read inside
+  the core. The host now hands a short state over in a zero-filled buffer of the
+  full size and still reports the supplied length; longer states pass through
+  unchanged, because variable-size cores accept them.
+- **Private addresses are out of code and tests.** The plain-HTTP fixtures use
+  `192.168.1.50:8090`, the search-domain test uses `example.net`, and the opt-in
+  live discovery UI test reads its expected server from
+  `CHANNEL3_LIVE_SERVER_ORIGIN`. `.nodeterm/` is ignored.
+
+Reviewed and left as they are: archive expansion (`ROMArchive`), firmware staging
+(names must match the fixed BIOS list), ROM file naming, the RASTATE parser, the
+libretro host's audio/video/SRAM bounds, core loading (a fixed enum; the server
+cannot influence `dlopen`), and the debug-only UI-test hooks. Redirects were
+measured: `URLSession` drops the `Authorization` header on every redirect.
+
+Known and not changed in this build, in rough order of worth:
+
+- The bundled cores are memory-unsafe parsers of server-supplied ROMs. That is the
+  product; it is now said plainly in `SECURITY.md`.
+- Disconnecting deletes the local credential but does not revoke the token on the
+  server, and the stored `expiresAt` is never checked.
+- Nothing on the pairing screen says when a server is being reached over plain
+  HTTP, where the token is readable on the local network.
+- The Keychain item is stored with the default accessibility class rather than a
+  `ThisDeviceOnly` one. Apple TV has no backups to restore it from, so this is
+  form rather than exposure; it was not changed untested.
+- A hostile server can still exhaust memory with an oversized JSON or error body.
+
+Verification:
+
+- `swift test --package-path Packages/Channel3Shared`: 226 tests, 0 failures (94
+  XCTest, 132 Swift Testing); 11 are new and one, the absolute-logo test, now
+  asserts the opposite of what it did. Run with `--scratch-path` outside
+  `~/Documents`; in place, codesigning the test bundles fails on iCloud's
+  `com.apple.FinderInfo` ("detritus"), the same fault as archiving in place.
+- tvOS 27.0 simulator (Apple TV 4K, 3rd generation), signed Debug build with
+  derived data outside `~/Documents`: `Channel3Tests` ran 108 tests with 0
+  failures and 3 skipped (the two live-server gameplay tests and the legacy audio
+  probe, all opt-in), and
+  `GameplayFullscreenUITests/testAddressTypedWithoutASchemeConnectsOverPlainHTTP`
+  passed against the renamed fixture address. The rest of the UI suite was not
+  run; nothing it drives changed. The staging-name function's leading-dot rule
+  was added after this run and is covered by the package tests only.
+- `Scripts/test-core-dsym-pipeline.sh` and
+  `Scripts/verify-core-dsyms.sh --artifacts .build/cores` pass (25 core dSYMs).
+- Not verified: none of this has run on a real Apple TV, and no real RomM server
+  was used. The token rule is proven against a stub transport, not against a
+  server whose platform logos live on another host.
+- The short-state test was run against the previous `LibretroHost.c` and fails
+  there (`restored.dropFirst(4).allSatisfy { $0 == 0 }`), then passes with the fix.
+  Its first version did not fail: `Data` copies a short slice taken from index 0
+  into inline storage, which hid the buffer behind it. The slice now starts
+  further in.
+- The fixture core (`TestLibretroCore.c`) gained a 16-byte state that restores the
+  careless way — the full declared size, whatever length it is told — so the host
+  is tested against the behaviour it has to survive.
 
 ## 1.0.1 (58): the audio queue is measured where it is (December 21, 2026)
 

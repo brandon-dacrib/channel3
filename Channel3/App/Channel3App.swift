@@ -142,7 +142,7 @@ private struct UITestPlaintextOnlyValidator: RomMServerValidating {
                 ServerConnectionFailure(origin: origin, error: URLError(.secureConnectionFailed))
             )
         }
-        guard origin.description == "http://192.168.7.243:8090" else {
+        guard origin.description == "http://192.168.1.50:8090" else {
             throw RomMServerError.connection(
                 ServerConnectionFailure(origin: origin, error: URLError(.cannotConnectToHost))
             )

@@ -97,3 +97,27 @@ pairing path are in [`server-discovery.md`](server-discovery.md).
   the login and a real ROM download, run a few times, shows relay trouble in
   a minute. Pair it with `kubectl -n tailscale-system logs ts-romm-funnel-…`
   filtered for `i/o timeout|home is now`.
+
+## 7. The token goes to one origin — check, don't assume
+
+- **RomM hands back URLs that are not RomM's.** A platform's `url_logo` is an
+  absolute URL on a metadata provider's image host. Until December 22, 2026
+  `RomMServerClient.artwork` sent the paired server's bearer token with it, to
+  whatever host the metadata named, and a unit test asserted exactly that. The
+  rule now: `Authorization` is attached only when `ServerOrigin.isSameOrigin(as:)`
+  is true for the final URL — same scheme, host and port — and a URL that is not
+  HTTP(S) is refused. Same host is not same origin: `http://` on an `https://`
+  server, another port, or `romm.example.com.evil.test` all go without the token.
+- **Redirects do not carry the token.** Measured on this Mac (Xcode 27.1) with two
+  local servers: `URLSession` dropped a hand-set `Authorization` header on every
+  redirect, same-origin included. So a redirect cannot leak the token, and a
+  server that redirects an authenticated request will see the retry arrive
+  unauthenticated — a `401` after a redirect is this, not a bad token.
+- **`URLComponents` setters trap; they do not fail.** `percentEncodedPath` ends
+  the process on a space, a non-ASCII character, a stray `%` or a bracket. Library
+  metadata is full of them ("Super Mario Bros 3.png"), so one scraped file name
+  could take the app down on every launch. Escape with
+  `ServerOrigin.percentEncodedPath` first; it keeps well-formed escapes and is
+  swept across every scalar through Latin Extended-A in
+  `testNoServerSuppliedPathCanTrapURLConstruction`. The query half had already
+  been fixed the same way — fixing one setter and not its neighbour is the trap.

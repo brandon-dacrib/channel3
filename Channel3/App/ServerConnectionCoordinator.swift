@@ -1753,7 +1753,13 @@ final class ServerConnectionCoordinator: ObservableObject {
     static func batterySaveStagingURL(emulatorTag: String, romID: Int) -> URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appending(path: "BatterySaves", directoryHint: .isDirectory)
-            .appending(path: "\(emulatorTag)-romm-\(romID).srm", directoryHint: .notDirectory)
+            // The tag can be another device's, as RomM relays it in a sync
+            // negotiation; the name is built where it is reduced to a single
+            // path component and tested.
+            .appending(
+                path: BatterySaveSync.stagingFileName(emulatorTag: emulatorTag, romID: romID),
+                directoryHint: .notDirectory
+            )
     }
 
     private static func preserveConflictBackup(_ data: Data, stagingURL: URL) throws {

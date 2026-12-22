@@ -64,7 +64,7 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         let prefix = components.percentEncodedPath
         let suffix = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        components.percentEncodedPath = "\(prefix)/api/\(suffix)"
+        components.percentEncodedPath = "\(prefix)/api/\(Self.percentEncodedPath(suffix))"
         components.queryItems = queryItems.isEmpty ? nil : queryItems
         // All API paths above are app-defined. Still, avoid turning an
         // unexpected URLComponents failure into a process-wide crash.
@@ -77,7 +77,11 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
         let pathComponents = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let relativePath = String(pathComponents[0])
         let suffix = relativePath.hasPrefix("/") ? relativePath : "/\(relativePath)"
-        components.percentEncodedPath = "\(prefix)\(suffix)"
+        // `percentEncodedPath` traps — a fatal error, not a nil — on any
+        // character that is not already valid in a URL path. These paths come
+        // from the server's library metadata, where a scraped file name with a
+        // space or an accent is ordinary, so they are escaped first.
+        components.percentEncodedPath = "\(prefix)\(Self.percentEncodedPath(suffix))"
         // `percentEncodedQuery` traps when a server-provided artwork path has
         // an unescaped character (for example a space). Decode what we can,
         // then let URLComponents safely encode the query representation.
@@ -93,11 +97,74 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
         return components.url ?? url
     }
 
+    /// Escapes whatever in `path` is not legal in a URL path, leaving `/` and
+    /// every escape that is already well formed (`%20`, `%2F`) as it is.
+    ///
+    /// The result is always safe to assign to `URLComponents.percentEncodedPath`,
+    /// whose setter ends the process on an invalid character. A `%` that does
+    /// not begin an escape is itself escaped, as are `?` and `#`, which would
+    /// otherwise end the path.
+    static func percentEncodedPath(_ path: String) -> String {
+        let bytes = Array(path.utf8)
+        var encoded = [UInt8]()
+        encoded.reserveCapacity(bytes.count)
+        var index = 0
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == UInt8(ascii: "%"), index + 2 < bytes.count,
+               isHexDigit(bytes[index + 1]), isHexDigit(bytes[index + 2]) {
+                encoded.append(contentsOf: bytes[index...(index + 2)])
+                index += 3
+                continue
+            }
+            if pathAllowedBytes.contains(byte) {
+                encoded.append(byte)
+            } else {
+                encoded.append(UInt8(ascii: "%"))
+                encoded.append(hexDigits[Int(byte >> 4)])
+                encoded.append(hexDigits[Int(byte & 0x0F)])
+            }
+            index += 1
+        }
+        return String(decoding: encoded, as: UTF8.self)
+    }
+
+    private static let hexDigits = Array("0123456789ABCDEF".utf8)
+
+    private static func isHexDigit(_ byte: UInt8) -> Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+            || (UInt8(ascii: "A")...UInt8(ascii: "F")).contains(byte)
+            || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(byte)
+    }
+
+    /// RFC 3986 `pchar` without the percent sign, plus the segment separator.
+    private static let pathAllowedBytes = Set(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/".utf8
+    )
+
+    /// Whether `candidate` is on this origin: the same scheme, host and port,
+    /// with an omitted port read as the scheme's default.
+    ///
+    /// This is the test for where the paired server's bearer token may be
+    /// sent. RomM's metadata carries absolute URLs that point elsewhere — a
+    /// platform logo on a metadata provider's image host, for one — and a
+    /// request to such a URL must go without the token.
+    public func isSameOrigin(as candidate: URL) -> Bool {
+        guard let scheme = candidate.scheme?.lowercased(), scheme == url.scheme,
+              var host = candidate.host()?.lowercased(), var ownHost = url.host()?.lowercased() else { return false }
+        // A fully qualified name with its root dot is the same host.
+        while host.hasSuffix(".") { host.removeLast() }
+        while ownHost.hasSuffix(".") { ownHost.removeLast() }
+        guard !host.isEmpty, host == ownHost else { return false }
+        let defaultPort = scheme == "https" ? 443 : 80
+        return (candidate.port ?? defaultPort) == (url.port ?? defaultPort)
+    }
+
     public var isSecure: Bool { url.scheme == "https" }
     public var description: String { url.absoluteString }
 
     /// The address without its scheme — what the user typed, and what error
-    /// messages should name back to them ("192.168.7.243:8090").
+    /// messages should name back to them ("192.168.1.50:8090").
     public var displayAddress: String {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.scheme = nil
@@ -138,7 +205,7 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
     /// looks like it is on the local network (an IP literal, a `.local` or
     /// single-label name), HTTPS first for anything that looks like a public
     /// name. Either way the other scheme is still tried, so entering
-    /// `192.168.7.243:8090` connects instead of failing on TLS.
+    /// `192.168.1.50:8090` connects instead of failing on TLS.
     public static func candidates(for value: String) throws -> [ServerOrigin] {
         let trimmed = removingWhitespace(value)
         guard !trimmed.isEmpty else { throw ServerOriginError.empty }

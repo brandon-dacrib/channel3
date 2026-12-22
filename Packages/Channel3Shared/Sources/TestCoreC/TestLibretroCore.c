@@ -182,9 +182,24 @@ bool retro_load_game(const struct retro_game_info *game) {
 }
 void retro_unload_game(void) {}
 
-size_t retro_serialize_size(void) { return 0; }
-bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
-bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }
+// A fixed-size snapshot kept in SRAM where a host test can read it back.
+// retro_unserialize restores it the way careless real cores do: it copies the
+// whole declared size whatever length the frontend passed, so a host that
+// hands over a shorter buffer is caught reading past it.
+#define TEST_CORE_STATE_SIZE 16
+#define TEST_CORE_STATE_BASE 40
+size_t retro_serialize_size(void) { return TEST_CORE_STATE_SIZE; }
+bool retro_serialize(void *data, size_t size) {
+    if (!data || size < TEST_CORE_STATE_SIZE) return false;
+    memcpy(data, &sram[TEST_CORE_STATE_BASE], TEST_CORE_STATE_SIZE);
+    return true;
+}
+bool retro_unserialize(const void *data, size_t size) {
+    (void)size;
+    if (!data) return false;
+    memcpy(&sram[TEST_CORE_STATE_BASE], data, TEST_CORE_STATE_SIZE);
+    return true;
+}
 
 void *retro_get_memory_data(unsigned id) {
     return id == RETRO_MEMORY_SAVE_RAM ? sram : NULL;

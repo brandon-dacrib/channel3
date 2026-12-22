@@ -477,7 +477,97 @@ final class RomMServerClientTests: XCTestCase {
         XCTAssertEqual(data, Data("icon-data".utf8))
         let request = await transport.lastRequest
         XCTAssertEqual(request?.url?.absoluteString, "https://cdn.example.com/platforms/genesis.ico")
+        // The token is the paired server's credential. An image on another
+        // host — RomM's `url_logo` points at a metadata provider's — is fetched
+        // without it.
+        XCTAssertNil(request?.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    func testSendsTheTokenWithAnAbsoluteArtworkURLOnlyOnThePairedOrigin() async throws {
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        let sameOrigin = StubTransport(statusCode: 200, body: "cover")
+        _ = try await RomMServerClient(transport: sameOrigin).artwork(
+            origin: origin,
+            accessToken: "rmm_token",
+            path: "https://romm.example.com/assets/romm/resources/roms/1/cover/big.png"
+        )
+        let sameOriginRequest = await sameOrigin.lastRequest
+        XCTAssertEqual(sameOriginRequest?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+
+        // Same host is not same origin: a different scheme or port, or a
+        // host that merely starts with the paired one, gets no credential.
+        for path in [
+            "http://romm.example.com/assets/cover.png",
+            "https://romm.example.com:8443/assets/cover.png",
+            "https://romm.example.com.evil.test/assets/cover.png",
+            "https://romm.example.com@evil.test/assets/cover.png",
+        ] {
+            let transport = StubTransport(statusCode: 200, body: "cover")
+            _ = try await RomMServerClient(transport: transport).artwork(
+                origin: origin, accessToken: "rmm_token", path: path
+            )
+            let request = await transport.lastRequest
+            XCTAssertNil(request?.value(forHTTPHeaderField: "Authorization"), path)
+        }
+    }
+
+    func testRefusesArtworkURLsThatAreNotHTTP() async throws {
+        let origin = try ServerOrigin("https://romm.example.com")
+
+        for path in ["file:///private/var/mobile/secret", "data:image/png;base64,AAAA", "ftp://romm.example.com/a.png"] {
+            let transport = StubTransport(statusCode: 200, body: "x")
+            do {
+                _ = try await RomMServerClient(transport: transport).artwork(
+                    origin: origin, accessToken: "rmm_token", path: path
+                )
+                XCTFail("\(path) should have been refused")
+            } catch {
+                XCTAssertEqual(error as? RomMAPIError, .invalidPayload, path)
+            }
+            let request = await transport.lastRequest
+            XCTAssertNil(request, "no request may be made for \(path)")
+        }
+    }
+
+    func testDownloadsArtworkWhoseServerPathNeedsEscaping() async throws {
+        let transport = StubTransport(statusCode: 200, body: "cover")
+        _ = try await RomMServerClient(transport: transport).artwork(
+            origin: ServerOrigin("https://romm.example.com"),
+            accessToken: "rmm_token",
+            path: "/assets/romm/resources/media/Pokémon Red (USA).png"
+        )
+
+        let request = await transport.lastRequest
+        XCTAssertEqual(
+            request?.url?.absoluteString,
+            "https://romm.example.com/assets/romm/resources/media/Pok%C3%A9mon%20Red%20(USA).png"
+        )
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer rmm_token")
+    }
+
+    func testBatterySaveStagingNameIsAlwaysOnePathComponent() {
+        XCTAssertEqual(
+            BatterySaveSync.stagingFileName(emulatorTag: "gambatte", romID: 7),
+            "gambatte-romm-7.srm"
+        )
+        // A tag relayed from another device is not this app's to trust.
+        for tag in ["../../Library/Preferences/x", "/etc/passwd", "a\\b", "..", "a\u{0}b", "C:evil", "a\nb"] {
+            let name = BatterySaveSync.stagingFileName(emulatorTag: tag, romID: 7)
+            XCTAssertFalse(name.contains("/"), name)
+            XCTAssertFalse(name.contains("\\"), name)
+            XCTAssertFalse(name.unicodeScalars.contains { $0.value < 0x20 }, name)
+            XCTAssertEqual((name as NSString).lastPathComponent, name)
+            XCTAssertTrue(name.hasSuffix("-romm-7.srm"), name)
+            // The pending-save scan skips hidden files.
+            XCTAssertFalse(name.hasPrefix("."), name)
+        }
+        XCTAssertEqual(BatterySaveSync.stagingFileName(emulatorTag: ".hidden", romID: 7), "-hidden-romm-7.srm")
+        XCTAssertEqual(BatterySaveSync.stagingFileName(emulatorTag: "", romID: 7), "unknown-romm-7.srm")
+        XCTAssertLessThanOrEqual(
+            BatterySaveSync.stagingFileName(emulatorTag: String(repeating: "x", count: 4_000), romID: 7).utf8.count,
+            255
+        )
     }
 
     func testDownloadsRomFileUsingAnEscapedSinglePathComponent() async throws {
@@ -843,11 +933,11 @@ final class RomMServerClientTests: XCTestCase {
     }
 
     func testTypedAddressWithoutASchemeConnectsOverPlainHTTP() async throws {
-        let expected = try ServerOrigin("http://192.168.7.243:8090")
+        let expected = try ServerOrigin("http://192.168.1.50:8090")
         let validator = StubValidator(validOrigin: expected)
 
         let heartbeat = try await validator.validate(
-            candidates: ServerOrigin.candidates(for: "192.168.7.243:8090")
+            candidates: ServerOrigin.candidates(for: "192.168.1.50:8090")
         )
 
         XCTAssertEqual(heartbeat.origin, expected)
@@ -868,12 +958,12 @@ final class RomMServerClientTests: XCTestCase {
         let client = RomMServerClient(transport: transport)
 
         do {
-            _ = try await client.validate(origin: ServerOrigin("https://192.168.7.243:8090"))
+            _ = try await client.validate(origin: ServerOrigin("https://192.168.1.50:8090"))
             XCTFail("Expected a connection failure")
         } catch {
             XCTAssertEqual(
                 error.localizedDescription,
-                "192.168.7.243:8090 refused a secure connection. If RomM there is not set up for HTTPS, enter the address as http://192.168.7.243:8090."
+                "192.168.1.50:8090 refused a secure connection. If RomM there is not set up for HTTPS, enter the address as http://192.168.1.50:8090."
             )
         }
     }
@@ -883,12 +973,12 @@ final class RomMServerClientTests: XCTestCase {
         let client = RomMServerClient(transport: transport)
 
         do {
-            _ = try await client.validate(candidates: ServerOrigin.candidates(for: "192.168.7.243:8090"))
+            _ = try await client.validate(candidates: ServerOrigin.candidates(for: "192.168.1.50:8090"))
             XCTFail("Expected a connection failure")
         } catch {
             XCTAssertEqual(
                 error.localizedDescription,
-                "192.168.7.243:8090 refused a secure connection, and plain HTTP did not answer either. Check the port, and whether RomM is behind a reverse proxy."
+                "192.168.1.50:8090 refused a secure connection, and plain HTTP did not answer either. Check the port, and whether RomM is behind a reverse proxy."
             )
         }
     }
@@ -958,10 +1048,10 @@ final class RomMServerClientTests: XCTestCase {
 
     func testDiscoveryExpandsRommUsingDHCPSearchDomains() throws {
         let candidates = RomMServerDiscovery.candidates(
-            searchDomains: ["dacrib.net", "example.internal."]
+            searchDomains: ["example.net", "example.internal."]
         )
 
-        XCTAssertEqual(candidates.first, try ServerOrigin("https://romm.dacrib.net"))
+        XCTAssertEqual(candidates.first, try ServerOrigin("https://romm.example.net"))
         XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm.example.internal")))
         XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm.local")))
         XCTAssertTrue(candidates.contains(try ServerOrigin("https://romm")))

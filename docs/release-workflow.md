@@ -100,13 +100,22 @@ of a release for a particular change; otherwise use this checklist.
    `--dry-run` previews; `--set BUILD` jumps to an explicit build after a
    rejected upload; `--check` verifies every configuration agrees.
 
-   **`MARKETING_VERSION` stays 1.0 until a full release** — the script never
-   touches it. A changed marketing version makes App Store Connect treat the
-   build as a new version and hold it for a fresh Beta App Review (~24–48 h)
-   before external testers can install it; builds that share an already-approved
-   version skip review and go live in seconds. Build 30 shipped as 1.30 and paid
-   that cost, which is why the scheme was reverted. Bump the marketing version
-   deliberately, at a real release, not per build.
+   **`MARKETING_VERSION` changes only at a release, by the maintainer's
+   decision** — the script never touches it. A changed marketing version makes
+   App Store Connect treat the build as a new version and hold it for a fresh
+   Beta App Review (~24–48 h) before external testers can install it; builds
+   that share an already-approved version skip review and go live in seconds.
+   Build 30 shipped as 1.30 and paid that cost, which is why the scheme was
+   reverted. Bump the marketing version deliberately, at a real release, not per
+   build.
+
+   **It is 1.0.1 from build 58.** Once App Review approves a version its train
+   closes: the build 58 upload as 1.0 was refused on December 21, 2026 with
+   "The train version '1.0' is closed for new build submissions", for an
+   internal-only export. The archive, its dSYM gate and its inventory all pass
+   before Apple says so, so when a version has been in review, check its state
+   in App Store Connect before archiving. The same will happen to 1.0.1 when it
+   is approved.
 4. Review `git diff --check` and the complete diff, commit intentionally, and
    push the current upstream branch.
 5. Archive the committed revision for `generic/platform=tvOS` using automatic

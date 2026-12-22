@@ -4,13 +4,14 @@
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
 
-## Build 58: the audio queue is measured where it is (December 21, 2026)
+## 1.0.1 (58): the audio queue is measured where it is (December 21, 2026)
 
 The maintainer reported "audio janked" with a phone recording of an NES title on the
 Apple TV, build 57. The audio path is shared by every core, so this is not an NES
 fix. Reasoning, and what is still unproven, in
-[`audio-learnings.md`](audio-learnings.md) §4, §5 and §9. **Archived, not uploaded:**
-App Store Connect refused the build because version 1.0 is closed (last bullet).
+[`audio-learnings.md`](audio-learnings.md) §4, §5 and §9. This is the first build
+of **version 1.0.1**: App Store Connect refused it as 1.0, which App Review has
+approved and closed (last bullets).
 
 - **Cause, derived rather than observed.** Builds 53–57 took the audio queue's depth
   from `.dataPlayedBack` completion callbacks, which Apple documents as firing after
@@ -91,7 +92,7 @@ App Store Connect refused the build because version 1.0 is closed (last bullet).
   If the jank survives step 1 with clean counters, the fault is outside the queue;
   with `underruns` climbing, it is main-thread stalls in the gameplay view, which no
   test here can see.
-- **Archive and upload: archived, upload refused, nothing reached TestFlight.**
+- **First attempt, as 1.0: archived, upload refused, nothing reached TestFlight.**
   Archived from commit `9086358` in the detached worktree (25 submodules at their
   pins, worktree clean). `bump-build-number.sh --check` OK (1.0, build 58);
   `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the app dSYM;
@@ -105,13 +106,20 @@ App Store Connect refused the build because version 1.0 is closed (last bullet).
   **version 1.0 has been approved by App Review** since the December 5 resubmission
   of build 56, and no build numbered 1.0 can be uploaded again, for internal testing
   or anything else. Whether 1.0 is on sale was not checked in App Store Connect.
-  Build number 58 was not consumed. **Open decision for the maintainer:** the next
-  marketing version (`MARKETING_VERSION`, which
-  `Scripts/bump-build-number.sh` deliberately never touches). Once it is set, the
-  same commit plus that change archives and uploads as before; a new version needs a
-  fresh Beta App Review before external testers can have it, and internal testers
-  do not wait. The branch `fix/audio-queue-device-latency` is pushed and **not
-  merged to `main`**, because nothing has shipped from it.
+  Build number 58 was not consumed.
+- **Version 1.0.1, by the maintainer's decision the same evening.** Asked which
+  version the fix should carry and how it should be exported, the maintainer chose
+  **1.0.1** and an **App Store-eligible** export (no
+  `testFlightInternalTestingOnly`), so that this build can be attached to a 1.0.1
+  App Store version once it has been listened to. `MARKETING_VERSION` is 1.0.1 in
+  both configurations; `Scripts/bump-build-number.sh` still never touches it, and
+  `release-workflow.md` step 3, `CLAUDE.md` and `AGENTS.md` now say why 1.0 is over.
+  A new version needs a fresh Beta App Review before external testers can have it;
+  internal testers do not wait. Nothing was added to an external group and nothing
+  was submitted to App Review. Before 1.0.1 is submitted: the in-app source link
+  (`LegalView`) will point at `releases/tag/tvos-1.0.1-build.58`, which does not
+  exist — the only releases are `v1.0` (build 44) and a draft for build 35 — and
+  the submission pack and review notes still describe 1.0 (56).
 
 ## Build 57: first-run hardening from the build 56 audit (December 5, 2026)
 

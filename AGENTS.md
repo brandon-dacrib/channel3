@@ -7,8 +7,10 @@ opts out, complete this release loop:
    material prototype change.
 2. Add or update regression coverage and run the proportional test/build suite.
 3. Run `bash Scripts/bump-build-number.sh` to increment the build number
-   everywhere. Leave `MARKETING_VERSION` at 1.0 until a full release — changing
-   it costs a fresh Beta App Review before external testers get the build.
+   everywhere. Leave `MARKETING_VERSION` alone (1.0.1 since build 58, after 1.0
+   was approved and closed to new builds): changing it is the maintainer's
+   decision at a release, and costs a fresh Beta App Review before external
+   testers get the build.
 4. Commit the complete, reviewed change and push it to the current upstream branch.
 5. Archive and upload the new tvOS build to **internal TestFlight**, then record
    the result in `docs/current-status.md` and push that release-record commit.

@@ -2,12 +2,14 @@
 # Increments the build number for the next upload, across both tvOS
 # configurations.
 #
-# It deliberately never touches MARKETING_VERSION. The marketing version stays
-# 1.0 until a full release: changing it makes App Store Connect treat the build
-# as a new version and hold it for a fresh Beta App Review (~24-48 h) before it
-# reaches external testers, which builds sharing an already-approved version
-# skip entirely. Build 30 shipped as 1.30 and paid that cost once; see
-# docs/current-status.md.
+# It deliberately never touches MARKETING_VERSION. The marketing version
+# changes only at a release, by the maintainer's decision: changing it makes
+# App Store Connect treat the build as a new version and hold it for a fresh
+# Beta App Review (~24-48 h) before it reaches external testers, which builds
+# sharing an already-approved version skip entirely. Build 30 shipped as 1.30
+# and paid that cost once. It went from 1.0 to 1.0.1 at build 58, by hand,
+# because App Review had approved 1.0 and Apple then refuses every further
+# 1.0 upload; see docs/release-workflow.md and docs/current-status.md.
 set -euo pipefail
 
 readonly project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

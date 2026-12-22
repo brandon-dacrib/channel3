@@ -29,8 +29,10 @@ bash Scripts/build-fceumm-core.sh     # NES
 bash Scripts/build-blastem-core.sh    # Genesis/Mega Drive
 bash Scripts/build-libretro-cores.sh  # all other cores, including bsnes and Gearsystem
 
-# Bump the build number for a release. MARKETING_VERSION deliberately stays
-# 1.0 until a full release — see the note in Scripts/bump-build-number.sh.
+# Bump the build number for a release. The script never touches
+# MARKETING_VERSION (1.0.1 since build 58; 1.0 is approved and closed to new
+# builds). Changing it is the maintainer's decision — see the note in
+# Scripts/bump-build-number.sh.
 bash Scripts/bump-build-number.sh             # --dry-run, --set BUILD, --check
 ```
 

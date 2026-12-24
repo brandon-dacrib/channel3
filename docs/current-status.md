@@ -66,6 +66,43 @@ Not verified: the gameplay clip in the reshaped panel (the fixture has no
 clip, so a clip whose shape differs from its poster is untested), Bold Text,
 and the download bar beside nothing — its own look is unchanged.
 
+**On the Apple TV.** A Release build of commit `1270ad1`, development-signed,
+was installed on "Living Room" (Apple TV 4K 3rd generation, tvOS 27.2.1) with
+`devicectl device install app` at the maintainer's request, replacing the copy
+there. `devicectl` reports 1.0.1 (60) installed; launched with `devicectl device
+process launch`, the process was still running 47 seconds later (build 53's
+fault was an exit within two). What the screen looks like on the television is
+the maintainer's to judge; nothing here can photograph it.
+
+**Archive and upload, 1.0.1 (60).** Archived from commit `1270ad1` in a detached
+worktree outside `~/Documents` (27 submodule entries identical to the main
+checkout, worktree clean). `bump-build-number.sh --check` OK (1.0.1, build 60);
+`test-bump-build-number.sh`, `test-release-readiness.py`,
+`test-core-dsym-pipeline.sh` and `verify-core-dsyms.sh --artifacts .build/cores`
+pass; `verify-core-dsyms.sh --archive` verified 25 core dSYMs plus the app dSYM;
+`archive-inventory.py` exited 0, inventory saved under
+`.build/releases/build-60/`; the archive log's only warning is the usual
+AppIntents one. **Exported with `.build/ExportOptions-AppStore.plist`** (no
+`testFlightInternalTestingOnly`), because the maintainer asked during this
+session for this build to be the App Store release: `Upload succeeded`,
+`EXPORT SUCCEEDED`, December 24, 2026, 15:59 EST, no warnings or errors in the
+export log. Build 59 was internal-only and cannot be attached to a version; 60
+carries its fixes.
+
+**App Store Connect as read the same afternoon** (nothing changed there by this
+record): tvOS version 1.0 is "Ready for Distribution" with build 56, and no
+1.0.1 version exists yet. In TestFlight, builds 58 and 59 sit in `Channel 3
+Internal` only, and `External Testers` has 299 testers and **0 builds** — which
+is why the public link answers "This beta isn't accepting any new testers right
+now." A tester who asked for the tvOS requirement to be lowered was seeing that,
+not an OS limit: the deployment target is tvOS 18.0 and always has been.
+
+**Before 1.0.1 is submitted** (carried from the build 58 record, still true):
+the in-app source link will name `releases/tag/tvos-1.0.1-build.60`, which does
+not exist, in a repository that is still private; and the review notes and
+[`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md)
+describe 1.0 (56).
+
 ## 1.0.1 (59): fixes from the pre-publication security review (December 22, 2026)
 
 A full security review ahead of publishing the source found four defects in how

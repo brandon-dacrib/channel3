@@ -125,6 +125,16 @@ listing's support and privacy pages return 200.
 - Stability and security fixes for unusual file names, artwork addresses and save data sent by a server.
 ```
 
+**External TestFlight, the same afternoon.** At the maintainer's request build
+60 was added to `External Testers` (299 testers, no build until now) and
+submitted to Beta App Review, with "Automatically notify testers" left on and
+the What's New text above as "What to Test". The build reads **"Waiting for
+Review"** with both groups attached; a new marketing version gets a fresh beta
+review, so the public link keeps refusing new testers until Apple approves it.
+External distribution is still blocked on paper by
+[`app-store-release-gates.md`](app-store-release-gates.md) and gap G1; this is
+the maintainer's override, as for earlier builds.
+
 **Known when this was submitted, and accepted by the maintainer:**
 
 - **Nobody is recorded as having listened to the 1.0.1 audio path on a

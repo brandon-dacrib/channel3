@@ -97,7 +97,7 @@ is why the public link answers "This beta isn't accepting any new testers right
 now." A tester who asked for the tvOS requirement to be lowered was seeing that,
 not an OS limit: the deployment target is tvOS 18.0 and always has been.
 
-**App Store version 1.0.1 prepared, not submitted (December 24, 2026, 16:07
+**App Store version 1.0.1 submitted to App Review (December 24, 2026, 16:10
 EST).** The maintainer asked for build 60 to become the App Store release.
 In App Store Connect: created tvOS version **1.0.1** (everything carried over
 from 1.0: screenshots, description, keywords, URLs, sign-in information,
@@ -109,9 +109,12 @@ and the corrected review notes
 [`../APPLE-TESTING.md`](../APPLE-TESTING.md)); Save; **Add for Review**. The
 version reads "Ready for Review" and the draft submission lists "tvOS App 1.0.1,
 1.0.1 (60)" as ready, with no export-compliance or other prompt. Both texts were
-verified by SHA-256 against the drafts after a reload. **"Submit for Review" has
-not been pressed**: the What's New text is new public wording and the release is
-automatic on approval, so both wait for the maintainer's word. The review server
+verified by SHA-256 against the drafts after a reload. The maintainer was shown
+the What's New text, the automatic release and the four items below, and said
+"yes submit it for review"; **Submit for Review** then reported "1 Item
+Submitted" and the version reads **"Waiting for Review"**. Approval releases it
+to every customer without a further step, and closes the 1.0.1 train to new
+builds (`release-workflow.md` step 3). The review server
 answered `/api/heartbeat` with 200 at both addresses (RomM 5.4.1), and the
 listing's support and privacy pages return 200.
 
@@ -122,7 +125,7 @@ listing's support and privacy pages return 200.
 - Stability and security fixes for unusual file names, artwork addresses and save data sent by a server.
 ```
 
-**Known when this was prepared, and the maintainer's to weigh:**
+**Known when this was submitted, and accepted by the maintainer:**
 
 - **Nobody is recorded as having listened to the 1.0.1 audio path on a
   television.** Build 58 replaced it (record below); 59 and 60 did not touch it.

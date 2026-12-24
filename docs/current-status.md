@@ -97,11 +97,43 @@ is why the public link answers "This beta isn't accepting any new testers right
 now." A tester who asked for the tvOS requirement to be lowered was seeing that,
 not an OS limit: the deployment target is tvOS 18.0 and always has been.
 
-**Before 1.0.1 is submitted** (carried from the build 58 record, still true):
-the in-app source link will name `releases/tag/tvos-1.0.1-build.60`, which does
-not exist, in a repository that is still private; and the review notes and
-[`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md)
-describe 1.0 (56).
+**App Store version 1.0.1 prepared, not submitted (December 24, 2026, 16:07
+EST).** The maintainer asked for build 60 to become the App Store release.
+In App Store Connect: created tvOS version **1.0.1** (everything carried over
+from 1.0: screenshots, description, keywords, URLs, sign-in information,
+"Automatically release this version", "Release update to all users
+immediately"); attached build **1.0.1 (60)** (59 is greyed out in the picker, as
+an internal-only export should be); entered "What's New in This Version" (below)
+and the corrected review notes
+([`legal/app-store-submission-pack.md`](legal/app-store-submission-pack.md) §10,
+[`../APPLE-TESTING.md`](../APPLE-TESTING.md)); Save; **Add for Review**. The
+version reads "Ready for Review" and the draft submission lists "tvOS App 1.0.1,
+1.0.1 (60)" as ready, with no export-compliance or other prompt. Both texts were
+verified by SHA-256 against the drafts after a reload. **"Submit for Review" has
+not been pressed**: the What's New text is new public wording and the release is
+automatic on approval, so both wait for the maintainer's word. The review server
+answered `/api/heartbeat` with 200 at both addresses (RomM 5.4.1), and the
+listing's support and privacy pages return 200.
+
+```text
+- Smoother game audio: fixes crackle and dropouts, and sound recovers by itself when the audio output changes.
+- Easier first-time setup: the app opens on the connection screen, forgives stray spaces in a server address, and adds an Open Library button after pairing.
+- The game page now fits its buttons, cover art and title.
+- Stability and security fixes for unusual file names, artwork addresses and save data sent by a server.
+```
+
+**Known when this was prepared, and the maintainer's to weigh:**
+
+- **Nobody is recorded as having listened to the 1.0.1 audio path on a
+  television.** Build 58 replaced it (record below); 59 and 60 did not touch it.
+  Build 60 is on the maintainer's Apple TV now, which is the first chance.
+- Build 59's four fixes have not run on a real Apple TV against a real server.
+- The in-app source link names `releases/tag/tvos-1.0.1-build.60`. The
+  repository's only releases are `v1.0` (build 44) and a draft for build 35, and
+  the repository is private, as it was for 1.0 (56), which is on the App Store.
+  Gap G1 is unchanged by this build.
+- App Store Connect shows 1.0 as "Ready for Distribution" with build 56 and
+  automatic release, so 1.0 is the version on sale.
 
 ## 1.0.1 (59): fixes from the pre-publication security review (December 22, 2026)
 

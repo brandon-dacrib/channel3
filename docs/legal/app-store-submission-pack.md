@@ -446,7 +446,21 @@ the server up through any rejection/resubmission cycle; remove the account after
 
 ---
 
-## 10. App Review notes (as entered in App Store Connect, December 5, 2026)
+## 10. App Review notes (as entered in App Store Connect, December 24, 2026, for 1.0.1)
+
+**1.0.1 (60), December 24, 2026.** Saved on the new 1.0.1 version page, which
+App Store Connect had pre-filled with the 1.0 text (3,985 characters, verified
+identical to the December 5 block by SHA-256 before editing). Three corrections,
+all from build 57's changes to the first-run path and none to the substance:
+step 1 no longer assumes Home (a first launch opens "Connect to your library";
+Home is the fallback for a device that already has a saved server), step 5 uses
+the **Open Library** button instead of Back, and the button after an expired code
+is **New Code**. Character count: 3,997 of 4,000, verified by hash after saving
+and reloading. One sentence was left as approved and is not strictly true any
+more: "reaches only the server the user authenticates to" — artwork whose address
+the server supplies as an absolute URL (RomM's platform logos) is fetched from
+that image host, without the device token since build 59. The December 5 text is
+in git history (`cd84cee`). What follows describes how that text came about.
 
 Entered and saved on the version page on December 5, 2026, replacing the December 3 text after an audit of build 56 against the notes found three steps the notes skipped or misnamed: the first screen is Home (select "Connect to RomM"), the app stays on the connection screen after pairing (press Back, then Platforms), and the button after a code expires is "Try Pairing Again", not "New Code". Apple rejected 1.0 (55) on November 2, 2026 (Guideline 2.1(a), *"we got an error
 message when inputting the server information"*); the screenshot
@@ -461,7 +475,7 @@ form and the ROM-rights affirmation stay (October 15 rejection), and the passwor
 not repeated; the Sign-In Information fields carry it. The reply that goes with these
 notes was sent December 5, 2026: [`app-review-reply-2026-12-draft.md`](app-review-reply-2026-12-draft.md).
 The maintained copy of the pairing text is [`../../APPLE-TESTING.md`](../../APPLE-TESTING.md);
-change both together. Character count: 3985 of 4,000. The October 19 text is in git
+change both together. Character count then: 3985 of 4,000. The October 19 text is in git
 history (`6cce701`).
 
 ```text
@@ -481,15 +495,15 @@ Server address: review.channel3.games
 Username: appreview
 Password: see the Sign-In Information fields
 
-1. Open Channel 3. On Home, select "Connect to RomM". On "Connect to your library", select the Server field, type review.channel3.games and choose "Test Connection". If it says "Could not find", check the spelling. Do not use "Find Automatically"; it only searches the local network.
+1. Open Channel 3. A first launch opens "Connect to your library" (if you see Home, select "Connect to RomM"). Select the Server field, type review.channel3.games and choose "Test Connection". If it says "Could not find", check the spelling. Do not use "Find Automatically"; it only searches the local network.
 2. Under "Apple TV pairing", choose "Start Pairing". The screen shows an 8-character code, a QR code, the full approval address, and a 10-minute countdown.
 3. On the phone or computer, EITHER scan the QR code with the camera, OR type the address exactly as shown under the code on the TV:
 https://review.channel3.games/pair/device?user_code=XXXXXXXX
 (XXXXXXXX = the code on the TV). THE CODE MUST BE PART OF THE ADDRESS: RomM's approval page has no field to type it, and opening /pair/device without it shows "No pairing code provided." Sign in as appreview with the password, then choose Approve.
 4. Within a few seconds the Apple TV shows "Paired and ready".
-5. With the controller connected, press Back (Menu) once, choose Platforms > Game Boy Color > µCity (or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
+5. With the controller connected, select "Open Library", then choose Platforms > Game Boy Color > µCity (or any NES, Game Boy or Atari 2600 title), select Play, and press Start on the controller at the title screen.
 
-If the code expires, choose "Try Pairing Again" and approve the new code. If anything is unavailable, contact support@channel3.games and we will restore it.
+If the code expires, choose "New Code" and approve it. If anything is unavailable, contact support@channel3.games and we will restore it.
 
 WHAT THIS APP IS
 A client for RomM 5, a self-hosted open-source game library manager. The user runs their own server; Channel 3 pairs with it and plays supported titles with a controller. It contains no games, ROMs, BIOS/firmware, keys, catalog, store, feed, or links to any content source, and reaches only the server the user authenticates to.

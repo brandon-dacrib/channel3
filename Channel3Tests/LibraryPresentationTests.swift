@@ -104,4 +104,78 @@ final class LibraryPresentationTests: XCTestCase {
         )
         XCTAssertEqual(ROMDetailView.stateLabel(untagged, now: now), "1 day ago")
     }
+
+    // MARK: Detail screen showcase (December 24, 2026)
+
+    /// A portrait cover keeps the slot it always had; anything else gets a
+    /// slot of its own shape instead of being cropped to that one. The
+    /// landscape case is a North American Nintendo 64 box, whose title was
+    /// cut to its second half.
+    func testCoverSlotTakesTheCoversShape() {
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: 3.0 / 4.0), CGSize(width: 270, height: 360))
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: 1000.0 / 730.0), CGSize(width: 420, height: 307))
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: 1), CGSize(width: 360, height: 360))
+        // Until the art loads, and for a title with none, the portrait slot.
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: nil), CGSize(width: 270, height: 360))
+    }
+
+    func testFeaturedStillIsNotLetterboxed() {
+        // 4:3 used to sit in a 600 pt panel with a 60 pt bar on each side.
+        XCTAssertEqual(ROMDetailLayout.mediaSize(aspect: 4.0 / 3.0), CGSize(width: 480, height: 360))
+        XCTAssertEqual(ROMDetailLayout.mediaSize(aspect: nil), CGSize(width: 480, height: 360))
+        XCTAssertEqual(ROMDetailLayout.mediaSize(aspect: 160.0 / 144.0), CGSize(width: 400, height: 360))
+        XCTAssertEqual(ROMDetailLayout.mediaSize(aspect: 240.0 / 160.0), CGSize(width: 540, height: 360))
+        XCTAssertEqual(ROMDetailLayout.mediaSize(aspect: 16.0 / 9.0), CGSize(width: 600, height: 338))
+    }
+
+    /// A sleeve scan or a banner must not turn its slot into a sliver, and no
+    /// shape may push a slot past its box: the showcase is a fixed 440 pt and
+    /// the title needs what is left between the two.
+    func testShowcaseSlotsStayInsideTheirBoxes() {
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: 3), CGSize(width: 420, height: 280))
+        XCTAssertEqual(ROMDetailLayout.coverSize(aspect: 0.25), CGSize(width: 216, height: 360))
+        for step in 1...400 {
+            let aspect = CGFloat(step) / 50
+            for (size, bounds) in [
+                (ROMDetailLayout.coverSize(aspect: aspect), ROMDetailLayout.coverBounds),
+                (ROMDetailLayout.mediaSize(aspect: aspect), ROMDetailLayout.mediaBounds),
+            ] {
+                XCTAssertLessThanOrEqual(size.width, bounds.width, "\(aspect)")
+                XCTAssertLessThanOrEqual(size.height, bounds.height, "\(aspect)")
+                XCTAssertGreaterThanOrEqual(min(size.width, size.height), 200, "\(aspect)")
+            }
+        }
+        // The widest cover and the widest still together still leave the
+        // title a usable column in the 1564 pt panel (two 40 pt gaps).
+        XCTAssertGreaterThanOrEqual(
+            1564 - ROMDetailLayout.coverBounds.width - ROMDetailLayout.mediaBounds.width - 80, 440
+        )
+    }
+
+    func testAnImageWithNoSizeHasNoShape() {
+        XCTAssertNil(ROMDetailLayout.aspect(of: .zero))
+        XCTAssertNil(ROMDetailLayout.aspect(of: CGSize(width: 320, height: 0)))
+        XCTAssertNil(ROMDetailLayout.aspect(of: CGSize(width: CGFloat.nan, height: 240)))
+        XCTAssertEqual(ROMDetailLayout.aspect(of: CGSize(width: 640, height: 480)) ?? 0, 4.0 / 3.0, accuracy: 0.0001)
+    }
+
+    #if DEBUG
+    /// The fixture the layout UI tests open: its art is drawn in the shapes
+    /// the screen has to cope with, and its paths never leave the fixture root.
+    func testDetailFixtureDrawsTheShapesItNames() throws {
+        let game = try XCTUnwrap(ROMDetailFixture.game("n64:wide"))
+        XCTAssertEqual(game.platformSlug, "n64")
+        XCTAssertEqual(game.files.count, 1)
+        let cover = try XCTUnwrap(game.coverPath.flatMap(ROMDetailFixture.artwork(path:)))
+        XCTAssertEqual(cover.size, CGSize(width: 1000, height: 730))
+        let still = try XCTUnwrap(game.media.stillPath.flatMap(ROMDetailFixture.artwork(path:)))
+        XCTAssertEqual(still.size, CGSize(width: 640, height: 480))
+        XCTAssertEqual(game.media.screenPaths.count, 3)
+
+        XCTAssertNil(try XCTUnwrap(ROMDetailFixture.game("gb:none")).coverPath)
+        XCTAssertNil(ROMDetailFixture.game(""))
+        XCTAssertNil(ROMDetailFixture.artwork(path: "/assets/romm/resources/roms/1/cover.png"))
+        XCTAssertEqual(ROMDetailFixture.states(count: 3, romID: game.id).map(\.romID), [game.id, game.id, game.id])
+    }
+    #endif
 }

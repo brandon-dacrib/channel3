@@ -839,6 +839,9 @@ final class ServerConnectionCoordinator: ObservableObject {
         path: String?,
         maxPixelSize: Int = ServerConnectionCoordinator.detailArtworkPixelSize
     ) async -> UIImage? {
+        #if DEBUG
+        if let path, let fixture = artworkForUITesting?(path) { return fixture }
+        #endif
         guard let path, let session, let origin = sessionOrigin else { return nil }
         let key = "\(maxPixelSize)|\(path)"
         if let cached = artworkCache.object(forKey: key as NSString) { return cached }
@@ -865,6 +868,18 @@ final class ServerConnectionCoordinator: ObservableObject {
         guard let image else { return nil }
         artworkCache.setObject(image, forKey: key as NSString, cost: Self.imageCost(image))
         return image
+    }
+
+    /// The size of this artwork as already decoded for any surface, without
+    /// loading anything. A caller that only needs the image's shape — the
+    /// detail screen sizing its cover slot — can usually get it from the copy
+    /// the card it was opened from has cached.
+    func cachedArtworkSize(path: String?) -> CGSize? {
+        guard let path else { return nil }
+        for pixelSize in [Self.detailArtworkPixelSize, Self.cardArtworkPixelSize, Self.screenArtworkPixelSize] {
+            if let cached = artworkCache.object(forKey: "\(pixelSize)|\(path)" as NSString) { return cached.size }
+        }
+        return nil
     }
 
     /// The URL a scraped resource path resolves to on the paired server, for
@@ -1771,6 +1786,11 @@ final class ServerConnectionCoordinator: ObservableObject {
     }
 
     #if DEBUG
+    /// Stands in for the server's artwork when a UI test opens a screen with
+    /// no server paired (`ROMDetailFixture`). Paths it does not answer fall
+    /// through to the normal load.
+    var artworkForUITesting: ((String) -> UIImage?)?
+
     /// Seeds the address field as though the user had typed it, so a UI test
     /// can exercise the typed-address path without driving the tvOS keyboard.
     func prefillAddressForUITesting(_ address: String) {

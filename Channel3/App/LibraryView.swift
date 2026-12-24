@@ -444,6 +444,22 @@ final class ROMAcquisition: ObservableObject {
         phase = .idle
     }
 
+    #if DEBUG
+    /// Puts the detail screen in a phase a UI test cannot reach without a
+    /// server to download from (`ROMDetailFixture.phaseKey`).
+    func setPhaseForUITesting(_ name: String) {
+        switch name {
+        case "downloading": phase = .downloading(ROMDownloadStatus(at: .now))
+        case "preparing": phase = .preparing
+        case "failed":
+            phase = .failed(
+                "The server did not answer. Check that RomM is running and that this Apple TV is on the same network, then try again."
+            )
+        default: break
+        }
+    }
+    #endif
+
     /// Called from the download's reporting queue.
     private nonisolated func report(_ report: RomMDownloadProgress) {
         Task { @MainActor [weak self] in
@@ -557,6 +573,10 @@ struct LibraryView: View {
         if let probe = ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_GAMEPLAY_PROBE"],
            let launch = Self.uiTestGameplayProbe(probe) {
             _activeGame = State(initialValue: launch)
+        }
+        if let spec = ProcessInfo.processInfo.environment[ROMDetailFixture.environmentKey],
+           let game = ROMDetailFixture.game(spec) {
+            _detailGame = State(initialValue: game)
         }
         #endif
     }
@@ -2844,6 +2864,61 @@ private struct LibraryGameView: View {
     }
 }
 
+/// Sizes for the ROM detail screen's showcase, kept apart from the view so the
+/// shapes that broke it can be pinned in a unit test.
+///
+/// The cover and the featured still each used to sit in one fixed box: a
+/// 3:4 slot the cover was cropped to, and a 5:3 panel the still was
+/// letterboxed in. Box art is as often landscape or square as it is portrait
+/// (a North American Nintendo 64 box lost the first half of its title), and
+/// a 4:3 title screen left a dark bar on each side. Both now take the shape of
+/// their own image, fitted inside a bounding box.
+enum ROMDetailLayout {
+    /// The cover is fitted inside this box; a 3:4 cover fills its height.
+    static let coverBounds = CGSize(width: 420, height: 360)
+    /// The featured clip or still is fitted inside this box.
+    static let mediaBounds = CGSize(width: 600, height: 360)
+    /// The shape assumed until the image has loaded, chosen as the most
+    /// common one so most titles do not move when their art arrives.
+    static let defaultCoverAspect: CGFloat = 3.0 / 4.0
+    static let defaultMediaAspect: CGFloat = 4.0 / 3.0
+    /// Shapes outside these are treated as the nearest limit, so a
+    /// front-and-back sleeve scan or a banner cannot become a sliver. The
+    /// cover is then cropped to the limit and the still letterboxed in it.
+    static let coverAspects: ClosedRange<CGFloat> = 0.6...1.5
+    static let mediaAspects: ClosedRange<CGFloat> = 0.6...1.8
+
+    /// Width over height, or nil for an image with no usable size.
+    static func aspect(of size: CGSize) -> CGFloat? {
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return nil }
+        return size.width / size.height
+    }
+
+    static func coverSize(aspect: CGFloat?) -> CGSize {
+        fittedSize(aspect: aspect ?? defaultCoverAspect, limits: coverAspects, in: coverBounds)
+    }
+
+    static func mediaSize(aspect: CGFloat?) -> CGSize {
+        fittedSize(aspect: aspect ?? defaultMediaAspect, limits: mediaAspects, in: mediaBounds)
+    }
+
+    /// The largest size of the given shape that fits `bounds`, in whole points.
+    static func fittedSize(aspect: CGFloat, limits: ClosedRange<CGFloat>, in bounds: CGSize) -> CGSize {
+        let shape = min(max(aspect, limits.lowerBound), limits.upperBound)
+        if shape >= bounds.width / bounds.height {
+            return CGSize(width: bounds.width, height: (bounds.width / shape).rounded())
+        }
+        return CGSize(width: (bounds.height * shape).rounded(), height: bounds.height)
+    }
+
+    /// Every button in the action row draws its label at this height, so Play
+    /// and the smaller actions beside it are one row and not four sizes.
+    static let actionLabelHeight: CGFloat = 54
+    /// The column beside the actions, holding About and the leftover screens.
+    /// The actions need the rest: four titled buttons do not fit otherwise.
+    static let aboutColumnWidth: CGFloat = 640
+}
+
 /// The ten-foot ROM detail screen: what the game is, which core will run it,
 /// which file will boot, and Play.
 ///
@@ -2894,6 +2969,10 @@ struct ROMDetailView: View {
     @StateObject private var clip = ClipPlayback()
     @State private var backdropClipReady = false
     @State private var panelClipReady = false
+    /// Width over height of the cover and of the featured still, once each
+    /// has loaded; the showcase sizes their slots from these.
+    @State private var coverAspect: CGFloat?
+    @State private var mediaAspect: CGFloat?
 
     private var featuredMedia: FeaturedMedia {
         let still = game.media.stillPath
@@ -2918,10 +2997,11 @@ struct ROMDetailView: View {
                 showcase
                 HStack(alignment: .top, spacing: 48) {
                     VStack(alignment: .leading, spacing: 22) {
-                        HStack(alignment: .top, spacing: 18) {
+                        HStack(alignment: .center, spacing: 16) {
                             playArea
                             actions
                         }
+                        controllerNotice
                         statePicker
                         filePicker
                     }
@@ -2932,7 +3012,7 @@ struct ROMDetailView: View {
                             summary
                             screens
                         }
-                        .frame(width: 720, alignment: .leading)
+                        .frame(width: ROMDetailLayout.aboutColumnWidth, alignment: .leading)
                     }
                 }
             }
@@ -2945,6 +3025,15 @@ struct ROMDetailView: View {
         .focusScope(detailScope)
         .task {
             if support.isPlayable { states = await connection.states(forRomID: game.id) }
+            #if DEBUG
+            let environment = ProcessInfo.processInfo.environment
+            if let count = environment[ROMDetailFixture.statesKey].flatMap(Int.init) {
+                states = ROMDetailFixture.states(count: count, romID: game.id)
+            }
+            if let phase = environment[ROMDetailFixture.phaseKey] {
+                acquisition.setPhaseForUITesting(phase)
+            }
+            #endif
         }
         .task(id: featuredMedia) {
             backdropClipReady = false
@@ -3024,9 +3113,11 @@ struct ROMDetailView: View {
                     maxPixelSize: ServerConnectionCoordinator.detailArtworkPixelSize,
                     placeholderTitle: game.displayName,
                     placeholderSubtitle: game.platformName,
-                    placeholderSeed: game.platformSlug
+                    placeholderSeed: game.platformSlug,
+                    onImageSize: { coverAspect = ROMDetailLayout.aspect(of: $0) }
                 )
-                .frame(width: 270, height: 360)
+                .frame(width: coverSize.width, height: coverSize.height)
+                .accessibilityIdentifier("rom-detail-cover")
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 12)
                 .unplayableShading(support.isPlayable)
 
@@ -3036,10 +3127,27 @@ struct ROMDetailView: View {
                 featuredMediaPanel
             }
             .padding(40)
+            // A slot changes shape once, when its image arrives and is not the
+            // assumed shape; easing it keeps the title from jumping sideways.
+            .animation(.easeOut(duration: 0.25), value: coverSize)
+            .animation(.easeOut(duration: 0.25), value: mediaSize)
         }
         .frame(height: 440)
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .contain)
+    }
+
+    /// The cover's slot. The card the user came from has usually decoded
+    /// this cover already, so its shape is known before the detail-size
+    /// image arrives and the slot opens at the right shape.
+    private var coverSize: CGSize {
+        ROMDetailLayout.coverSize(
+            aspect: coverAspect ?? connection.cachedArtworkSize(path: game.coverPath).flatMap(ROMDetailLayout.aspect(of:))
+        )
+    }
+
+    private var mediaSize: CGSize {
+        ROMDetailLayout.mediaSize(aspect: mediaAspect)
     }
 
     private var header: some View {
@@ -3047,17 +3155,26 @@ struct ROMDetailView: View {
             Text(game.platformName.uppercased())
                 .font(.caption.bold())
                 .tracking(2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(.white.opacity(0.8))
 
+            // The title is the largest text in the panel. The core line under
+            // it was set a size larger and wrapped to two lines, so the name
+            // of the emulator outweighed the name of the game.
             Text(game.displayName)
-                .font(.system(size: 46, weight: .bold, design: .rounded))
+                .font(.system(size: 54, weight: .bold, design: .rounded))
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
+                .accessibilityIdentifier("rom-detail-title")
 
             if case let .supported(core) = support {
                 Label("Plays with \(core.displayName)", systemImage: "cpu")
-                    .font(.title3)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.75))
+                    .accessibilityIdentifier("rom-detail-core")
             }
 
             chips
@@ -3094,7 +3211,9 @@ struct ROMDetailView: View {
     /// The clip plays as soon as the screen opens — this is the one place a
     /// user has asked to look at a single game — over its title screen as a
     /// poster, so nothing is black while the stream starts. Both are fitted,
-    /// not filled: a 4:3 clip cropped to a wide panel loses its HUD.
+    /// not filled: a 4:3 clip cropped to a wide panel loses its HUD. The
+    /// panel takes the still's own shape, so there is nothing to letterbox
+    /// unless the clip and its poster disagree.
     @ViewBuilder private var featuredMediaPanel: some View {
         switch featuredMedia {
         case let .video(_, poster):
@@ -3105,7 +3224,8 @@ struct ROMDetailView: View {
                         path: poster,
                         cornerRadius: 0,
                         maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize,
-                        contentMode: .fit
+                        contentMode: .fit,
+                        onImageSize: { mediaAspect = ROMDetailLayout.aspect(of: $0) }
                     )
                 }
                 if let player = clip.player {
@@ -3117,7 +3237,7 @@ struct ROMDetailView: View {
                     .allowsHitTesting(false)
                 }
             }
-            .frame(width: 600, height: 360)
+            .frame(width: mediaSize.width, height: mediaSize.height)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityHidden(true)
         case let .still(path):
@@ -3127,10 +3247,11 @@ struct ROMDetailView: View {
                     path: path,
                     cornerRadius: 0,
                     maxPixelSize: ServerConnectionCoordinator.screenArtworkPixelSize,
-                    contentMode: .fit
+                    contentMode: .fit,
+                    onImageSize: { mediaAspect = ROMDetailLayout.aspect(of: $0) }
                 )
             }
-            .frame(width: 600, height: 360)
+            .frame(width: mediaSize.width, height: mediaSize.height)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityHidden(true)
         case .none:
@@ -3142,34 +3263,25 @@ struct ROMDetailView: View {
         if case let .supported(core) = support {
             switch acquisition.phase {
             case .idle:
-                VStack(alignment: .leading, spacing: 12) {
-                    Button {
-                        guard let launchFile else { return }
-                        acquisition.start(
-                            game: game,
-                            file: launchFile,
-                            core: core,
-                            connection: connection
-                        ) { romURL in
-                            onReady(core, romURL, selectedState)
-                        }
-                    } label: {
-                        Label("Play", systemImage: "play.fill")
-                            .font(.title3.bold())
-                            .padding(.horizontal, 30)
-                            .padding(.vertical, 8)
+                Button {
+                    guard let launchFile else { return }
+                    acquisition.start(
+                        game: game,
+                        file: launchFile,
+                        core: core,
+                        connection: connection
+                    ) { romURL in
+                        onReady(core, romURL, selectedState)
                     }
-                    .disabled(launchFile == nil)
-                    .prefersDefaultFocus(in: detailScope)
-                    .accessibilityIdentifier("rom-detail-play")
-
-                    if controllerInput.controllerNames.isEmpty {
-                        Label(ControllerRequirementNotice.detailScreenCaption, systemImage: "gamecontroller")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("rom-detail-controller-required")
-                    }
+                } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .font(.title3.bold())
+                        .actionRowLabel()
+                        .padding(.horizontal, 22)
                 }
+                .disabled(launchFile == nil)
+                .prefersDefaultFocus(in: detailScope)
+                .accessibilityIdentifier("rom-detail-play")
 
             case let .downloading(status):
                 VStack(alignment: .leading, spacing: 14) {
@@ -3215,6 +3327,18 @@ struct ROMDetailView: View {
             }
         } else {
             unsupportedNotice
+        }
+    }
+
+    /// Sits under the action row, not inside it: as a second line of the Play
+    /// column it was as wide as its sentence and left the other actions the
+    /// remainder.
+    @ViewBuilder private var controllerNotice: some View {
+        if support.isPlayable, acquisition.phase == .idle, controllerInput.controllerNames.isEmpty {
+            Label(ControllerRequirementNotice.detailScreenCaption, systemImage: "gamecontroller")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("rom-detail-controller-required")
         }
     }
 
@@ -3376,22 +3500,32 @@ struct ROMDetailView: View {
         }
     }
 
+    /// The actions beside Play, in the order they are reached for: the
+    /// favourite toggle, this game's controller layout, then everything else.
+    ///
+    /// Each label is one line at its own width. Squeezed into what Play left
+    /// them, the titles used to break mid-word ("Add Fa-vorite",
+    /// "Con-trolle-r") and the row came out four different heights. The
+    /// favourite toggle fills its heart instead of changing its words, so
+    /// pressing it moves nothing under the focus, and More is the bare
+    /// ellipsis tvOS uses for it — together that is what lets four buttons
+    /// fit beside About. The row is shown beside Play and the brief
+    /// Preparing spinner only: a download's progress bar and a failure's
+    /// message need the width for themselves.
     @ViewBuilder private var actions: some View {
-        if support.isPlayable {
-            HStack(spacing: 18) {
+        if support.isPlayable, showsActions {
+            let isFavorite = connection.isFavorite(game)
+            let hasControllerProfile = controllerInput.profileStore.profiles.hasOverride(for: .game(romID: game.id))
+            HStack(spacing: 16) {
                 Button {
                     connection.toggleFavorite(game)
                 } label: {
-                    Label(
-                        connection.isFavorite(game) ? "Remove Favorite" : "Add Favorite",
-                        systemImage: connection.isFavorite(game) ? "heart.slash" : "heart"
-                    )
+                    Label("Favorite", systemImage: isFavorite ? "heart.fill" : "heart")
+                        .actionRowLabel()
                 }
-                Menu {
-                    GameActionMenu(game: game)
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
+                .accessibilityLabel(isFavorite ? "Remove Favorite" : "Add Favorite")
+                .accessibilityIdentifier("rom-detail-favorite")
+
                 // Per-game controller profile (issue #4). The editor edits
                 // the single provider's store; the launch path resolves it.
                 NavigationLink {
@@ -3403,13 +3537,28 @@ struct ROMDetailView: View {
                         platformName: game.platformName
                     )
                 } label: {
-                    Label(
-                        controllerInput.profileStore.profiles.hasOverride(for: .game(romID: game.id)) ? "Controller ✓" : "Controller",
-                        systemImage: "gamecontroller"
-                    )
+                    Label(hasControllerProfile ? "Controller ✓" : "Controller", systemImage: "gamecontroller")
+                        .actionRowLabel()
                 }
                 .accessibilityIdentifier("rom-detail-controller-profile")
+
+                Menu {
+                    GameActionMenu(game: game)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                        .labelStyle(.iconOnly)
+                        .actionRowLabel()
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("rom-detail-more")
             }
+        }
+    }
+
+    private var showsActions: Bool {
+        switch acquisition.phase {
+        case .idle, .preparing: true
+        case .downloading, .failed: false
         }
     }
 
@@ -3449,6 +3598,13 @@ private struct UnplayableShading: ViewModifier {
 private extension View {
     func unplayableShading(_ isPlayable: Bool) -> some View {
         modifier(UnplayableShading(isPlayable: isPlayable))
+    }
+
+    /// One line, never narrower than its text, at the action row's height.
+    func actionRowLabel() -> some View {
+        lineLimit(1)
+            .fixedSize()
+            .frame(height: ROMDetailLayout.actionLabelHeight)
     }
 }
 
@@ -3898,6 +4054,9 @@ private struct RomMArtwork: View {
     /// `.fill` crops to the frame, which every card wants; `.fit` letterboxes
     /// inside it for a screenshot or title screen whose whole picture matters.
     var contentMode: ContentMode = .fill
+    /// Told the decoded image's size when one loads, for a caller that
+    /// shapes its frame to the art instead of cropping the art to a frame.
+    var onImageSize: ((CGSize) -> Void)?
     @State private var image: UIImage?
     /// True once the load has answered, so the generated cover is shown for a
     /// title that has no art rather than flashed under one that is arriving.
@@ -3954,6 +4113,7 @@ private struct RomMArtwork: View {
             hasResolved = false
             image = await connection.artwork(path: path, maxPixelSize: maxPixelSize)
             hasResolved = true
+            if let image { onImageSize?(image.size) }
         }
     }
 }

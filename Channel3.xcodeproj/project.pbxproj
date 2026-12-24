@@ -22,7 +22,9 @@
 		A0000000000000000000000B /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001C /* THIRD_PARTY_NOTICES.md */; };
 		A0000000000000000000000C /* ControllerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* ControllerSettingsView.swift */; };
 		A000000000000000000000C1 /* VideoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000C2 /* VideoSettingsView.swift */; };
+		A000000000000000000000D1 /* ROMDetailFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000D2 /* ROMDetailFixture.swift */; };
 		B00000000000000000000002 /* VideoSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000012 /* VideoSettingsUITests.swift */; };
+		B00000000000000000000003 /* ROMDetailLayoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000013 /* ROMDetailLayoutUITests.swift */; };
 		A0000000000000000000000D /* ControllerRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001D /* ControllerRouting.swift */; };
 		A0000000000000000000F001 /* ControllerProfileViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F002 /* ControllerProfileViews.swift */; };
 		A0000000000000000000F003 /* GameplayOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F004 /* GameplayOverlayView.swift */; };
@@ -78,7 +80,9 @@
 		A00000000000000000000012 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		A00000000000000000000016 /* ControllerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerSettingsView.swift; sourceTree = "<group>"; };
 		A000000000000000000000C2 /* VideoSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSettingsView.swift; sourceTree = "<group>"; };
+		A000000000000000000000D2 /* ROMDetailFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ROMDetailFixture.swift; sourceTree = "<group>"; };
 		B00000000000000000000012 /* VideoSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSettingsUITests.swift; sourceTree = "<group>"; };
+		B00000000000000000000013 /* ROMDetailLayoutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ROMDetailLayoutUITests.swift; sourceTree = "<group>"; };
 		A0000000000000000000001E /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		A0000000000000000000001F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A00000000000000000000018 /* Channel3Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Channel3Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -189,6 +193,7 @@
 				C00000000000000000000012 /* ServerConnectionView.swift */,
 				A00000000000000000000016 /* ControllerSettingsView.swift */,
 				A000000000000000000000C2 /* VideoSettingsView.swift */,
+				A000000000000000000000D2 /* ROMDetailFixture.swift */,
 				A0000000000000000000001D /* ControllerRouting.swift */,
 				A0000000000000000000F002 /* ControllerProfileViews.swift */,
 				A0000000000000000000F004 /* GameplayOverlayView.swift */,
@@ -224,6 +229,7 @@
 			children = (
 				B00000000000000000000011 /* GameplayFullscreenUITests.swift */,
 				B00000000000000000000012 /* VideoSettingsUITests.swift */,
+				B00000000000000000000013 /* ROMDetailLayoutUITests.swift */,
 				B0000000000000000000F002 /* ControllerProfilesUITests.swift */,
 				B0000000000000000000F004 /* GameplayOverlayUITests.swift */,
 			);
@@ -432,6 +438,7 @@
 				C00000000000000000000002 /* ServerConnectionView.swift in Sources */,
 				A0000000000000000000000C /* ControllerSettingsView.swift in Sources */,
 				A000000000000000000000C1 /* VideoSettingsView.swift in Sources */,
+				A000000000000000000000D1 /* ROMDetailFixture.swift in Sources */,
 				A0000000000000000000000D /* ControllerRouting.swift in Sources */,
 				A0000000000000000000F001 /* ControllerProfileViews.swift in Sources */,
 				A0000000000000000000F003 /* GameplayOverlayView.swift in Sources */,
@@ -466,6 +473,7 @@
 			files = (
 				B00000000000000000000001 /* GameplayFullscreenUITests.swift in Sources */,
 				B00000000000000000000002 /* VideoSettingsUITests.swift in Sources */,
+				B00000000000000000000003 /* ROMDetailLayoutUITests.swift in Sources */,
 				B0000000000000000000F001 /* ControllerProfilesUITests.swift in Sources */,
 				B0000000000000000000F003 /* GameplayOverlayUITests.swift in Sources */,
 			);
@@ -527,7 +535,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 59;
+				CURRENT_PROJECT_VERSION = 60;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -548,7 +556,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 59;
+				CURRENT_PROJECT_VERSION = 60;
 				DEVELOPMENT_TEAM = CSDN779BKK;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Channel3/Info.plist;

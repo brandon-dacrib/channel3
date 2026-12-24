@@ -387,3 +387,63 @@ Rules that follow:
   `devicectl device info processes` are the quickest way to tell "won't open"
   apart from "opens then crashes" when the Apple TV is paired and Xcode is
   running.
+
+## 18. A row of titled buttons breaks mid-word before it overflows — and art has a shape of its own
+
+A photograph of the detail screen on a television (December 24, 2026, a North
+American Nintendo 64 title) showed several things wrong at once, all of them
+layout that had only ever been looked at with a portrait cover and no
+arithmetic:
+
+- **Buttons do not truncate, they hyphenate.** Play, Add Favorite, More and
+  Controller shared an `HStack` in the column beside About. Their natural
+  widths add up to more than a thousand points; the column had 876. SwiftUI
+  shared the shortfall out, and a tvOS button label with nowhere to go wraps by
+  character: "Add Fa-vorite", "Con-trolle-r", in a row of three heights. Nothing
+  warns about this. A row of buttons needs `lineLimit(1)` and `fixedSize()` on
+  every label, one stated label height (`ROMDetailLayout.actionLabelHeight`),
+  and then the sum actually checked against the width it has.
+- **The usable width is 1644 pt, not 1804.** The screen's horizontal padding
+  (58) sits inside tvOS's 80 pt safe area. Every earlier budget for this
+  screen assumed the padding alone.
+- **A label that changes with state changes the row.** "Add Favorite" and
+  "Remove Favorite" are different widths. The toggle now keeps its word and
+  fills its heart, so pressing it moves nothing under the focus (§3). More is
+  the bare ellipsis; with those two, and About narrowed from 720 to 640 pt,
+  the row ends about a hundred points short of About. Leave that margin: the
+  custom-layout check mark on Controller and the Bold Text setting both
+  spend some of it.
+- **Fixed slots crop or letterbox whatever is not their shape.** The cover was
+  filled into 270×360, which cut a landscape box to the middle of its title;
+  the still was fitted into 600×360, which put a bar on each side of every 4:3
+  screen. Both slots now take the image's own shape inside a bounding box
+  (`ROMDetailLayout.coverSize`, `.mediaSize`), with limits so a sleeve scan or
+  a banner cannot become a sliver. `RomMArtwork(onImageSize:)` reports the
+  decoded size; the cover's shape is usually known before that, from the copy
+  the card the user came from already cached
+  (`ServerConnectionCoordinator.cachedArtworkSize`).
+- **Secondary text set in a larger style than the title.** The core line was
+  `.title3` (48 pt on tvOS) under a 46 pt title. Check the point sizes the
+  text styles resolve to on tvOS before using them for hierarchy: `.title3`
+  is 48, `.headline` 38, `.callout` 31, `.body` 29, `.caption` 25.
+
+What was kept: §10's rule. The row is still one row, because a second one puts
+the save slots past the bottom of the screen (the lower section has about
+480 pt, and Play's row plus the slot picker measures about 425). For the same reason
+a download's progress bar and a failure's message take the row to themselves;
+the actions come back beside Play.
+
+**Seeing the screen without a server.** `CHANNEL3_UI_TEST_DETAIL_FIXTURE=slug:cover:title`
+(Debug builds) opens the detail screen on a drawn game: `n64:wide`, `gb:tall`,
+`n64:square:long`, `gb:none`. `CHANNEL3_UI_TEST_DETAIL_PHASE` is `downloading`,
+`preparing` or `failed`; `CHANNEL3_UI_TEST_DETAIL_STATES=3` adds save slots.
+`ROMDetailLayoutUITests` drives these and attaches a screenshot of each, so
+`xcresulttool export attachments` gives the whole screen in every state in
+about a minute. Draw fixture art whose lettering runs edge to edge: a crop
+then reads as missing letters, which a gradient would hide.
+
+Two XCUITest details from writing those tests: a SwiftUI `Menu` holds focus on
+an unnamed wrapper element around its button, so `button.hasFocus` stays false
+on a menu that is visibly focused (compare the focused element's frame
+instead); and a focused button's frame is the enlarged one, so compare centres,
+not edges, with its unfocused neighbours.

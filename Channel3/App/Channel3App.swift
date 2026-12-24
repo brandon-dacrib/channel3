@@ -46,6 +46,9 @@ final class Channel3App: UIResponder, UIApplicationDelegate {
         if ProcessInfo.processInfo.environment["CHANNEL3_UI_TEST_RESET_PROFILES"] == "1" {
             controllerInput.profileStore.removeAllOverrides()
         }
+        if ProcessInfo.processInfo.environment[ROMDetailFixture.environmentKey] != nil {
+            serverConnection.artworkForUITesting = ROMDetailFixture.artwork(path:)
+        }
         #endif
         Analytics.shared.start()
         Analytics.shared.trackAppLaunched()

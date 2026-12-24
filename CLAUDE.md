@@ -87,7 +87,10 @@ Every third-party source, core, binary artifact, build recipe, or copied referen
   controls with async content. Covers the focus/keyboard ownership rules (a text field
   must never share a lazy container with the content it filters), loading states that
   must not blank or claim "no results" early, answering keystrokes on-device, and
-  image decode sizing — plus what the simulator structurally cannot prove.
+  image decode sizing — plus what the simulator structurally cannot prove. §18
+  covers the detail screen's width budget and `ROMDetailLayoutUITests`, which
+  open that screen on a drawn fixture game (no server) and attach a screenshot
+  of every state.
 - `docs/platform-support.md` — the supported / blocked / unsupported platform matrix with RomM's real slugs and the reason (licensing, hardware rendering, firmware, not in RomM's catalogue) behind every gap. Update it, the resolver in `LibraryView.swift`, and the slug test together.
 - `docs/server-discovery.md` — discovery algorithm, TLS/SNI findings, troubleshooting.
 - `docs/app-review-learnings.md` — read before any App Store submission or rejection reply: get the reviewer's screenshot first, what a tvOS controller requirement may and may not declare (Guideline 2.4.3, no plist key), the App Store Connect resubmission mechanics ("Update Review" before "Resubmit", notes editable while waiting, App Store-eligible export).

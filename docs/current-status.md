@@ -1,8 +1,70 @@
 # Current implementation status
 
-**Updated:** December 22, 2026
+**Updated:** December 24, 2026
 **Scope:** tvOS emulator prototype, with RomM 5 discovery, device pairing, and the
 first native library shell.
+
+## 1.0.1 (60): the game detail screen fits what is on it (December 24, 2026)
+
+The maintainer photographed the detail screen on a television with a North
+American Nintendo 64 title open. Four things were wrong, and the same four
+reproduce in the simulator with a landscape cover and a 4:3 title screen. The
+reasoning and the measurements are in
+[`tvos-ui-learnings.md`](tvos-ui-learnings.md) §18.
+
+- **The buttons broke mid-word.** Play, Add Favorite, More and Controller need
+  over a thousand points side by side and the column beside About had 876, so
+  the labels wrapped by character ("Add Fa-vorite", "Con-trolle-r") into a row
+  of three heights: 137 pt for the wrapped ones, 66 for More. The row is now
+  Play, Favorite, Controller, More, each label one line at a shared height.
+  Favorite keeps its word and fills its heart when set; More is the ellipsis
+  alone; "Controller ✓" still marks a custom layout. VoiceOver still reads
+  "Add Favorite" / "Remove Favorite" and "More". About is 640 pt wide, down
+  from 720, which leaves the row about a hundred points clear of it.
+- **The cover was cropped.** It was filled into a 270×360 slot whatever its
+  shape. A landscape box lost the ends of its title. The slot now takes the
+  cover's own shape inside 420×360, so a portrait cover is drawn exactly as
+  before and a landscape or square one is drawn whole.
+- **The emulator outranked the game.** "Plays with Mupen64Plus-Next" was set at
+  48 pt under a 46 pt title and wrapped to two lines. The title is 54 pt; the
+  core line is one line at 31 pt.
+- **The title screen sat in a wider box.** A 4:3 still in the 600×360 panel had
+  a 60 pt bar on each side. The panel takes the still's shape, which also gives
+  the title the width back.
+- **The "no controller" caption moved under the row.** As a second line of the
+  Play column it made that column as wide as its sentence.
+- **While downloading, and after a failure, the other actions step aside.** The
+  progress bar and the error message need the row; the actions return with
+  Play. They stay beside the short Preparing step, so focus always has a
+  control to rest on.
+
+Not changed: the download and failure blocks themselves, the save-slot and file
+pickers, the More menu's contents, and the one-screen budget
+(`tvos-ui-learnings.md` §10) — the row is still a single row because a second
+one would push the save slots off the bottom.
+
+**Seeing it without a server.** Debug builds open the detail screen on a drawn
+fixture game with `CHANNEL3_UI_TEST_DETAIL_FIXTURE` (`ROMDetailFixture`); the
+art is drawn in-process and nothing is bundled or downloaded.
+
+**Verification.** tvOS 27.0 simulator (Apple TV 4K 3rd generation), Xcode 27.1,
+whole scheme: `Channel3Tests` 113 tests, 3 skipped (opt-in live server), 0
+failures — five new, pinning the slot sizes for portrait, landscape, square,
+missing and extreme shapes; `Channel3UITests` 15 tests, 1 skipped (opt-in live
+discovery), 0 failures — five new in `ROMDetailLayoutUITests`, which measure
+the row (one height, no overlap, clear of About, walked in order by the
+remote), the cover's frame for a landscape and a portrait cover, the title
+against the core line with a three-line title, the showcase's position with
+three save slots, and which phases show the actions. Run against the old
+layout with only the test hooks added, four of the five fail: the favourite and
+controller buttons measure 137 pt tall, the cover image 493 pt wide in its
+270 pt slot, and the core line 113 pt tall. The fifth guards the one-screen
+budget, which held before as well. Every state was also read by eye from the
+screenshots the tests attach.
+
+Not verified: the gameplay clip in the reshaped panel (the fixture has no
+clip, so a clip whose shape differs from its poster is untested), Bold Text,
+and the download bar beside nothing — its own look is unchanged.
 
 ## 1.0.1 (59): fixes from the pre-publication security review (December 22, 2026)
 
